@@ -9,3 +9,4 @@ cle-*.txt
 test-results
 playwright-report
 .donnees
+__pycache__
