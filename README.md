@@ -29,4 +29,5 @@ Les deux dernières demandent un serveur PostgreSQL 16 de test (`SERVEUR_TEST`) 
 
 - [Architecture](docs/architecture.md)
 - [Sécurité](docs/securite.md)
+- [Mise en ligne](docs/mise-en-ligne.md)
 - [Sauvegarde et restauration](docs/sauvegarde.md)
