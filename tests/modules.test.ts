@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
 import { agenda, tombe, versIcs, type Toutes } from '../src/partage/agenda.ts';
-import { bornes, calculer, repartir, voisine } from '../src/partage/bilans.ts';
-import { boiteSuivante, questionnaire, rang, SOURATES, VERSETS } from '../src/partage/coran.ts';
+import { bornes, calculer, progres, repartir, voisine } from '../src/partage/bilans.ts';
+import { avanceeJuz, boiteSuivante, questionnaire, rang, SOURATES, VERSETS } from '../src/partage/coran.ts';
 import { chercher, lister } from '../src/partage/recherche.ts';
-import type { Evenement } from '../src/partage/types-fiches.ts';
+import { SCHEMAS, type Evenement, type Objectif } from '../src/partage/types-fiches.ts';
 import { zakat } from '../src/partage/zakat.ts';
 
 const creeLe = '2026-01-01T08:00:00.000Z';
@@ -92,4 +92,25 @@ it('cherche partout, sans accents, titres d’abord', () => {
   expect(chercher(lister(t), 'percer etageres')).toHaveLength(1);
   expect(chercher(lister(t), 'livre')[0]!.page).toBe('objectifs');
   expect(chercher(lister(t), '  ')).toEqual([]);
+});
+
+it("un réglage d'accueil de la première version reste valable", () => {
+  expect(SCHEMAS.reglageAccueil.parse({ blocs: ['idees', 'jour'] })).toEqual({ blocs: ['idees', 'jour'] });
+  expect(SCHEMAS.reglageAccueil.parse({ blocs: ['semaine'], connus: ['semaine'], tailles: { semaine: 'grand' }, raccourcis: ['depense'] })).toMatchObject({ tailles: { semaine: 'grand' } });
+});
+
+it('lecture : les parties entamées suivent le dernier verset noté', () => {
+  const debut = avanceeJuz(rang(1, 7)), fin = avanceeJuz(rang(114, 6));
+  expect(debut).toHaveLength(30);
+  expect(debut[0]).toBeGreaterThan(0);
+  expect(debut.slice(1).every((x) => x === 0)).toBe(true);
+  expect(fin.every((x) => x === 1)).toBe(true);
+});
+
+it("avancée d'un objectif : relevé, étapes, ou rien", () => {
+  const o = (champs: object) => ({ id: 'o', champs: { nom: 'x', horizon: 'libre', debut: '2026-01-01', statut: 'actif', creeLe: '', ...champs } as Objectif });
+  expect(progres(o({ cible: 10 }), [], [])).toBeNull();
+  expect(progres(o({ cible: 10 }), [{ champs: { objectifId: 'o', jour: '2026-01-02', valeur: 4, creeLe: '' } }], [])?.part).toBe(0.4);
+  expect(progres(o({}), [], [])).toBeNull();
+  expect(progres(o({}), [], [{ champs: { parentId: 'o', titre: 'a', faite: true, creeLe: '' } }, { champs: { parentId: 'o', titre: 'b', creeLe: '' } }])?.part).toBe(0.5);
 });

@@ -3,7 +3,9 @@ import { ajouterCle, avecPreuve, envoyer, exporter, lire, messageErreur } from '
 import { local, viderAppareil, type Conflit } from '../base-locale.ts';
 import { lancerSynchro, useConflits, useEnAttente } from '../etat.ts';
 import { resoudre } from '../synchro.ts';
+import { Entete } from '../decor.tsx';
 import { EtatSynchro } from './Accueil.tsx';
+import { Theme } from './Apparence.tsx';
 import { CodesSecours } from './Seuil.tsx';
 
 interface Securite {
@@ -38,16 +40,6 @@ function AVerifier({ c }: { c: Conflit }) {
   );
 }
 
-export function Theme() {
-  const [t, setT] = useState(document.documentElement.dataset.theme ?? 'auto');
-  const choisir = (v: string) => {
-    setT(v);
-    if (v === 'auto') { delete document.documentElement.dataset.theme; localStorage.removeItem('siloto-theme'); }
-    else { document.documentElement.dataset.theme = v; localStorage.setItem('siloto-theme', v); }
-  };
-  return <div className="filtres" role="group" aria-label="Thème">{[['auto', 'Automatique'], ['clair', 'Clair'], ['sombre', 'Sombre']].map(([v, n]) => <button key={v} type="button" className="bouton" aria-pressed={t === v} onClick={() => choisir(v!)}>{n}</button>)}</div>;
-}
-
 export function Reglages({ deconnecte }: { deconnecte: () => void }) {
   const [s, setS] = useState<Securite | null>(null);
   const [message, setMessage] = useState('');
@@ -69,8 +61,8 @@ export function Reglages({ deconnecte }: { deconnecte: () => void }) {
   if (codes) return <main className="page"><CodesSecours codes={codes} suite={() => { setCodes(null); void relire(); }} /></main>;
 
   return (
-    <main className="page">
-      <div className="tete"><h1>Réglages</h1></div>
+    <main className="page reglages">
+      <Entete teinte="siloto" icone="reglages" titre="Réglages" />
       {conflits.length > 0 && <section className="section"><h2>À vérifier</h2>{conflits.map((c) => <AVerifier key={c.id} c={c} />)}</section>}
       <section className="section"><h2>Apparence</h2><Theme /></section>
       <section className="section"><h2>Synchronisation</h2><div className="carte"><div className="ligne"><EtatSynchro /><button type="button" className="bouton" onClick={() => void lancerSynchro()}>Actualiser</button></div></div></section>

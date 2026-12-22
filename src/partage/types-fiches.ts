@@ -169,8 +169,19 @@ const document = z.strictObject({
 });
 const bilan = z.strictObject({ periode: z.enum(['jour', 'semaine', 'mois', 'an']), debut: jour, texte: long });
 
-export const BLOCS = ['jour', 'salat', 'finances', 'sport', 'habitudes', 'objectifs', 'projets', 'proches', 'coran', 'idees'] as const;
-const reglageAccueil = z.strictObject({ blocs: z.array(z.enum(BLOCS)).max(BLOCS.length) });
+/** Blocs de l'accueil, dans leur ordre d'origine. */
+export const BLOCS = ['jour', 'habitudes', 'salat', 'finances', 'coran', 'sport', 'objectifs', 'projets', 'proches', 'semaine', 'corps', 'idees'] as const;
+/** Blocs de la première version : un réglage enregistré alors ne parle que d'eux. */
+export const PREMIERS_BLOCS: readonly (typeof BLOCS)[number][] = ['jour', 'salat', 'finances', 'sport', 'habitudes', 'objectifs', 'projets', 'proches', 'coran', 'idees'];
+export const TAILLES = ['petit', 'moyen', 'grand'] as const;
+export const RACCOURCIS = ['idee', 'depense', 'activite', 'evenement', 'lecture', 'adhkar', 'mesure', 'echange', 'document', 'bilan'] as const;
+const reglageAccueil = z.strictObject({
+  blocs: z.array(z.enum(BLOCS)).max(BLOCS.length),
+  /** Blocs proposés au moment du choix : un bloc ajouté plus tard apparaît, un bloc retiré reste retiré. */
+  connus: z.array(z.enum(BLOCS)).optional(),
+  tailles: z.partialRecord(z.enum(BLOCS), z.enum(TAILLES)).optional(),
+  raccourcis: z.array(z.enum(RACCOURCIS)).max(RACCOURCIS.length).optional(),
+});
 
 export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
   proche, echange, evenement, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, jeune, dhikr, dhikrJour, carte, document, bilan, reglageAccueil,
@@ -210,6 +221,8 @@ export type Carte = z.infer<typeof carte>;
 export type DocumentFiche = z.infer<typeof document>;
 export type Bilan = z.infer<typeof bilan>;
 export type ReglageAccueil = z.infer<typeof reglageAccueil>;
+export type Taille = (typeof TAILLES)[number];
+export type Raccourci = (typeof RACCOURCIS)[number];
 export type Bloc = (typeof BLOCS)[number];
 export type Champs = Record<string, unknown>;
 

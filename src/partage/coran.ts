@@ -1,4 +1,4 @@
-import { getSurahMeta } from 'quran-meta/hafs';
+import { getJuzMeta, getSurahMeta } from 'quran-meta/hafs';
 import { surahNamesFr } from 'quran-meta/i18n';
 
 /**
@@ -44,3 +44,9 @@ export function questionnaire(nombre: number, hasard: () => number = Math.random
 /** Révision espacée : une carte sue revient de plus en plus tard, une carte à revoir revient demain. */
 export const INTERVALLES = [1, 2, 4, 8, 16, 32] as const;
 export const boiteSuivante = (boite: number, sue: boolean) => (sue ? Math.min(boite + 1, INTERVALLES.length - 1) : 0);
+
+/** Part lue de chaque juz, de 0 à 1, jusqu'au verset de rang donné. */
+export const avanceeJuz = (r: number) => Array.from({ length: 30 }, (_, i) => {
+  const { firstAyahId: a, lastAyahId: z } = getJuzMeta((i + 1) as 1);
+  return Math.min(1, Math.max(0, (r - a + 1) / (z - a + 1)));
+});

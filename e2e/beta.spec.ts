@@ -123,12 +123,12 @@ test('famille, projets, objectifs, calendrier, recherche et accueil', async ({ b
     await photo(page, 'b6-accueil');
     await page.getByRole('button', { name: "Personnaliser l'accueil" }).click();
     await page.getByRole('checkbox', { name: 'Finances' }).uncheck();
-    for (let i = 0; i < 9; i++) await page.getByRole('button', { name: 'Monter Idées' }).click();
+    for (let i = 0; i < 11; i++) await page.getByRole('button', { name: 'Monter Idées' }).click();
     await photo(page, 'b7-personnaliser');
     await enregistrer(page);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole('main').getByRole('heading').first()).toHaveText('Vos idées');
+    await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toHaveText('Vos idées');
     await expect(page.getByRole('main').getByRole('link', { name: 'Finances' })).toHaveCount(0);
   });
   expect(problemes).toEqual([]);
@@ -179,7 +179,7 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
     await photo(page, 'b9-adhkar');
     await partie('Jeûnes');
     await page.getByRole('button', { name: 'Volontaire' }).click();
-    await expect(page.getByRole('button', { name: 'Volontaire' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Volontaire', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByText('1 jour', { exact: true })).toBeVisible();
     await photo(page, 'b10-jeunes');
   });

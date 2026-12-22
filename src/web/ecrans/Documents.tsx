@@ -6,12 +6,14 @@ import { local } from '../base-locale.ts';
 import { Boite, texte, visibles, type F } from '../composants.tsx';
 import { useFiches } from '../etat.ts';
 import { jourLong, useEditeur, Vide, type Champ } from '../formulaire.tsx';
-import { Icone } from '../icones.tsx';
+import { Entete } from '../decor.tsx';
+import { Icone, type NomIcone } from '../icones.tsx';
 import { COFFRE_MAX, ouvrirCoffre, ranger, sortir, useCoffreOuvert, verrouiller } from '../sans-compte/coffre.ts';
 import { ErreurCopie, remettre } from '../sans-compte/sauvegarde.ts';
 
 export const CATEGORIES = [['personnel', 'Papiers personnels'], ['administratif', 'Administratif'], ['contrat', 'Contrat'], ['facture', 'Facture'], ['justificatif', 'Justificatif'], ['abonnement', 'Abonnement'], ['photo', 'Photo'], ['autre', 'Autre']] as const;
 const nomCategorie = (c: DocumentFiche['categorie']) => CATEGORIES.find(([k]) => k === c)![1];
+const ICONES_CATEGORIE: Record<DocumentFiche['categorie'], NomIcone> = { personnel: 'identite', administratif: 'dette', contrat: 'papier', facture: 'facture', justificatif: 'coche', abonnement: 'repeter', photo: 'image', autre: 'papier' };
 const poids = (o: number) => (o < 1_000_000 ? `${Math.max(1, Math.round(o / 1000))} ko` : `${(o / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`);
 const dire = (e: unknown) => (e instanceof ErreurCopie ? e.message : 'Une erreur est survenue. Vérifiez la place disponible sur cet appareil, puis réessayez.');
 
@@ -38,24 +40,26 @@ export function Documents({ parentId }: { parentId?: string | undefined }) {
   const presentes = CATEGORIES.filter(([k]) => documents.some((d) => d.champs.categorie === k));
   return (
     <main className="page">
-      <div className="tete"><h1>Documents</h1></div>
-      {!ouvert ? <Ouverture nouveau={vide} /> : (
-        <section className="carte" aria-label="Coffre-fort">
-          <p>Le coffre-fort est ouvert. Il se referme seul après cinq minutes sans usage.</p>
-          <div className="actions"><button type="button" className="bouton principal" onClick={() => setAjout(true)}><Icone nom="plus" />Ajouter un document</button><button type="button" className="bouton" onClick={verrouiller}><Icone nom="cadenas" />Refermer</button></div>
-          <p className="discret">{poids(occupe)} utilisés sur {poids(COFFRE_MAX)}.</p>
-        </section>
-      )}
+      <Entete plein teinte="documents" icone="document" titre="Documents" mot={ouvert ? 'Coffre-fort ouvert' : 'Coffre-fort fermé'}
+        actions={ouvert && <><button type="button" className="bouton principal" onClick={() => setAjout(true)}><Icone nom="plus" />Ajouter un document</button><button type="button" className="bouton" onClick={verrouiller}><Icone nom="cadenas" />Refermer</button></>}>
+        {ouvert && <section className="place" aria-label="Coffre-fort"><p>Le coffre-fort est ouvert. Il se referme seul après cinq minutes sans usage.</p>
+          <progress max={COFFRE_MAX} value={occupe} aria-label="Place utilisée" /><p>{poids(occupe)} utilisés sur {poids(COFFRE_MAX)}.</p></section>}
+      </Entete>
+      {!ouvert && <Ouverture nouveau={vide} />}
       {presentes.length > 1 && <div className="filtres" role="group" aria-label="Filtrer">{[['', 'Tous'] as const, ...presentes].map(([k, n]) => <button type="button" key={k} className="bouton" aria-pressed={categorie === k} onClick={() => setCategorie(k)}>{n}</button>)}</div>}
       {!documents.length && <Vide>Papiers, contrats, factures et photos se rangent ici, chiffrés sur cet appareil.</Vide>}
-      <div className="grille">{vus.map((d) => (
-        <article className="carte" key={d.id} aria-label={d.champs.nom}>
-          <button type="button" className="fiche" onClick={() => ouvrir({ type: 'document', titre: d.champs.nom, champs, fiche: d })}><span className="tuile"><Icone nom="document" /></span>
-            <span><strong>{d.champs.nom}</strong><span className="discret">{nomCategorie(d.champs.categorie)}, {poids(d.champs.taille)}</span>{d.champs.parentId && projets.some((p) => p.id === d.champs.parentId) && <span className="discret">Projet : {projets.find((p) => p.id === d.champs.parentId)!.champs.nom}</span>}</span></button>
-          {d.champs.echeance && <p className={d.champs.echeance < aujourdhui ? 'alerte' : 'discret'}>{d.champs.echeance < aujourdhui ? 'Échéance passée le' : 'Échéance le'} {jourLong(d.champs.echeance)}</p>}
-          <button type="button" className="bouton" disabled={!ouvert} onClick={() => setVu(d)}>{ouvert ? 'Voir le fichier' : 'Coffre-fort fermé'}</button>
-        </article>
-      ))}</div>
+      {presentes.filter(([k]) => vus.some((d) => d.champs.categorie === k)).map(([k, n]) => (
+        <section className="section" key={k} aria-label={n}><h2 className="rayon"><Icone nom={ICONES_CATEGORIE[k]} />{n}</h2>
+          <div className="etagere">{vus.filter((d) => d.champs.categorie === k).map((d) => (
+            <article className="dossier" key={d.id} aria-label={d.champs.nom}>
+              <button type="button" className="fiche" onClick={() => ouvrir({ type: 'document', titre: d.champs.nom, champs, fiche: d })}>
+                <span><strong>{d.champs.nom}</strong><span className="discret">{nomCategorie(d.champs.categorie)}, {poids(d.champs.taille)}</span>{d.champs.parentId && projets.some((p) => p.id === d.champs.parentId) && <span className="discret">Projet : {projets.find((p) => p.id === d.champs.parentId)!.champs.nom}</span>}</span></button>
+              {d.champs.echeance && <p className={`pastille${d.champs.echeance < aujourdhui ? ' chaude' : ''}`}>{d.champs.echeance < aujourdhui ? 'Échéance passée le' : 'Échéance le'} {jourLong(d.champs.echeance)}</p>}
+              <button type="button" className="bouton" disabled={!ouvert} onClick={() => setVu(d)}><Icone nom={ouvert ? 'vers' : 'cadenas'} taille={18} />{ouvert ? 'Voir le fichier' : 'Coffre-fort fermé'}</button>
+            </article>
+          ))}</div>
+        </section>
+      ))}
       <p className="discret">Le contenu des fichiers est chiffré. Le nom, la catégorie, la date et la note restent lisibles sur cet appareil, pour la recherche et le calendrier.</p>
       {ouvert && ajout && <Ajout projets={lies} parentId={parentId} fermer={() => { setAjout(false); if (parentId) history.replaceState(null, '', '#/documents'); }} />}
       {ouvert && vu && <Apercu document={vu} fermer={() => setVu(null)} />}
@@ -76,8 +80,8 @@ function Ouverture({ nouveau }: { nouveau: boolean }) {
     try { await ouvrirCoffre(local, phrase); } catch (x) { setErreur(dire(x)); setOccupe(false); }
   }
   return (
-    <form className="carte" aria-label="Coffre-fort" onSubmit={(e) => void envoi(e)}>
-      <h2>{nouveau ? 'Créer le coffre-fort' : 'Ouvrir le coffre-fort'}</h2>
+    <form className="carte coffre" aria-label="Coffre-fort" onSubmit={(e) => void envoi(e)}>
+      <span className="tuile"><Icone nom="cadenas" taille={24} /></span><h2>{nouveau ? 'Créer le coffre-fort' : 'Ouvrir le coffre-fort'}</h2>
       {nouveau && <p>Choisissez une phrase secrète pour vos documents. <strong>Sans elle, personne ne pourra les rouvrir, pas même vous.</strong></p>}
       <label>Phrase du coffre-fort<input name="phrase" type="password" required minLength={nouveau ? 12 : 1} autoComplete={nouveau ? 'new-password' : 'current-password'} /></label>
       {nouveau && <><label>La même phrase, encore une fois<input name="encore" type="password" required autoComplete="new-password" /></label><p className="discret">Au moins 12 caractères. Plusieurs mots sans lien entre eux conviennent très bien.</p></>}

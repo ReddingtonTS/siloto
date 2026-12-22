@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { local } from '../base-locale.ts';
-import { Logo, Paysage } from '../icones.tsx';
+import { Logo, momentDe, Paysage } from '../decor.tsx';
 import { ReprendreCopie } from './Copie.tsx';
 
 export function Bienvenue({ suite }: { suite: () => void }) {
@@ -12,7 +12,7 @@ export function Bienvenue({ suite }: { suite: () => void }) {
   }
   return (
     <div className="seuil">
-      <div className="hero"><Paysage /><div><div className="enseigne"><Logo clair />Siloto</div></div></div>
+      <div className="hero"><Paysage moment={momentDe(new Date())} /><div><div className="enseigne"><Logo clair taille={40} />Siloto</div></div></div>
       <main>
         {reprise ? <>
           <h1>Reprendre une copie</h1>

@@ -43,6 +43,12 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 - `src/web/formulaire.tsx` fabrique les formulaires simples à partir d'une liste de champs.
 - Les fiches uniques par jour (jeûne, mesure, pointage, compteur) ont un identifiant tiré de la date. Elles se vident, elles ne se suppriment pas.
 
+## Interface
+
+- `src/web/style` : jetons, éléments, ossature, composants, accueil, puis ce qui n'appartient qu'à un espace. Voir `docs/identite.md`.
+- `src/web/modules.ts` : la liste des espaces, leur icône et leur teinte. `src/web/decor.tsx` : logo, paysage, en-têtes et états vides. `src/web/graphiques.tsx` : tous les graphiques, sans bibliothèque.
+- L'accueil enregistre dans `reglageAccueil` les blocs, leur place et les accès rapides. `connus` garde la liste des blocs qui existaient au moment du choix : un bloc ajouté plus tard apparaît, un bloc retiré reste retiré.
+
 ## Religion
 
 Les repères sur les sourates viennent de `quran-meta` (licence MIT). Siloto n'affiche pas le texte du Coran et renvoie vers une édition en ligne. Chaque invocation proposée, la zakat et le quiz portent leur source. Une invocation ou une carte ajoutée par la personne ne peut pas être enregistrée sans source.

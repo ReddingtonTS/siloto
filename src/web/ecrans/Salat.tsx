@@ -3,6 +3,7 @@ import { dateDe, dateHegirienne, decaler, horaires, ID_REGLAGE, idJour, jourDe, 
 import { PRIERES, type NomPriere, type Priere, type ReglagePriere } from '../../partage/types-fiches.ts';
 import { Boite, useMaintenant } from '../composants.tsx';
 import { changer, saisir, useFiches } from '../etat.ts';
+import { ArcJour, Entete, Vide } from '../decor.tsx';
 import { Icone } from '../icones.tsx';
 
 export const NOMS: Record<NomPriere, string> = { fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' };
@@ -19,6 +20,9 @@ export function delai(le: Date, maintenant: Date) {
   return m < 60 ? `dans ${m} min` : `dans ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 }
 
+/** Un second appui sur le même choix l'efface. */
+export const noterPriere = (jour: string, nom: NomPriere, v: 'faite' | 'rattrapee') => void changer('priere', idJour(jour), (actuel) => ({ jour, [nom]: actuel[nom] === v ? null : v }));
+
 export function Salat() {
   const maintenant = useMaintenant();
   const aujourdhui = jourDe(maintenant);
@@ -31,66 +35,59 @@ export function Salat() {
   const suivi = parJour.get(idJour(jour));
   const h = reglage && horaires(reglage, jour);
   const p = reglage && prochaine(reglage, maintenant);
-  const noter = (nom: NomPriere, v: 'faite' | 'rattrapee') => void changer('priere', idJour(jour), (actuel) => ({ jour, [nom]: actuel[nom] === v ? null : v }));
 
   return (
     <main className="page">
-      <div className="tete"><h1>Salat</h1>{reglage && <button type="button" className="rond" aria-label="Régler les horaires" onClick={() => setReglages(true)}><Icone nom="reglages" /></button>}</div>
+      <Entete plein teinte="salat" icone="salat" titre="Salat" mot={reglage?.lieu ?? 'Horaires et suivi'} actions={reglage && <button type="button" className="bouton" aria-label="Régler les horaires" onClick={() => setReglages(true)}><Icone nom="reglages" />Horaires</button>}>
+        {p && h && (
+          <section className="ciel-salat" aria-label="Prochaine prière">
+            <div><p>Prochaine prière</p><p className="chiffre grand">{NOMS[p.nom]} <span>{heure(p.le)}</span></p><p><strong>{majuscule(delai(p.le, maintenant))}</strong>, {reglage.lieu}</p></div>
+            <ArcJour reglage={reglage} jour={jour} maintenant={maintenant} faites={(n) => !!suivi?.[n]} />
+          </section>
+        )}
+      </Entete>
+      {pret && !reglage && <Vide action={<button type="button" className="bouton principal" onClick={() => setReglages(true)}>Régler les horaires</button>}>Choisissez votre ville et votre méthode de calcul pour voir les horaires. Le suivi fonctionne déjà sans eux.</Vide>}
 
-      {p && (
-        <section className="carte crepuscule" aria-label="Prochaine prière">
-          <p>Prochaine prière</p>
-          <p className="chiffre">{NOMS[p.nom]} {heure(p.le)}</p>
-          <p>{majuscule(delai(p.le, maintenant))}, {reglage.lieu}</p>
+      <div className="colonnes deux-tiers">
+        <section className="section">
+          <div className="ligne jour">
+            <div><h2>{recul === 0 ? "Aujourd'hui" : majuscule(dateDe(jour).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}</h2><p className="discret">{dateHegirienne(jour)}</p></div>
+            <button type="button" className="rond" aria-label="Jour précédent" onClick={() => setRecul(recul + 1)}><Icone nom="avant" /></button>
+            <button type="button" className="rond" aria-label="Jour suivant" disabled={!recul} onClick={() => setRecul(recul - 1)}><Icone nom="apres" /></button>
+          </div>
+          <ul className="prieres">
+            {PRIERES.map((nom) => (
+              <li key={nom} className={!recul && p?.nom === nom ? 'prochaine' : suivi?.[nom] ? 'notee' : undefined} aria-label={NOMS[nom]}>
+                <div><strong>{NOMS[nom]}</strong>{h && <span className="heure">{heure(h[nom])}</span>}</div>
+                <div className="choix">
+                  <button type="button" aria-pressed={suivi?.[nom] === 'faite'} onClick={() => noterPriere(jour, nom, 'faite')}>Faite</button>
+                  <button type="button" aria-pressed={suivi?.[nom] === 'rattrapee'} onClick={() => noterPriere(jour, nom, 'rattrapee')}>Rattrapée</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="discret">{h && <>Lever du soleil à {heure(h.lever)}. </>}Appuyez une seconde fois pour effacer. Ce qui n'est pas noté reste simplement non renseigné.</p>
         </section>
-      )}
-      {pret && !reglage && (
-        <section className="carte vide">
-          <span className="tuile"><Icone nom="salat" /></span>
-          <p>Choisissez votre ville et votre méthode de calcul pour voir les horaires. Le suivi fonctionne déjà sans eux.</p>
-          <button type="button" className="bouton principal" onClick={() => setReglages(true)}>Régler les horaires</button>
-        </section>
-      )}
 
-      <section className="section">
-        <div className="ligne jour">
-          <div><h2>{recul === 0 ? "Aujourd'hui" : majuscule(dateDe(jour).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}</h2><p className="discret">{dateHegirienne(jour)}</p></div>
-          <button type="button" className="rond" aria-label="Jour précédent" onClick={() => setRecul(recul + 1)}><Icone nom="avant" /></button>
-          <button type="button" className="rond" aria-label="Jour suivant" disabled={!recul} onClick={() => setRecul(recul - 1)}><Icone nom="apres" /></button>
-        </div>
-        <ul className="carte">
-          {PRIERES.map((nom) => (
-            <li key={nom} className="priere" aria-label={NOMS[nom]}>
-              <div><strong>{NOMS[nom]}</strong>{h && <span className="heure">{heure(h[nom])}</span>}</div>
-              <div className="choix">
-                <button type="button" aria-pressed={suivi?.[nom] === 'faite'} onClick={() => noter(nom, 'faite')}>Faite</button>
-                <button type="button" aria-pressed={suivi?.[nom] === 'rattrapee'} onClick={() => noter(nom, 'rattrapee')}>Rattrapée</button>
+        <section className="section">
+          <h2>Les sept derniers jours</h2>
+          <div className="semaine" role="table" aria-label="Suivi des sept derniers jours">
+            <div role="row"><span role="columnheader">Jour</span>{PRIERES.map((n) => <span role="columnheader" key={n}>{NOMS[n]}</span>)}</div>
+            {Array.from({ length: 7 }, (_, i) => decaler(aujourdhui, -i)).map((j) => (
+              <div role="row" key={j}>
+                <span role="rowheader">{dateDe(j).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })}</span>
+                {PRIERES.map((n) => {
+                  const v = parJour.get(idJour(j))?.[n];
+                  return <span role="cell" key={n}><i className={v ?? 'inconnu'} role="img" aria-label={v === 'faite' ? 'Faite' : v === 'rattrapee' ? 'Rattrapée' : 'Non renseignée'} /></span>;
+                })}
               </div>
-            </li>
-          ))}
-          {h && <li className="discret">Lever du soleil à {heure(h.lever)}</li>}
-        </ul>
-        <p className="discret">Appuyez une seconde fois pour effacer. Ce qui n'est pas noté reste simplement non renseigné.</p>
-      </section>
+            ))}
+          </div>
+          <p className="discret legende"><span><i className="faite" />Faite</span><span><i className="rattrapee" />Rattrapée</span><span><i className="inconnu" />Non renseignée</span></p>
+        </section>
+      </div>
 
-      <section className="section">
-        <h2>Les sept derniers jours</h2>
-        <div className="carte semaine" role="table" aria-label="Suivi des sept derniers jours">
-          <div role="row"><span role="columnheader">Jour</span>{PRIERES.map((n) => <span role="columnheader" key={n}>{NOMS[n]}</span>)}</div>
-          {Array.from({ length: 7 }, (_, i) => decaler(aujourdhui, -i)).map((j) => (
-            <div role="row" key={j}>
-              <span role="rowheader">{dateDe(j).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' })}</span>
-              {PRIERES.map((n) => {
-                const v = parJour.get(idJour(j))?.[n];
-                return <span role="cell" key={n}><i className={v ?? 'inconnu'} role="img" aria-label={v === 'faite' ? 'Faite' : v === 'rattrapee' ? 'Rattrapée' : 'Non renseignée'} /></span>;
-              })}
-            </div>
-          ))}
-        </div>
-        <p className="discret legende"><i className="faite" />Faite <i className="rattrapee" />Rattrapée <i className="inconnu" />Non renseignée</p>
-      </section>
-
-      <details className="carte">
+      <details className="carte creuse">
         <summary>D'où viennent ces informations ?</summary>
         <p>Les horaires sont calculés sur votre appareil par la bibliothèque <a href="https://github.com/batoulapps/adhan-js" target="_blank" rel="noopener noreferrer">adhan</a>, à partir de votre lieu et de l'angle choisi. Les mosquées ajoutent parfois quelques minutes : en cas d'écart, le calendrier de votre mosquée fait foi, et vous pouvez ajuster chaque prière.</p>
         <p>La date hégirienne suit le calendrier Umm al-Qura d'Arabie saoudite. Elle peut différer d'un jour des annonces de votre mosquée, et la journée hégirienne commence au coucher du soleil.</p>

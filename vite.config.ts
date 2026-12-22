@@ -33,7 +33,7 @@ export default defineConfig(({ mode }) => {
         injectRegister: false,
         manifest: {
           name: 'Siloto', short_name: 'Siloto', description: 'Votre espace numérique personnel', lang: 'fr', start_url: base, scope: base, display: 'standalone',
-          background_color: '#5a2350', theme_color: '#5a2350',
+          background_color: '#1a4337', theme_color: '#1a4337',
           icons: [
             { src: `${base}icone-192.png`, sizes: '192x192', type: 'image/png' },
             { src: `${base}icone-512.png`, sizes: '512x512', type: 'image/png' },

@@ -8,11 +8,17 @@ import { euros } from '../composants.tsx';
 import { saisir, useToutes } from '../etat.ts';
 import { jourLong } from '../formulaire.tsx';
 import { Barres } from '../graphiques.tsx';
-import { Icone } from '../icones.tsx';
+import { Entete } from '../decor.tsx';
+import { Icone, type NomIcone } from '../icones.tsx';
+import type { Teinte } from '../modules.ts';
 import { dureeSommeil, kilos } from './Corps.tsx';
 import { km } from './Sport.tsx';
 
 const AUCUN = 'Rien de noté';
+const THEMES: [string, Teinte, NomIcone, string[]][] = [
+  ['Spiritualité', 'religion', 'livre', ['Prières', 'Coran', 'Jeûnes', 'Dons']], ['Corps et mouvement', 'sport', 'sport', ['Sport', 'Sommeil', 'Poids']],
+  ['Argent', 'finances', 'finances', ['Dépenses', 'Revenus', 'Mis de côté']], ['Liens et idées', 'famille', 'famille', ['Proches', 'Idées']],
+];
 const court = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
 
 export function Bilans() {
@@ -38,24 +44,28 @@ export function Bilans() {
     ['Idées', b.idees ? pluriel(b.idees, 'idée notée', 'idées notées') : AUCUN, ''],
   ];
   const nommer = (cle: string) => (periode === 'an' ? dateDe(`${cle}-01`).toLocaleDateString('fr-FR', { month: 'long' }) : periode === 'semaine' ? dateDe(cle).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' }) : court.format(dateDe(cle)));
-  const graphique = (titre: string, l: { champs: { jour: string } }[], valeur: (c: never) => number | null | undefined, dire: (v: number) => string) => {
+  const graphique = (titre: string, teinte: Teinte, l: { champs: { jour: string } }[], valeur: (c: never) => number | null | undefined, dire: (v: number) => string) => {
     if (periode === 'jour') return null;
     const points = repartir(l, valeur, periode, debut, fin).map((p) => ({ nom: nommer(p.cle), valeur: p.valeur }));
-    return points.some((p) => p.valeur) ? <div className="carte"><Barres key={titre + debut + periode} titre={titre} points={points} dire={dire} /></div> : null;
+    return points.some((p) => p.valeur) ? <div className="carte" data-m={teinte}><Barres key={titre + debut + periode} titre={titre} points={points} dire={dire} court={periode === 'semaine' ? (n) => n.slice(0, 3) : undefined} /></div> : null;
   };
   const texte = de<Bilan>(toutes, 'bilan').find((x) => x.id === id)?.champs.texte ?? '';
   return (
     <main className="page">
-      <div className="tete"><h1>Bilans</h1></div>
+      <Entete teinte="bilans" icone="bilan" titre="Bilans" mot="Prendre du recul, sans se juger">
       <div className="filtres" role="group" aria-label="Période">{PERIODES.map(([p, n]) => <button type="button" key={p} className="bouton" aria-pressed={p === periode} onClick={() => setPeriode(p)}>{n}</button>)}</div>
-      <div className="ligne jour"><h2>{nom[0]!.toUpperCase() + nom.slice(1)}</h2>
+      </Entete>
+      <div className="ligne jour titre-periode"><h2>{nom[0]!.toUpperCase() + nom.slice(1)}</h2>
         <button type="button" className="rond" aria-label="Période précédente" onClick={() => setJour(voisine(periode, debut, -1))}><Icone nom="avant" /></button><button type="button" className="rond" aria-label="Période suivante" disabled={fin >= aujourdhui} onClick={() => setJour(voisine(periode, debut, 1))}><Icone nom="apres" /></button></div>
       <p className="discret">Ce bilan compte seulement ce que vous avez noté. « Rien de noté » ne veut pas dire zéro.</p>
-      <dl className="chiffres">{lignes.map(([n, v, d]) => <div className="carte" key={n}><dt>{n}</dt><dd className="chiffre">{v}</dd>{d && v !== AUCUN || n === 'Prières' ? <dd className="discret">{d}</dd> : null}</div>)}</dl>
+      <div className="rapport">{THEMES.map(([theme, teinte, icone, noms]) => (
+        <section key={theme} data-m={teinte} aria-label={theme}><h3><Icone nom={icone} />{theme}</h3>
+          <dl>{lignes.filter(([n]) => noms.includes(n)).map(([n, v, d]) => <div key={n}><dt>{n}</dt><dd className={v === AUCUN ? 'rien' : 'chiffre'}>{v}</dd>{d && v !== AUCUN || n === 'Prières' ? <dd className="discret">{d}</dd> : null}</div>)}</dl></section>
+      ))}</div>
       {b.habitudes.length > 0 && <section className="section" aria-label="Habitudes"><h2>Habitudes</h2><ul className="carte">{b.habitudes.map((h) => <li className="ligne" key={h.nom}><span>{h.nom}</span><span className="montant">{h.fois} fois</span></li>)}</ul></section>}
-      <div className="grille">
-        {graphique('Distance parcourue', de<Activite>(toutes, 'activite'), (a: Activite) => a.distanceM, km)}
-        {graphique('Dépenses', de<Mouvement>(toutes, 'mouvement'), (m: Mouvement) => (m.sens === 'depense' || m.sens === 'remboursement' ? m.montantCentimes : null), (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: c % 100 ? 2 : 0 }))}
+      <div className="colonnes moities">
+        {graphique('Distance parcourue', 'sport', de<Activite>(toutes, 'activite'), (a: Activite) => a.distanceM, km)}
+        {graphique('Dépenses', 'finances', de<Mouvement>(toutes, 'mouvement'), (m: Mouvement) => (m.sens === 'depense' || m.sens === 'remboursement' ? m.montantCentimes : null), (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: c % 100 ? 2 : 0 }))}
       </div>
       <Mots key={id} depart={texte ?? ''} enregistrer={(t) => saisir('bilan', id, 'modifier', { periode, debut, texte: t })} />
     </main>
@@ -66,7 +76,7 @@ function Mots({ depart, enregistrer }: { depart: string; enregistrer: (t: string
   const [retour, setRetour] = useState('');
   const envoi = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const t = String(new FormData(e.currentTarget).get('texte')).trim() || null; void enregistrer(t).then(() => setRetour('Enregistré.'), () => setRetour('Le texte n’a pas pu être enregistré. Réessayez.')); };
   return (
-    <form className="carte" onSubmit={envoi} onChange={() => setRetour('')}>
+    <form className="carte teinte mots" onSubmit={envoi} onChange={() => setRetour('')}>
       <label>Vos mots sur cette période<textarea name="texte" rows={4} maxLength={20000} defaultValue={depart} /></label>
       <p className="discret">Facultatif : ce qui a compté, ce que vous voulez garder pour la suite.</p>
       <button className="bouton principal">Enregistrer</button>{retour && <p role="status">{retour}</p>}

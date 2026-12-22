@@ -7,7 +7,7 @@ export function Boite({ titre, fermer, children }: { titre: string; fermer: () =
   useEffect(() => { boite.current?.showModal(); }, []);
   return (
     <dialog ref={boite} onClose={fermer} aria-label={titre}>
-      <div className="ligne tete-boite"><h2>{titre}</h2><button type="button" className="rond" aria-label="Fermer" onClick={fermer}><Icone nom="fermer" /></button></div>
+      <div className="ligne tete-boite"><h2>{titre}</h2><button type="button" className="rond nu" aria-label="Fermer" onClick={fermer}><Icone nom="fermer" /></button></div>
       {children}
     </dialog>
   );

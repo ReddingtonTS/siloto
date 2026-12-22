@@ -36,6 +36,7 @@ Ouvrir http://localhost:5173 et saisir le code d'installation affiché dans le t
 ## En savoir plus
 
 - [Architecture](docs/architecture.md)
+- [Identité visuelle](docs/identite.md)
 - [Sécurité](docs/securite.md)
 - [Mise en ligne](docs/mise-en-ligne.md)
 - [Sauvegarde et restauration](docs/sauvegarde.md)

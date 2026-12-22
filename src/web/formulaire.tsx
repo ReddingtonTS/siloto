@@ -98,8 +98,8 @@ export function useEditeur() {
   return { rendu, ouvrir: setE, supprimer };
 }
 
-export const Vide = ({ children }: { children: ReactNode }) => <p className="discret">{children}</p>;
+export { Vide } from './decor.tsx';
 export function Titre({ nom, action, children }: { nom: string; action?: string; children?: () => void }) {
-  return <div className="ligne"><h2>{nom}</h2>{action && <button type="button" className="bouton" aria-label={`${action}, ${nom}`} onClick={children}>{action}</button>}</div>;
+  return <div className="ligne"><h2>{nom}</h2>{action && <button type="button" className="bouton" aria-label={`${action}, ${nom}`} onClick={children}><Icone nom="plus" taille={18} />{action}</button>}</div>;
 }
 export const jourLong = (j: string) => new Date(`${j}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });

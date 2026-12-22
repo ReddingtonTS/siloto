@@ -20,7 +20,10 @@ import { Seuil } from './ecrans/Seuil.tsx';
 import { SANS_COMPTE, useSynchroAutomatique } from './etat.ts';
 import { Bienvenue } from './sans-compte/Bienvenue.tsx';
 import { ReglagesSansCompte } from './sans-compte/ReglagesSansCompte.tsx';
-import { Icone, Logo, type NomIcone } from './icones.tsx';
+import { Logo, Motif } from './decor.tsx';
+import { Bascule } from './ecrans/Apparence.tsx';
+import { Icone } from './icones.tsx';
+import { MENU, moduleDe } from './modules.ts';
 
 type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'ouvert';
 
@@ -61,33 +64,37 @@ export function Application() {
 
 const surAdresse = (f: () => void) => (addEventListener('hashchange', f), () => removeEventListener('hashchange', f));
 
-/** `second` : regroupé sous « Plus » sur téléphone, toujours visible sur ordinateur. */
-const MENU: { page: string; nom: string; icone: NomIcone; second?: true }[] = [
-  { page: '', nom: 'Accueil', icone: 'accueil' },
-  { page: 'salat', nom: 'Salat', icone: 'salat' },
-  { page: 'noter', nom: 'Noter vite', icone: 'plus' },
-  { page: 'sport', nom: 'Sport', icone: 'sport' },
-  { page: 'calendrier', nom: 'Calendrier', icone: 'calendrier', second: true },
-  { page: 'finances', nom: 'Finances', icone: 'finances', second: true },
-  { page: 'religion', nom: 'Religion', icone: 'livre', second: true },
-  { page: 'famille', nom: 'Famille', icone: 'famille', second: true },
-  { page: 'projets', nom: 'Projets', icone: 'projet', second: true },
-  { page: 'objectifs', nom: 'Objectifs', icone: 'objectif', second: true },
-  { page: 'corps', nom: 'Corps', icone: 'corps', second: true },
-  // Le coffre-fort vit sur l'appareil : la version avec comptes n'envoie pas encore de fichiers.
-  ...(SANS_COMPTE ? [{ page: 'documents', nom: 'Documents', icone: 'document', second: true } as const] : []),
-  { page: 'idees', nom: 'Idées', icone: 'idee', second: true },
-  { page: 'bilans', nom: 'Bilans', icone: 'bilan', second: true },
-  { page: 'recherche', nom: 'Recherche', icone: 'recherche', second: true },
-  { page: 'reglages', nom: 'Réglages', icone: 'reglages', second: true },
-];
-
 function Plus() {
+  const groupes = [...new Set(MENU.filter((m) => m.second).map((m) => m.groupe))];
   return (
     <main className="page">
-      <div className="tete"><h1>Plus</h1></div>
-      <div className="grille tuiles">{MENU.filter((m) => m.second).map((m) => <a key={m.page} className="carte lien" href={`#/${m.page}`}><span className="tuile"><Icone nom={m.icone} /></span><strong>{m.nom}</strong></a>)}</div>
+      <h1>Tous vos espaces</h1>
+      {groupes.map((g) => (
+        <section className="section" key={g}><h2>{g}</h2>
+          <div className="espaces">{MENU.filter((m) => m.second && m.groupe === g).map((m) => (
+            <a key={m.page} className="espace" data-m={m.teinte} href={`#/${m.page}`} aria-label={m.nom}><Motif teinte={m.teinte} /><span className="tuile"><Icone nom={m.icone} taille={22} /></span><span><strong>{m.nom}</strong><small>{m.mot}</small></span></a>
+          ))}</div></section>
+      ))}
     </main>
+  );
+}
+
+function Navigation({ page }: { page: string }) {
+  let groupe = '';
+  return (
+    <nav className="barre" aria-label="Navigation principale">
+      <div className="enseigne"><Logo taille={38} /><span>Siloto</span></div>
+      {MENU.flatMap((m) => {
+        const titre = m.groupe && m.groupe !== groupe ? <p className="groupe" key={m.groupe}>{groupe = m.groupe}</p> : null;
+        return [titre, (
+          <a key={m.page} href={`#/${m.page}`} data-m={m.teinte} title={m.nom} className={m.page === 'noter' ? 'ajouter' : m.second && 'second'} aria-current={page === m.page ? 'page' : undefined} aria-label={m.nom}>
+            <Icone nom={m.icone} taille={m.page === 'noter' ? 24 : 21} /><span>{m.nom}</span>
+          </a>
+        )];
+      })}
+      <a href="#/plus" className="plus" data-m="siloto" aria-current={page === 'plus' || MENU.some((m) => m.second && m.page === page) ? 'page' : undefined}><Icone nom="menu" taille={21} /><span>Plus</span></a>
+      <div className="pied"><Bascule /></div>
+    </nav>
   );
 }
 
@@ -101,10 +108,10 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
   const ecran = () => {
     switch (page) {
       case 'salat': return <Salat />;
-      case 'sport': return <Sport />;
+      case 'sport': return <Sport key={detail} ajouter={detail === 'ajouter'} />;
       case 'corps': return <Corps />;
       case 'finances': return <Finances key={detail} saisieRapide={detail === 'depense'} />;
-      case 'calendrier': return <Calendrier moment={detail === 'moment'} />;
+      case 'calendrier': return <Calendrier ouverture={detail === 'moment' ? 'famille' : detail === 'nouveau' ? 'personnel' : undefined} />;
       case 'religion': return <Religion partie={detail} />;
       case 'famille': return <Famille />;
       case 'projets': return <Projets />;
@@ -120,17 +127,9 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
     }
   };
   return (
-    <div className="cadre">
+    <div className="cadre" data-m={moduleDe(page).teinte}>
       {ecran()}
-      <nav aria-label="Navigation principale">
-        <div className="enseigne"><Logo taille={34} />Siloto</div>
-        {MENU.map((m) => (
-          <a key={m.page} href={`#/${m.page}`} className={m.page === 'noter' ? 'ajouter' : m.second && 'second'} aria-current={page === m.page ? 'page' : undefined} aria-label={m.nom}>
-            <Icone nom={m.icone} taille={24} /><span>{m.nom}</span>
-          </a>
-        ))}
-        <a href="#/plus" className="plus" aria-current={page === 'plus' || MENU.some((m) => m.second && m.page === page) ? 'page' : undefined}><Icone nom="menu" taille={24} /><span>Plus</span></a>
-      </nav>
+      <Navigation page={page} />
     </div>
   );
 }

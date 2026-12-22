@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import { decalerMois, echeances, effet, etatCoffre, idReglement, situation, type Echeance } from '../../partage/finances.ts';
-import { dateDe, jourDe } from '../../partage/salat.ts';
+import { dateDe, decaler, jourDe } from '../../partage/salat.ts';
 import type { Coffre, Enveloppe, Mouvement, Recurrent, Solde, TypeFiche } from '../../partage/types-fiches.ts';
 import { Annulable, Boite, ErreurSaisie, euros, nombre, texte, useEnvoi, visibles, type F } from '../composants.tsx';
 import { saisir, useFiches } from '../etat.ts';
-import { Icone } from '../icones.tsx';
+import { Entete } from '../decor.tsx';
+import { Courbe, Repartition } from '../graphiques.tsx';
+import { Icone, type NomIcone } from '../icones.tsx';
 import { nomDon } from './religion/Dons.tsx';
 
 const SENS: Record<Mouvement['sens'], string> = { depense: 'Dépense', revenu: 'Revenu', epargne: 'Mise de côté', retrait: "Retrait d'épargne", remboursement: 'Remboursement' };
 const GENRES: Record<Recurrent['genre'], string> = { charge: 'Charge fixe', abonnement: 'Abonnement', facture: 'Facture', revenu: 'Revenu attendu' };
 const FREQUENCES: Record<Recurrent['frequence'], string> = { mensuel: 'Chaque mois', trimestriel: 'Tous les trois mois', annuel: 'Chaque année', unique: 'Une seule fois' };
+const ICONES_SENS: Record<Mouvement['sens'], NomIcone> = { depense: 'finances', revenu: 'pieces', epargne: 'epargne', retrait: 'epargne', remboursement: 'dette' };
 const jourCourt = (j: string) => dateDe(j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 const connu = (c: number | null | undefined) => (c == null ? 'Non renseigné' : euros(c));
 const enTexte = (c: number | null | undefined) => (c == null ? '' : (c / 100).toFixed(2).replace(/\.00$/, '').replace('.', ','));
@@ -61,47 +64,58 @@ export function Finances({ saisieRapide }: { saisieRapide: boolean }) {
     void enregistrerReglement(e, c, jourDe(new Date()), tout.corbeille);
   };
   const historique = [...s.duMois].sort((a, b) => b.champs.jour.localeCompare(a.champs.jour) || b.champs.creeLe.localeCompare(a.champs.creeLe));
+  const parJour = [...new Set(historique.map((m) => m.champs.jour))];
+  const sorties = s.duMois.filter((m) => m.champs.sens === 'depense' || m.champs.sens === 'remboursement');
+  const finMois = decaler(`${decalerMois(mois, 1)}-01`, -1), dernier = ceMois ? jourDe(new Date()) : finMois, etendue = Math.max(1, Number(finMois.slice(8)) - 1);
+  let cumul = 0;
+  const rythme = Array.from({ length: Number(dernier.slice(8)) }, (_, i) => decaler(`${mois}-01`, i)).map((j, i) => { cumul += sorties.filter((m) => m.champs.jour === j).reduce((t, m) => t + m.champs.montantCentimes, 0); return { nom: jourCourt(j), valeur: cumul, x: i / etendue }; });
   const nomMois = dateDe(`${mois}-01`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 
   return (
     <main className="page">
-      <div className="tete"><h1>Finances</h1></div>
-      <div className="ligne jour">
-        <h2>{nomMois[0]!.toUpperCase() + nomMois.slice(1)}</h2>
-        <button type="button" className="rond" aria-label="Mois précédent" onClick={() => setMois(decalerMois(mois, -1))}><Icone nom="avant" /></button>
-        <button type="button" className="rond" aria-label="Mois suivant" onClick={() => setMois(decalerMois(mois, 1))}><Icone nom="apres" /></button>
-      </div>
-
-      {ceMois && (
-        <section className="carte crepuscule" aria-label="Disponible">
-          <p>Disponible</p>
-          <p className="chiffre">{connu(s.disponible)}</p>
-          <p>{s.disponible === null ? "Indiquez le solde de votre compte, ou notez un revenu ce mois-ci."
-            : `${s.solde !== null ? 'Votre solde' : 'Vos revenus notés, moins vos sorties'}, moins ce qui est prévu et réservé.`}
-            {s.disponible !== null && s.prevu.inconnus > 0 && ` Sans compter ${s.prevu.inconnus > 1 ? `${s.prevu.inconnus} échéances` : 'une échéance'} au montant inconnu.`}</p>
-          <div className="actions"><button type="button" className="bouton" onClick={() => setOuvert({ quoi: 'solde' })}>Indiquer mon solde</button></div>
-        </section>
-      )}
-      <div className="actions">
+      <Entete plein teinte="finances" icone="finances" titre="Finances" actions={<>
         <button type="button" className="bouton principal" onClick={() => setOuvert({ quoi: 'mouvement' })}><Icone nom="plus" />Ajouter une dépense ou un revenu</button>
-      </div>
+        {ceMois && <button type="button" className="bouton" onClick={() => setOuvert({ quoi: 'solde' })}>Indiquer mon solde</button>}
+      </>}>
+        <div className="ligne jour mois-actif">
+          <h2>{nomMois[0]!.toUpperCase() + nomMois.slice(1)}</h2>
+          <button type="button" className="rond" aria-label="Mois précédent" onClick={() => setMois(decalerMois(mois, -1))}><Icone nom="avant" /></button>
+          <button type="button" className="rond" aria-label="Mois suivant" onClick={() => setMois(decalerMois(mois, 1))}><Icone nom="apres" /></button>
+        </div>
+        {ceMois ? (
+          <section className="solde" aria-label="Disponible">
+            <p>Disponible</p>
+            <p className="chiffre grand">{s.disponible === null ? <span className="attente">Non renseigné</span> : euros(s.disponible)}</p>
+            <p>{s.disponible === null ? "Indiquez le solde de votre compte, ou notez un revenu ce mois-ci."
+              : `${s.solde !== null ? 'Votre solde' : 'Vos revenus notés, moins vos sorties'}, moins ce qui est prévu et réservé.`}
+              {s.disponible !== null && s.prevu.inconnus > 0 && ` Sans compter ${s.prevu.inconnus > 1 ? `${s.prevu.inconnus} échéances` : 'une échéance'} au montant inconnu.`}</p>
+          </section>
+        ) : <section className="solde" aria-label="Dépensé ce mois-là"><p>Dépensé</p><p className="chiffre grand">{s.depense === null ? <span className="attente">Rien de noté</span> : euros(s.depense)}</p></section>}
+      </Entete>
 
       <dl className="chiffres">
-        {ceMois && <Chiffre nom="Solde réel" valeur={connu(s.solde)} detail={s.releve ? `Relevé le ${jourCourt(s.releve.jour)}, plus vos saisies depuis` : 'Aucun solde relevé'} />}
-        <Chiffre nom="Prévu" valeur={s.prevu.nombre ? euros(s.prevu.montant) : 'Rien à payer'} detail={s.prevu.inconnus ? `Dont ${s.prevu.inconnus} au montant inconnu` : 'Échéances pas encore réglées'} />
-        {ceMois && <Chiffre nom="Réservé" valeur={s.enveloppes.some((e) => e.reste !== null) ? euros(s.reserve) : 'Rien de réservé'} detail="Reste de vos enveloppes" />}
-        <Chiffre nom="Dépensé" valeur={s.depense === null ? 'Aucune dépense notée' : euros(s.depense)} detail="Dépenses et remboursements" />
-        <Chiffre nom="Revenus reçus" valeur={s.revenus === null ? 'Aucun revenu noté' : euros(s.revenus)} detail={s.attendu.nombre ? `Encore attendu : ${s.attendu.inconnus === s.attendu.nombre ? 'montant inconnu' : euros(s.attendu.montant)}` : 'Notés ce mois-ci'} />
+        {ceMois && <Chiffre nom="Solde réel" valeur={s.solde === null ? null : euros(s.solde)} detail={s.releve ? `Relevé le ${jourCourt(s.releve.jour)}, plus vos saisies depuis` : 'Aucun solde relevé'} />}
+        <Chiffre nom="Prévu" valeur={s.prevu.nombre ? euros(s.prevu.montant) : null} sans="Rien à payer" detail={s.prevu.inconnus ? `Dont ${s.prevu.inconnus} au montant inconnu` : 'Échéances pas encore réglées'} />
+        {ceMois && <Chiffre nom="Réservé" valeur={s.enveloppes.some((e) => e.reste !== null) ? euros(s.reserve) : null} sans="Rien de réservé" detail="Reste de vos enveloppes" />}
+        <Chiffre nom="Dépensé" valeur={s.depense === null ? null : euros(s.depense)} sans="Aucune dépense notée" detail="Dépenses et remboursements" />
+        <Chiffre nom="Revenus reçus" valeur={s.revenus === null ? null : euros(s.revenus)} sans="Aucun revenu noté" detail={s.attendu.nombre ? `Encore attendu : ${s.attendu.inconnus === s.attendu.nombre ? 'montant inconnu' : euros(s.attendu.montant)}` : 'Notés ce mois-ci'} />
       </dl>
 
+      {(cumul > 0 && rythme.length > 1 || ceMois && s.disponible !== null && s.disponible > 0 && s.prevu.montant + s.reserve > 0) && <div className="colonnes moities">
+        {cumul > 0 && rythme.length > 1 && <div className="carte"><Courbe key={mois} zero titre="Dépenses cumulées" points={rythme} dire={(c) => euros(c).replace(',00', '')} /></div>}
+        {ceMois && s.disponible !== null && s.disponible > 0 && s.prevu.montant + s.reserve > 0 && <div className="carte"><Repartition titre={s.solde !== null ? 'Ce que devient votre solde' : 'Ce que deviennent vos revenus'} dire={euros} parts={[{ nom: 'Prévu', valeur: s.prevu.montant, serie: 1 }, { nom: 'Libre', valeur: s.disponible, serie: 2 }, { nom: 'Réservé', valeur: s.reserve, serie: 3 }]} /></div>}
+      </div>}
+
+      <div className="colonnes moities">
       <section className="section" aria-label="Échéances">
         <div className="ligne"><h2>Échéances</h2><button type="button" className="bouton" onClick={() => setOuvert({ quoi: 'recurrent' })}>Ajouter</button></div>
         {oubliees > 0 && <button type="button" className="bouton" onClick={() => setMois(decalerMois(actuel, -1))}>{oubliees > 1 ? `${oubliees} échéances` : 'Une échéance'} du mois dernier sans règlement noté</button>}
         {!liste.length ? <p className="discret">Loyer, assurance, téléphone, factures ou salaire : ajoutez-les une fois, Siloto les replace chaque mois.</p> : (
-          <ul className="carte">{liste.map((e) => {
+          <ul className="carte echeancier">{liste.map((e) => {
             const c = e.recurrent.champs, revenu = c.genre === 'revenu';
             return (
               <li key={e.recurrent.id} className="ligne" aria-label={c.nom}>
+                <span className={`jour-bloc${!e.reglee && e.jour < jourDe(new Date()) ? ' passe' : ''}`} aria-hidden="true"><strong>{Number(e.jour.slice(8))}</strong>{dateDe(e.jour).toLocaleDateString('fr-FR', { month: 'short' })}</span>
                 <button type="button" className="fiche" onClick={() => setOuvert({ quoi: 'recurrent', fiche: e.recurrent })}><span><strong>{c.nom}</strong><span className="discret">{jourCourt(e.jour)}, {e.reglee ? euros(e.reglee.champs.montantCentimes) : c.montantCentimes == null ? 'montant inconnu' : euros(c.montantCentimes)}</span></span></button>
                 {e.reglee ? <span className="fait"><Icone nom="coche" taille={18} />{revenu ? 'Reçu' : 'Payée'}</span>
                   : <button type="button" className="bouton" onClick={() => regler(e)}>{revenu ? 'Noter reçu' : 'Noter payée'}</button>}
@@ -115,8 +129,8 @@ export function Finances({ saisieRapide }: { saisieRapide: boolean }) {
         <div className="ligne"><h2>Enveloppes</h2><button type="button" className="bouton" onClick={() => setOuvert({ quoi: 'enveloppe' })}>Ajouter</button></div>
         {!s.enveloppes.length && <p className="discret">Courses, sorties, essence : fixez un budget par mois et suivez ce qu'il reste.</p>}
         <div className="grille">{s.enveloppes.map((e) => (
-          <button type="button" key={e.id} className="carte enveloppe" onClick={() => setOuvert({ quoi: 'enveloppe', fiche: e })}>
-            <strong>{e.champs.nom}</strong>
+          <button type="button" key={e.id} className={`carte enveloppe${e.reste !== null && e.reste < 0 ? ' au-dela' : ''}`} onClick={() => setOuvert({ quoi: 'enveloppe', fiche: e })}>
+            <span className="ligne"><strong>{e.champs.nom}</strong>{e.reste !== null && <span className="montant">{Math.round((e.depense / e.champs.budgetCentimes!) * 100)} %</span>}</span>
             {e.reste === null ? <span className="discret">{euros(e.depense)} dépensés, budget non renseigné</span> : <>
               <progress max={e.champs.budgetCentimes!} value={Math.min(e.depense, e.champs.budgetCentimes!)} aria-label={`Part dépensée, ${e.champs.nom}`} />
               <span className="discret">{e.reste >= 0 ? `Reste ${euros(e.reste)} sur ${euros(e.champs.budgetCentimes!)}` : `${euros(-e.reste)} au-delà des ${euros(e.champs.budgetCentimes!)} prévus`}</span></>}
@@ -124,14 +138,15 @@ export function Finances({ saisieRapide }: { saisieRapide: boolean }) {
         ))}</div>
       </section>
 
+      </div>
       <section className="section" aria-label="Épargne et dettes">
         <div className="ligne"><h2>Épargne et dettes</h2><button type="button" className="bouton" onClick={() => setOuvert({ quoi: 'coffre' })}>Ajouter</button></div>
         {!tout.coffres.length && <p className="discret">Suivez un projet d'épargne ou ce qu'il reste à rembourser.</p>}
         <div className="grille">{tout.coffres.map((c) => {
           const etat = etatCoffre(c, tout.mouvements), but = c.champs.objectifCentimes, epargne = c.champs.genre === 'epargne';
           return (
-            <article className="carte" key={c.id} aria-label={c.champs.nom}>
-              <button type="button" className="fiche" onClick={() => setOuvert({ quoi: 'coffre', fiche: c })}><span><strong>{c.champs.nom}</strong><span className="discret">{epargne ? 'Épargne' : 'Dette, reste à rembourser'}</span></span></button>
+            <article className={`carte${epargne ? ' teinte' : ''}`} key={c.id} aria-label={c.champs.nom}>
+              <button type="button" className="fiche" onClick={() => setOuvert({ quoi: 'coffre', fiche: c })}><span className="tuile"><Icone nom={epargne ? 'epargne' : 'dette'} /></span><span><strong>{c.champs.nom}</strong><span className="discret">{epargne ? 'Épargne' : 'Dette, reste à rembourser'}</span></span></button>
               <p className="chiffre">{connu(etat.montant)}</p>
               {epargne && but != null && <><progress max={but} value={Math.min(Math.max(0, etat.montant ?? 0), but)} aria-label={`Progression, ${c.champs.nom}`} /><p className="discret">Objectif : {euros(but)}</p></>}
               {epargne && c.champs.departCentimes == null && <p className="discret">Somme de départ non renseignée</p>}
@@ -145,13 +160,14 @@ export function Finances({ saisieRapide }: { saisieRapide: boolean }) {
       <section className="section" aria-label="Historique">
         <h2>Historique du mois</h2>
         {!historique.length ? <p className="discret">Rien de noté pour ce mois.</p> : (
-          <ul className="carte">{historique.map((m) => {
+          <div className="journal">{parJour.map((j) => <div key={j}><h3>{dateDe(j).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</h3><ul className="carte">{historique.filter((m) => m.champs.jour === j).map((m) => {
             const lie = tout.recurrents.find((r) => r.id === m.champs.recurrentId)?.champs.nom ?? tout.coffres.find((c) => c.id === m.champs.coffreId)?.champs.nom;
             const env = tout.enveloppes.find((e) => e.id === m.champs.enveloppeId)?.champs.nom;
-            return <li key={m.id}><button type="button" className="fiche ligne" onClick={() => setOuvert({ quoi: 'mouvement', fiche: m })}>
-              <span><strong>{m.champs.libelle || lie || env || nomDon(m.champs.don) || SENS[m.champs.sens]}</strong><span className="discret">{jourCourt(m.champs.jour)}, {env ?? SENS[m.champs.sens]}</span></span>
-              <span className="montant">{effet(m.champs) > 0 ? '+ ' : '− '}{euros(m.champs.montantCentimes)}</span></button></li>;
-          })}</ul>
+            return <li key={m.id}><button type="button" className="fiche" onClick={() => setOuvert({ quoi: 'mouvement', fiche: m })}>
+              <span className="tuile"><Icone nom={m.champs.don ? 'don' : m.champs.recurrentId ? 'facture' : ICONES_SENS[m.champs.sens]} /></span>
+              <span><strong>{m.champs.libelle || lie || env || nomDon(m.champs.don) || SENS[m.champs.sens]}</strong><span className="discret">{env ?? SENS[m.champs.sens]}</span></span>
+              <span className={`montant${effet(m.champs) > 0 ? ' entree' : ''}`}>{effet(m.champs) > 0 ? '+ ' : '− '}{euros(m.champs.montantCentimes)}</span></button></li>;
+          })}</ul></div>)}</div>
         )}
       </section>
 
@@ -165,8 +181,8 @@ export function Finances({ saisieRapide }: { saisieRapide: boolean }) {
   );
 }
 
-function Chiffre({ nom, valeur, detail }: { nom: string; valeur: string; detail: string }) {
-  return <div className="carte"><dt>{nom}</dt><dd className="chiffre">{valeur}</dd><dd className="discret">{detail}</dd></div>;
+function Chiffre({ nom, valeur, sans = 'Non renseigné', detail }: { nom: string; valeur: string | null; sans?: string; detail: string }) {
+  return <div><dt>{nom}</dt><dd className={valeur === null ? 'rien' : 'chiffre'}>{valeur ?? sans}</dd><dd className="discret">{detail}</dd></div>;
 }
 
 async function enregistrerReglement(e: Echeance, montantCentimes: number, jour: string, corbeille: Set<string>) {

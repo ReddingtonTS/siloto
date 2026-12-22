@@ -19,7 +19,7 @@ test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement
   await photo(tel.page, '1-bienvenue');
   await tel.page.getByLabel('Votre prénom').fill('Camille');
   await tel.page.getByRole('button', { name: 'Commencer' }).click();
-  await expect(tel.page.getByRole('heading', { name: 'Bonjour Camille' })).toBeVisible();
+  await expect(tel.page.getByRole('heading', { name: /^Bon(jour|soir) Camille$/ })).toBeVisible();
   await expect(tel.page.getByText('Enregistré sur cet appareil')).toBeVisible();
 
   await test.step('hors ligne, après avoir rouvert Siloto', async () => {
@@ -60,7 +60,7 @@ test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement
     await expect(pc.page.getByText('Phrase secrète incorrecte')).toBeVisible();
     await pc.page.getByLabel('Phrase secrète de la copie').fill(phrase);
     await pc.page.getByRole('button', { name: 'Reprendre cette copie' }).click();
-    await expect(pc.page.getByRole('heading', { name: 'Bonjour Camille' })).toBeVisible();
+    await expect(pc.page.getByRole('heading', { name: /^Bon(jour|soir) Camille$/ })).toBeVisible();
     await expect(idee(pc.page, 'Installer des étagères')).toBeVisible();
     await photo(pc.page, '4-ordinateur');
   });

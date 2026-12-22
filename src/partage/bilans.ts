@@ -2,7 +2,7 @@ import { de, joursEntre, type Toutes } from './agenda.ts';
 import { nomSourate, rang } from './coran.ts';
 import { decalerMois } from './finances.ts';
 import { decaler, jourDe } from './salat.ts';
-import { PRIERES, type Activite, type Bilan, type Echange, type Habitude, type Idee, type Jeune, type Lecture, type Mesure, type Mouvement, type Pointage, type Priere } from './types-fiches.ts';
+import { PRIERES, type Activite, type Avancee, type Bilan, type Echange, type Etape, type Habitude, type Idee, type Jeune, type Lecture, type Mesure, type Mouvement, type Objectif, type Pointage, type Priere } from './types-fiches.ts';
 
 export type Periode = Bilan['periode'];
 export const PERIODES = [['jour', 'Jour'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['an', 'Année']] as const;
@@ -59,4 +59,12 @@ export function repartir(l: { champs: { jour: string } }[], valeur: (c: never) =
     const v = l.filter((x) => x.champs.jour.startsWith(cle)).map((x) => valeur(x.champs as never)).filter((x) => x != null);
     return { cle, valeur: v.length ? somme(v) : null };
   });
+}
+
+/** Avancée connue d'un objectif : dernier relevé, sinon étapes terminées, sinon rien. */
+export function progres(o: { id: string; champs: Objectif }, avancees: { champs: Avancee }[], etapes: { champs: Etape }[]): { part: number; texte: string } | null {
+  const r = avancees.filter((a) => a.champs.objectifId === o.id).sort((a, b) => b.champs.jour.localeCompare(a.champs.jour) || b.champs.creeLe.localeCompare(a.champs.creeLe))[0]?.champs, u = o.champs.unite ? ` ${o.champs.unite}` : '';
+  if (o.champs.cible != null) return r ? { part: r.valeur / o.champs.cible, texte: `${r.valeur.toLocaleString('fr-FR')} sur ${o.champs.cible.toLocaleString('fr-FR')}${u}` } : null;
+  const e = etapes.filter((x) => x.champs.parentId === o.id), f = e.filter((x) => x.champs.faite).length;
+  return e.length ? { part: f / e.length, texte: `${f} sur ${pluriel(e.length, 'étape', 'étapes')}` } : null;
 }

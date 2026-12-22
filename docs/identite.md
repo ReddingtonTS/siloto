@@ -1,0 +1,60 @@
+# Identité visuelle
+
+L'idée : un silo vu en coupe. Les strates d'une vie, posées les unes sur les autres et rangées au même endroit. Elles donnent le logo, le paysage de l'accueil et la palette.
+
+Les valeurs sont dans `src/web/style/jetons.css`. Aucun autre fichier ne devrait introduire une nouvelle couleur d'interface.
+
+## Couleurs communes
+
+| Rôle | Jeton | Clair | Sombre |
+| --- | --- | --- | --- |
+| Fond de page | `--fond` | `#e9eee9` brume | `#0f1613` nuit verte |
+| Surface | `--carte` | `#fbfcfa` | `#1a2521` |
+| Surface en relief, champs | `--relief` | `#ffffff` | `#22302a` |
+| Surface creusée | `--creux` | `#eef2ed` | `#131c18` |
+| Texte | `--encre` | `#14231e` | `#ebf1ea` |
+| Texte secondaire | `--discret` | `#51615a` | `#a3b4aa` |
+| Action principale | `--action` | `#1d4a3e` sapin | `#efbd61` blé |
+| Attention | `--alerte` | `#97400f` | `#ffb581` |
+| Accents | `--ble`, `--argile` | `#e5ab43`, `#d2643f` | `#efbd61`, `#ef8a63` |
+
+## Une teinte par espace
+
+La couleur dit où l'on est. L'attribut `data-m` la pose sur une page, une carte ou une ligne, y compris hors de l'espace : une échéance de finances reste olive dans le calendrier.
+
+| Espace | `--m` en clair | `--m` en sombre | Présentation |
+| --- | --- | --- | --- |
+| Salat | `#2b4a7f` | `#9dbcf0` | Le ciel du jour, la course du soleil, cinq rendez-vous |
+| Religion | `#11635a` | `#79cdb8` | Émeraude, étoiles à huit branches, calligraphie des noms, mosaïque des sourates |
+| Finances | `#46651c` | `#b9d480` | Un registre : le disponible d'abord, puis l'échéancier et le journal |
+| Sport | `#ac430f` | `#ffa473` | Très grands chiffres, effort par semaine |
+| Corps | `#a6304f` | `#f69bb0` | Les courbes avant la liste |
+| Famille | `#8a3f6b` | `#e3a3c6` | Des portraits, avec le temps écoulé en anneau |
+| Projets | `#14607a` | `#83c6dd` | Un tableau en colonnes |
+| Objectifs | `#865a00` | `#f0c56d` | Des anneaux et une semaine à cocher |
+| Calendrier | `#83482d` | `#e0ae8d` | Le mois et le jour, côte à côte |
+| Documents | `#44566a` | `#b0c3d6` | Des dossiers sur leurs étagères |
+| Idées | `#6d6200` | `#e3d765` | Des papiers de couleur |
+| Bilans | `#3e4c93` | `#b1bcf5` | Une page de magazine, sans cartes |
+
+- `--m` : textes, icônes et boutons actifs. `--m-doux` : fonds légers.
+- `--m-fond` et `--m-fond-2` : grands aplats, avec du texte blanc. `--m-eclat` : accents posés sur ces aplats.
+- `--serie-1`, `--serie-2`, `--serie-3` : graphiques à plusieurs séries, vérifiés pour les principaux daltonismes.
+
+Les paires de texte ont un contraste d'au moins 4,5. À vérifier de nouveau si une valeur change.
+
+## Caractères et icônes
+
+- Titres et chiffres : Bricolage Grotesque. Textes : Figtree. Arabe : Amiri. Toutes sous licence OFL et fournies avec l'application.
+- Icônes : Lucide (licence ISC), à travers `src/web/icones.tsx` seulement.
+
+## Surfaces
+
+- `.carte` pour l'ordinaire, `.creuse` pour le secondaire, `.teinte` pour attirer doucement, `.profonde` pour une seule information forte.
+- `Entete plein` pour un espace qui s'ouvre sur un chiffre ou un ciel ; `Entete` simple pour un espace où l'on range.
+- Le dessin d'un en-tête et le paysage sont décoratifs. Ils ne représentent jamais une donnée.
+- Une donnée absente n'a pas de barre, pas de zéro et pas de couleur : un simple trait ou « Non renseigné ».
+
+## Mouvement
+
+Arrivée courte des blocs, feuilles qui montent sur téléphone, anneaux qui se remplissent. Tout s'arrête si l'appareil demande moins d'animations.

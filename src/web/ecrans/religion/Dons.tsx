@@ -4,6 +4,7 @@ import type { Mouvement } from '../../../partage/types-fiches.ts';
 import { NISAB, SOURCE_ZAKAT, zakat } from '../../../partage/zakat.ts';
 import { ErreurSaisie, euros, nombre, visibles } from '../../composants.tsx';
 import { useFiches } from '../../etat.ts';
+import { Icone } from '../../icones.tsx';
 import { jourLong, Titre, useEditeur, Vide, type Champ } from '../../formulaire.tsx';
 
 export const GENRES_DON = [['sadaqa', 'Sadaqa'], ['zakat', 'Zakat'], ['autre', 'Autre don']] as const;
@@ -20,8 +21,8 @@ export function Dons() {
         <Titre nom="Vos dons" action="Ajouter un don">{() => ouvrir({ type: 'mouvement', titre: 'Nouveau don', champs, fixe: { sens: 'depense' } })}</Titre>
         <p className="discret">Un don compte aussi comme une dépense dans vos finances.</p>
         {!dons.length ? <Vide>Aucun don noté.</Vide> : <>
-          <dl className="chiffres">{GENRES_DON.map(([k, n]) => { const l = siens.filter((d) => d.champs.don === k); return <div className="carte" key={k}><dt>{n}</dt><dd className="chiffre">{l.length ? euros(l.reduce((t, d) => t + d.champs.montantCentimes, 0)) : 'Rien de noté'}</dd><dd className="discret">En {annee}</dd></div>; })}</dl>
-          <ul className="carte">{dons.slice(0, 40).map((d) => <li key={d.id}><button type="button" className="fiche ligne" onClick={() => ouvrir({ type: 'mouvement', titre: 'Don', champs, fiche: d })}><span><strong>{d.champs.libelle || nomDon(d.champs.don)}</strong><span className="discret">{jourLong(d.champs.jour)}, {nomDon(d.champs.don)}</span></span><span className="montant">{euros(d.champs.montantCentimes)}</span></button></li>)}</ul></>}
+          <dl className="chiffres">{GENRES_DON.map(([k, n]) => { const l = siens.filter((d) => d.champs.don === k); return <div className="carte" key={k}><dt>{n}</dt><dd className={l.length ? 'chiffre' : 'rien'}>{l.length ? euros(l.reduce((t, d) => t + d.champs.montantCentimes, 0)) : 'Rien de noté'}</dd><dd className="discret">En {annee}</dd></div>; })}</dl>
+          <ul className="carte">{dons.slice(0, 40).map((d) => <li key={d.id}><button type="button" className="fiche" onClick={() => ouvrir({ type: 'mouvement', titre: 'Don', champs, fiche: d })}><span className="tuile"><Icone nom="don" /></span><span><strong>{d.champs.libelle || nomDon(d.champs.don)}</strong><span className="discret">{jourLong(d.champs.jour)}, {nomDon(d.champs.don)}</span></span><span className="montant">{euros(d.champs.montantCentimes)}</span></button></li>)}</ul></>}
       </section>
       <CalculZakat />
       {rendu}
@@ -52,7 +53,7 @@ function CalculZakat() {
         <p className="discret">Seulement ceux possédés depuis une année lunaire. Les avis diffèrent sur les dettes à déduire et sur certains biens.</p>
         {erreur && <p role="alert" className="alerte">{erreur}</p>}
         <button className="bouton principal">Calculer</button>
-        {r && <div role="status" className="section"><p className="chiffre">{r.due === null ? 'Sous le seuil' : euros(r.due)}</p><p>Seuil calculé : {euros(r.seuil)}.{r.due === null ? ' D’après ces chiffres, rien n’est dû.' : ''}</p></div>}
+        {r && <div role="status" className="section resultat"><p className="chiffre">{r.due === null ? 'Sous le seuil' : euros(r.due)}</p><p>Seuil calculé : {euros(r.seuil)}.{r.due === null ? ' D’après ces chiffres, rien n’est dû.' : ''}</p></div>}
         <p className="discret">Rien n'est enregistré. Cette estimation ne remplace pas l'avis d'une personne compétente. Source : <a href={SOURCE_ZAKAT} target="_blank" rel="noopener noreferrer">Islamweb, fatwa 467092</a>.</p>
       </form>
     </section>

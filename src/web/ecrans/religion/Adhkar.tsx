@@ -4,6 +4,7 @@ import type { Dhikr, DhikrJour } from '../../../partage/types-fiches.ts';
 import { useMaintenant, visibles } from '../../composants.tsx';
 import { changer, useFiches } from '../../etat.ts';
 import { Titre, useEditeur, Vide, type Champ } from '../../formulaire.tsx';
+import { Anneau } from '../../graphiques.tsx';
 import { Icone } from '../../icones.tsx';
 
 /** Chaque invocation proposée renvoie au recueil d'où elle vient. */
@@ -25,13 +26,13 @@ export function Adhkar() {
   const comptes = new Map(visibles<DhikrJour>(useFiches('dhikrJour')).filter((c) => c.champs.jour === jour).map((c) => [c.champs.dhikr, c.champs.compte]));
   const { rendu, ouvrir } = useEditeur();
   const carte = (id: string, d: { nom: string; texte?: string | null | undefined; compte: number; source: string; lien?: string }, modifier?: () => void) => {
-    const fait = comptes.get(id) ?? 0, series = Math.floor(fait / d.compte);
+    const fait = comptes.get(id) ?? 0, series = Math.floor(fait / d.compte), montre = series && fait % d.compte === 0 ? d.compte : fait % d.compte;
     const poser = (calcul: (n: number) => number) => void changer('dhikrJour', idReglement(id, jour), (a) => ({ dhikr: id, jour, compte: Math.min(100_000, calcul(Number(a.compte ?? 0))) }));
     return (
-      <article className="carte" key={id} aria-label={d.nom}>
-        <div className="ligne"><strong>{d.nom}</strong>{modifier && <button type="button" className="petit" aria-label={`Modifier ${d.nom}`} onClick={modifier}>Modifier</button>}</div>
+      <article className="carte dhikr" key={id} aria-label={d.nom}>
+        <div className="ligne"><h3>{d.nom}</h3>{modifier && <button type="button" className="petit" aria-label={`Modifier ${d.nom}`} onClick={modifier}>Modifier</button>}</div>
         {d.texte && <p className="discret">{d.texte}</p>}
-        <button type="button" className="compteur" aria-label={`Compter, ${d.nom}`} onClick={() => poser((n) => n + 1)}><span className="chiffre">{series && fait % d.compte === 0 ? d.compte : fait % d.compte}</span><span>sur {d.compte}</span></button>
+        <button type="button" className="compteur" aria-label={`Compter, ${d.nom}`} onClick={() => poser((n) => n + 1)}><Anneau part={montre / d.compte} taille={150} trait={11} nom=""></Anneau><span className="compteur-mot"><span className="chiffre">{montre}</span><span>sur {d.compte}</span></span></button>
         <div className="ligne"><p className="discret" role="status">{series ? `${series} fois au complet aujourd'hui` : fait ? 'En cours' : "Rien de compté aujourd'hui"}</p>{fait > 0 && <button type="button" className="petit" aria-label={`Remettre à zéro, ${d.nom}`} onClick={() => poser(() => 0)}>Remettre à zéro</button>}</div>
         <p className="discret">Source : {d.lien ? <a href={d.lien} target="_blank" rel="noopener noreferrer">{d.source}</a> : d.source}</p>
       </article>

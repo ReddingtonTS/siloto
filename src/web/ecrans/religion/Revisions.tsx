@@ -28,13 +28,13 @@ export function Revisions() {
   };
   return (
     <>
-      <section className="carte" aria-label="Quiz des sourates"><h2>Quiz des sourates</h2><p>Dix questions sur les noms, les numéros, le nombre de versets et le lieu de révélation.</p><div><button type="button" className="bouton principal" onClick={() => setQuiz(questionnaire(10))}>Commencer le quiz</button></div>
+      <section className="carte teinte quiz" aria-label="Quiz des sourates"><h2>Quiz des sourates</h2><p>Dix questions sur les noms, les numéros, le nombre de versets et le lieu de révélation.</p><div><button type="button" className="bouton principal" onClick={() => setQuiz(questionnaire(10))}>Commencer le quiz</button></div>
         <p className="discret">Source : <a href="https://tanzil.net/docs/quran_metadata" target="_blank" rel="noopener noreferrer">repères de Tanzil</a>, lecture Hafs. Pour certaines sourates, les avis diffèrent sur le lieu de révélation.</p></section>
       <section className="section" aria-label="Vos cartes">
         <Titre nom="Vos cartes de révision" action="Ajouter">{() => ouvrir({ type: 'carte', titre: 'Nouvelle carte', champs: CHAMPS, fixe: { boite: 0, prochaine: aujourdhui } })}</Titre>
         {!cartes.length ? <Vide>Écrivez une question, sa réponse et sa source. Siloto vous la reposera de plus en plus tard, à mesure que vous la retenez.</Vide>
           : <div className="carte"><p>{dues.length ? `${dues.length} carte${dues.length > 1 ? 's' : ''} à revoir aujourd'hui.` : `Rien à revoir aujourd'hui. Prochaine carte le ${jourLong(cartes[0]!.champs.prochaine)}.`}</p>{dues.length > 0 && <div><button type="button" className="bouton principal" onClick={() => { setMontree(false); setRevision(true); }}>Réviser</button></div>}</div>}
-        <div className="grille">{cartes.map((c) => <article className="carte" key={c.id}><button type="button" className="fiche" onClick={() => ouvrir({ type: 'carte', titre: 'Carte', champs: CHAMPS, fiche: c })}><span><strong>{c.champs.question}</strong><span className="discret">{nomMatiere(c.champs.matiere)}, prochaine révision le {jourLong(c.champs.prochaine)}</span></span></button></article>)}</div>
+        <div className="grille">{cartes.map((c) => <article className="carte fiche-revision" key={c.id} data-boite={c.champs.boite}><button type="button" className="fiche" onClick={() => ouvrir({ type: 'carte', titre: 'Carte', champs: CHAMPS, fiche: c })}><span><strong>{c.champs.question}</strong><span className="discret"><i className="boites" aria-hidden="true">{INTERVALLES.map((_, i) => <b key={i} className={i <= c.champs.boite ? 'ok' : undefined} />)}</i>{nomMatiere(c.champs.matiere)}, prochaine révision le {jourLong(c.champs.prochaine)}</span></span></button></article>)}</div>
       </section>
       {revision && <Boite titre="Révision" fermer={() => setRevision(false)}><div className="section">{!ici ? <><p>C'est terminé pour aujourd'hui.</p><button type="button" className="bouton principal" onClick={() => setRevision(false)}>Fermer</button></> : <>
         <p className="discret">{nomMatiere(ici.champs.matiere)}</p><p className="question">{ici.champs.question}</p>

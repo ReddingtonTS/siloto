@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { joursEntre } from '../../partage/agenda.ts';
-import { dateDe, idJour, jourDe } from '../../partage/salat.ts';
+import { dateDe, decaler, idJour, jourDe } from '../../partage/salat.ts';
 import type { Mesure } from '../../partage/types-fiches.ts';
 import { visibles, type F } from '../composants.tsx';
 import { useFiches } from '../etat.ts';
 import { jourLong, useEditeur, Vide, type Champ } from '../formulaire.tsx';
-import { Courbe } from '../graphiques.tsx';
+import { Entete } from '../decor.tsx';
+import { Barres, Courbe } from '../graphiques.tsx';
 import { Icone } from '../icones.tsx';
 
 const TAILLES = [['tailleMm', 'Tour de taille'], ['hanchesMm', 'Hanches'], ['poitrineMm', 'Poitrine'], ['brasMm', 'Bras'], ['cuisseMm', 'Cuisse']] as const;
@@ -34,19 +35,29 @@ export function Corps() {
   const actif = suivis.find(([k]) => k === quoi) ?? suivis[0];
   const points = actif ? [...pleines].reverse().filter((m) => m.champs[actif[0]] != null) : [];
   const etendue = points.length > 1 ? joursEntre(points[0]!.champs.jour, points.at(-1)!.champs.jour) : 1;
+  const nuits = Array.from({ length: 14 }, (_, i) => decaler(aujourdhui, i - 13)).map((j) => ({ nom: dateDe(j).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' }), valeur: mesures.find((m) => m.champs.jour === j)?.champs.sommeilMin ?? null })), dormies = nuits.filter((n) => n.valeur !== null);
+  const poids = pleines.find((m) => m.champs.poidsG != null), forme = pleines.find((m) => m.champs.recuperation);
   return (
     <main className="page">
-      <div className="tete"><h1>Corps et sommeil</h1></div>
-      <form className="carte" onSubmit={(e) => { e.preventDefault(); noter(jour, mesures.find((m) => m.champs.jour === jour)); }}>
-        <label>Jour<input type="date" required max={aujourdhui} value={jour} onChange={(e) => setJour(e.target.value)} /></label>
-        <button className="bouton principal">Noter mes mesures</button>
-        <p className="discret">Tout est facultatif. Remplissez seulement ce qui vous est utile.</p>
-      </form>
-      {actif && <section className="section" aria-label="Évolution"><h2>Évolution</h2>
-        {suivis.length > 1 && <div className="filtres" role="group" aria-label="Mesure affichée">{suivis.map(([k, n]) => <button type="button" key={k} className="bouton" aria-pressed={k === actif[0]} onClick={() => setQuoi(k)}>{n}</button>)}</div>}
-        <div className="carte"><Courbe titre={actif[1]} dire={actif[0] === 'poidsG' ? kilos : cm} points={points.map((m) => ({ nom: dateDe(m.champs.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: '2-digit' }), valeur: m.champs[actif[0]]!, x: joursEntre(points[0]!.champs.jour, m.champs.jour) / etendue }))} /></div></section>}
+      <Entete teinte="corps" icone="corps" titre="Corps et sommeil" mot="Tout est facultatif. Remplissez seulement ce qui vous est utile.">
+        <form className="saisie-jour" onSubmit={(e) => { e.preventDefault(); noter(jour, mesures.find((m) => m.champs.jour === jour)); }}>
+          <label>Jour<input type="date" required max={aujourdhui} value={jour} onChange={(e) => setJour(e.target.value)} /></label>
+          <button className="bouton principal"><Icone nom="plus" />Noter mes mesures</button>
+        </form>
+      </Entete>
+      {pleines.length > 0 && <dl className="chiffres">
+        <div><dt>Poids</dt><dd className={poids ? 'chiffre' : 'rien'}>{poids ? kilos(poids.champs.poidsG!) : 'Non renseigné'}</dd>{poids && <dd className="discret">Noté le {jourLong(poids.champs.jour)}</dd>}</div>
+        <div><dt>Sommeil moyen</dt><dd className={dormies.length ? 'chiffre' : 'rien'}>{dormies.length ? dureeSommeil(Math.round(dormies.reduce((t, n) => t + n.valeur!, 0) / dormies.length)) : 'Non renseigné'}</dd>{dormies.length > 0 && <dd className="discret">Sur {dormies.length > 1 ? `${dormies.length} nuits notées` : 'une nuit notée'} parmi 14</dd>}</div>
+        <div><dt>Récupération</dt><dd className={forme ? 'chiffre' : 'rien'}>{forme ? `${forme.champs.recuperation} sur 5` : 'Non renseignée'}</dd>{forme && <dd className="forme" aria-hidden="true">{[1, 2, 3, 4, 5].map((n) => <i key={n} className={n <= Number(forme.champs.recuperation) ? 'ok' : undefined} />)}</dd>}</div>
+      </dl>}
+      {(actif || dormies.length > 0) && <div className="colonnes moities">
+        {actif && <section className="section" aria-label="Évolution"><h2>Évolution</h2>
+          {suivis.length > 1 && <div className="filtres" role="group" aria-label="Mesure affichée">{suivis.map(([k, n]) => <button type="button" key={k} className="bouton" aria-pressed={k === actif[0]} onClick={() => setQuoi(k)}>{n}</button>)}</div>}
+          <div className="carte"><Courbe titre={actif[1]} dire={actif[0] === 'poidsG' ? kilos : cm} points={points.map((m) => ({ nom: dateDe(m.champs.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: '2-digit' }), valeur: m.champs[actif[0]]!, x: joursEntre(points[0]!.champs.jour, m.champs.jour) / etendue }))} /></div></section>}
+        {dormies.length > 0 && <section className="section" aria-label="Sommeil"><h2>Vos nuits</h2><div className="carte"><Barres titre="Sommeil, deux semaines" points={nuits} unite={60} dire={dureeSommeil} court={(n) => n.split(' ')[1]!} /></div></section>}
+      </div>}
       <section className="section" aria-label="Mesures notées"><h2>Mesures notées</h2>
-        {!pleines.length ? <Vide>Rien de noté pour le moment.</Vide> : <ul className="carte">{pleines.slice(0, combien).map((m) => <li key={m.id}><button type="button" className="fiche" onClick={() => noter(m.champs.jour, m)}><span className="tuile"><Icone nom="corps" /></span><span><strong>{jourLong(m.champs.jour)}</strong><span className="discret">{contenu(m.champs)}</span></span></button></li>)}</ul>}
+        {!pleines.length ? <Vide>Rien de noté pour le moment.</Vide> : <ul className="carte">{pleines.slice(0, combien).map((m) => <li key={m.id}><button type="button" className="fiche" onClick={() => noter(m.champs.jour, m)}><span className="tuile"><Icone nom={m.champs.poidsG == null && m.champs.sommeilMin != null ? 'sommeil' : 'corps'} /></span><span><strong>{jourLong(m.champs.jour)}</strong><span className="discret">{contenu(m.champs)}</span></span></button></li>)}</ul>}
         {pleines.length > combien && <button type="button" className="bouton" onClick={() => setCombien(combien + 40)}>Voir plus</button>}
       </section>
       {rendu}

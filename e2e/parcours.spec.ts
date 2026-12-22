@@ -66,7 +66,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
     await expect(tel.page.getByRole('button', { name: 'Continuer' })).toBeDisabled();
     await tel.page.getByRole('checkbox').check();
     await tel.page.getByRole('button', { name: 'Continuer' }).click();
-    await expect(tel.page.getByRole('heading', { name: 'Bonjour Camille' })).toBeVisible();
+    await expect(tel.page.getByRole('heading', { name: /^Bon(jour|soir) Camille$/ })).toBeVisible();
     await photo(tel.page, '2-accueil-vide');
   });
 
@@ -75,7 +75,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
     await tel.page.reload();
     await couper(tel.contexte, true);
     await tel.page.reload();
-    await expect(tel.page.getByRole('heading', { name: 'Bonjour Camille' })).toBeVisible();
+    await expect(tel.page.getByRole('heading', { name: /^Bon(jour|soir) Camille$/ })).toBeVisible();
     await noter(tel.page, 'Installer des étagères');
     await aller(tel.page, 'Accueil');
     await expect(tel.page.getByText('Hors ligne, une saisie en attente')).toBeVisible();
