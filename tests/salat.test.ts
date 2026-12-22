@@ -1,6 +1,6 @@
-import { expect, it } from 'vitest';
-import { accomplies, etatPriere, dateHegirienne, decaler, horaires, prochaine } from '../src/partage/salat.ts';
-import type { ReglagePriere } from '../src/partage/types-fiches.ts';
+import { describe, expect, it } from 'vitest';
+import { accomplies, aLaMosquee, basculerMosquee, basculerPriere, etatPriere, dateHegirienne, decaler, horaires, prochaine } from '../src/partage/salat.ts';
+import { verifierFiche, type Priere, type ReglagePriere } from '../src/partage/types-fiches.ts';
 import { resumer } from '../src/web/gpx.ts';
 
 const sy: ReglagePriere = { lieu: 'Sy', latitude: 49.52, longitude: 4.82, methode: 'angle15', asr: 'standard', ete: 'proportion', ajustements: { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 } };
@@ -39,6 +39,46 @@ it("ne transforme jamais une prière non renseignée en prière manquée", () =>
   expect(accomplies({ jour, fajr: 'faite', dhuhr: 'faite', asr: 'faite', maghrib: 'faite', isha: 'faite' })).toBe(5);
   // Rien de noté, ou tout effacé : inconnu, et non zéro.
   expect([accomplies(undefined), accomplies({ jour, fajr: null })]).toEqual([null, null]);
+});
+
+describe('à la mosquée', () => {
+  const suite = (depart: Partial<Priere>, ...gestes: ('accomplie' | 'mosquee' | 'rattrapee')[]) =>
+    gestes.reduce<Partial<Priere>>((p, g) => ({ ...p, ...(g === 'mosquee' ? basculerMosquee(p, 'dhuhr') : basculerPriere(p, 'dhuhr', g === 'accomplie' ? 'faite' : 'rattrapee')) }), depart);
+  const vu = (p: Partial<Priere>) => [p.dhuhr ?? null, aLaMosquee(p, 'dhuhr')];
+
+  it.each([
+    ['accomplie seule, sans rien dire du lieu', ['accomplie'], 'faite', false],
+    ["l'icône valide la prière et note le lieu", ['mosquee'], 'faite', true],
+    ["un second appui sur l'icône annule aussi la validation qu'elle avait faite", ['mosquee', 'mosquee'], null, false],
+    ["l'icône ajoute le lieu à une prière accomplie", ['accomplie', 'mosquee'], 'faite', true],
+    ['retirer le lieu garde la prière accomplie', ['accomplie', 'mosquee', 'mosquee'], 'faite', false],
+    ['effacer la prière efface aussi le lieu', ['mosquee', 'accomplie'], null, false],
+    ['effacer une prière complétée par le lieu', ['accomplie', 'mosquee', 'accomplie'], null, false],
+    ["l'origine est oubliée après une annulation", ['accomplie', 'mosquee', 'accomplie', 'mosquee', 'mosquee'], null, false],
+    ['une prière rattrapée garde son état', ['rattrapee', 'mosquee', 'mosquee'], 'rattrapee', false],
+    ["un choix explicite ne dépend plus de l'icône", ['mosquee', 'rattrapee', 'mosquee'], 'rattrapee', false],
+  ] as const)('%s', (_, gestes, etat, lieu) => {
+    const p = suite({ jour: '2026-12-22', fajr: 'faite' }, ...gestes);
+    expect(vu(p)).toEqual([etat, lieu]);
+    expect(p.fajr).toBe('faite');
+    expect(verifierFiche('priere', p)).toEqual({ ok: true });
+  });
+
+  it('laisse les anciennes prières telles quelles', () => {
+    const ancienne: Priere = { jour: '2026-12-01', dhuhr: 'faite', isha: null };
+    expect(verifierFiche('priere', ancienne)).toEqual({ ok: true });
+    expect(aLaMosquee(ancienne, 'dhuhr')).toBe(false);
+    // Sans lieu noté, aucun champ nouveau n'est écrit.
+    expect(basculerPriere(ancienne, 'dhuhr', 'faite')).toEqual({ dhuhr: null });
+    expect(basculerPriere(ancienne, 'asr', 'faite')).toEqual({ asr: 'faite' });
+  });
+
+  it("ignore un lieu resté sans prière, après l'échange entre deux appareils", () => {
+    const seul = { jour: '2026-12-22', dhuhr: null, dhuhrMosquee: 'lieu' } as Priere;
+    expect(aLaMosquee(seul, 'dhuhr')).toBe(false);
+    expect(vu({ ...seul, ...basculerPriere(seul, 'dhuhr', 'faite') })).toEqual(['faite', false]);
+    expect(vu(suite(seul, 'mosquee', 'mosquee'))).toEqual([null, false]);
+  });
 });
 
 it('gère les changements de mois et la date hégirienne', () => {

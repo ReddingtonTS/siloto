@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
-import { accomplies, dateDe, dateHegirienne, decaler, etatPriere, horaires, ID_REGLAGE, idJour, jourDe, prochaine, type EtatPriere } from '../../partage/salat.ts';
+import { accomplies, aLaMosquee, basculerMosquee, basculerPriere, dateDe, dateHegirienne, decaler, etatPriere, horaires, ID_REGLAGE, idJour, jourDe, prochaine, type EtatPriere } from '../../partage/salat.ts';
 import { PRIERES, type NomPriere, type Priere, type ReglagePriere } from '../../partage/types-fiches.ts';
 import { Boite, useMaintenant } from '../composants.tsx';
 import { changer, saisir, useFiches } from '../etat.ts';
@@ -21,11 +21,13 @@ export function delai(le: Date, maintenant: Date) {
 }
 
 /** Un second appui sur le même choix l'efface. */
-export const noterPriere = (jour: string, nom: NomPriere, v: 'faite' | 'rattrapee') => void changer('priere', idJour(jour), (actuel) => ({ jour, [nom]: actuel[nom] === v ? null : v }));
+export const noterPriere = (jour: string, nom: NomPriere, v: 'faite' | 'rattrapee') => void changer('priere', idJour(jour), (actuel) => ({ jour, ...basculerPriere(actuel, nom, v) }));
+/** Un seul appui valide la prière et note le lieu. */
+const noterMosquee = (jour: string, nom: NomPriere) => void changer('priere', idJour(jour), (actuel) => ({ jour, ...basculerMosquee(actuel, nom) }));
 
 const grandEcran = matchMedia('(min-width: 720px)');
 const surLargeur = (f: () => void) => (grandEcran.addEventListener('change', f), () => grandEcran.removeEventListener('change', f));
-const ETATS: Record<EtatPriere, [string, NomIcone | null]> = { faite: ['Faite', 'coche'], rattrapee: ['Rattrapée', 'coche'], aVenir: ['À venir', 'heure'], aNoter: ['Noter', null] };
+const ETATS: Record<EtatPriere, [string, NomIcone | null]> = { faite: ['Accomplie', 'coche'], rattrapee: ['Rattrapée', 'coche'], aVenir: ['À venir', 'heure'], aNoter: ['Noter', null] };
 
 export function Salat() {
   const maintenant = useMaintenant(), aujourdhui = jourDe(maintenant);
@@ -65,10 +67,10 @@ export function Salat() {
               const etat = etatPriere(suivi?.[n], h?.[n], maintenant), [texte, icone] = ETATS[etat], notee = etat === 'faite' || etat === 'rattrapee';
               return (
                 <li key={n} aria-label={NOMS[n]} className={h && p?.nom === n && p.le.getTime() === h[n].getTime() ? 'prochaine' : undefined}>
-                  <Icone nom="dome" taille={26} />
+                  <button type="button" className="mosquee" aria-label="À la mosquée" title="À la mosquée" aria-pressed={aLaMosquee(suivi, n)} onClick={() => noterMosquee(aujourdhui, n)}><Icone nom="mosquee" taille={25} /></button>
                   <div><strong>{NOMS[n]}</strong>{h && <span>{heure(h[n])}</span>}</div>
                   <button type="button" className={`statut ${etat}`} aria-pressed={notee} onClick={() => noterPriere(aujourdhui, n, suivi?.[n] ?? 'faite')}>
-                    <i>{icone && <Icone nom={icone} taille={icone === 'coche' ? 15 : 22} />}</i>{texte}{!notee && <span className="hors-vue">{etat === 'aVenir' ? ', noter comme faite' : ' comme faite'}</span>}
+                    <i>{icone && <Icone nom={icone} taille={icone === 'coche' ? 15 : 22} />}</i>{texte}{!notee && <span className="hors-vue">{etat === 'aVenir' ? ', noter comme accomplie' : ' comme accomplie'}</span>}
                   </button>
                 </li>
               );
@@ -102,7 +104,7 @@ function Compte({ p }: { p: Priere | undefined }) {
   return <strong className="compte-jour"><i className={n === 5 ? 'plein' : undefined} style={style({ '--p': `${n * 20}%` })}>{n === 5 && <Icone nom="coche" taille={12} />}</i><span aria-hidden="true">{n}/5</span><span className="hors-vue">{n} sur 5</span></strong>;
 }
 
-const VALEURS = { faite: 'Faite', rattrapee: 'Rattrapée' } as const;
+const VALEURS = { faite: 'Accomplie', rattrapee: 'Rattrapée' } as const;
 const PAS = 14;
 
 /** Tous les jours notés, en lecture d'abord. Corriger reste possible, sans jamais être proposé en premier. */
@@ -122,7 +124,7 @@ function Historique({ ouvert, aujourdhui, parJour, reglage, fermer }: { ouvert: 
             <div><strong>{NOMS[n]}</strong>{h && <span className="discret">{heure(h[n])}</span>}</div>
             {corrige
               ? <div className="choix">{(['faite', 'rattrapee'] as const).map((v) => <button key={v} type="button" aria-pressed={notes?.[n] === v} onClick={() => noterPriere(jour, n, v)}>{VALEURS[v]}</button>)}</div>
-              : <span className={notes?.[n] ? undefined : 'discret'}>{notes?.[n] ? VALEURS[notes[n]] : 'Non renseignée'}</span>}
+              : <span className={notes?.[n] ? 'note-jour' : 'discret'}>{aLaMosquee(notes, n) && <><Icone nom="mosquee" taille={18} /><span className="hors-vue">À la mosquée, </span></>}{notes?.[n] ? VALEURS[notes[n]] : 'Non renseignée'}</span>}
           </li>
         ))}</ul>
         {corrige && <p className="discret">Appuyez une seconde fois pour effacer.</p>}

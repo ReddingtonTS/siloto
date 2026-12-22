@@ -81,6 +81,18 @@ it('fait un bilan qui distingue zéro et non renseigné', () => {
   expect(repartir(t.activite as never, (a: { distanceM?: number }) => a.distanceM, 'an', '2026-01-01', '2026-12-31')).toHaveLength(12);
 });
 
+it('compte les prières à la mosquée, mois par mois, sans toucher aux totaux', () => {
+  const t: Toutes = { priere: [
+    f({ jour: '2026-02-28', isha: 'faite', ishaMosquee: 'validation' }),
+    f({ jour: '2026-03-01', fajr: 'faite', dhuhr: 'faite', dhuhrMosquee: 'lieu', asr: 'rattrapee', asrMosquee: 'lieu' }),
+    f({ jour: '2026-03-31', maghrib: 'faite', maghribMosquee: 'validation', isha: null, ishaMosquee: 'lieu' }),
+  ] };
+  const mois = (jour: string) => { const { debut, fin } = bornes('mois', jour); return calculer(t, debut, fin, '2026-04-15').prieres; };
+  expect(mois('2026-03-10')).toEqual({ faites: 3, rattrapees: 1, mosquee: 3, sans: 151 });
+  expect(mois('2026-02-10')).toMatchObject({ faites: 1, mosquee: 1 });
+  expect(mois('2026-04-10')).toMatchObject({ faites: 0, mosquee: 0 });
+});
+
 it('cherche partout, sans accents, titres d’abord', () => {
   const t: Toutes = {
     projet: [f({ nom: 'Étagères', statut: 'actif' }, 'p')], objectif: [f({ nom: 'Lire', statut: 'actif' }, 'o')],

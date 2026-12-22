@@ -115,19 +115,55 @@ test('salat et sport, hors ligne', async ({ browser }) => {
   });
 
   await test.step('noter, corriger, retrouver après réouverture', async () => {
-    const statut = (nom: string) => page.getByRole('listitem', { name: nom, exact: true }).getByRole('button');
+    const statut = (nom: string) => page.getByRole('listitem', { name: nom, exact: true }).getByRole('button').last();
+    const mosquee = (nom: string) => page.getByRole('listitem', { name: nom, exact: true }).getByRole('button', { name: 'À la mosquée' });
     await statut('Fajr').click();
     // Deux appuis dans le même instant, avant tout nouvel affichage : le second doit bien effacer le premier.
     await statut('Asr').evaluate((b: HTMLElement) => { b.click(); b.click(); });
     await statut('Maghrib').click();
-    await expect(statut('Maghrib')).toHaveText('Faite');
+    await expect(statut('Maghrib')).toHaveText('Accomplie');
     await page.reload();
-    await expect(statut('Fajr')).toHaveText('Faite');
+    await expect(statut('Fajr')).toHaveText('Accomplie');
     await expect(statut('Fajr')).toHaveAttribute('aria-pressed', 'true');
     await expect(statut('Asr')).toHaveText(/À venir|Noter/);
     await statut('Maghrib').click();
     await expect(statut('Maghrib')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByText(/à faire|manquée/i)).toHaveCount(0);
+
+    // L'icône valide la prière, puis retire ce qu'elle avait validé.
+    await mosquee('Dhuhr').click();
+    await expect(mosquee('Dhuhr')).toHaveAttribute('aria-pressed', 'true');
+    await expect(statut('Dhuhr')).toHaveText('Accomplie');
+    await mosquee('Dhuhr').click();
+    await expect(mosquee('Dhuhr')).toHaveAttribute('aria-pressed', 'false');
+    await expect(statut('Dhuhr')).toHaveText(/À venir|Noter/);
+    // Déjà accomplie : le lieu s'ajoute et se retire sans toucher à la prière.
+    await mosquee('Fajr').click();
+    await expect(mosquee('Fajr')).toHaveAttribute('aria-pressed', 'true');
+    await mosquee('Fajr').click();
+    await expect(mosquee('Fajr')).toHaveAttribute('aria-pressed', 'false');
+    await expect(statut('Fajr')).toHaveText('Accomplie');
+    await mosquee('Fajr').click();
+    await mosquee('Isha').click();
+    await page.reload();
+    await expect(mosquee('Fajr')).toHaveAttribute('aria-pressed', 'true');
+    await expect(mosquee('Isha')).toHaveAttribute('aria-pressed', 'true');
+    // Effacer la prière efface aussi le lieu.
+    await statut('Isha').click();
+    await expect(mosquee('Isha')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    const auMois = async (nombre: string) => {
+      await aller(page, 'Bilans');
+      await page.getByRole('button', { name: 'Mois', exact: true }).click();
+      await expect(page.locator('dl > div').filter({ hasText: 'À la mosquée' })).toContainText(nombre);
+      await aller(page, 'Salat');
+    };
+    await auMois('1 prière');
+    await mosquee('Asr').click();
+    await auMois('2 prières');
+    await mosquee('Asr').click();
+    await auMois('1 prière');
   });
 
   await test.step('derniers jours : lire d\'abord, corriger si besoin', async () => {
@@ -139,7 +175,7 @@ test('salat et sport, hors ligne', async ({ browser }) => {
     await expect(dhuhr.getByRole('button')).toHaveCount(0);
     await boite.getByRole('button', { name: 'Corriger' }).click();
     await dhuhr.getByRole('button', { name: 'Rattrapée' }).click();
-    await boite.getByRole('listitem', { name: 'Fajr' }).getByRole('button', { name: 'Faite' }).click();
+    await boite.getByRole('listitem', { name: 'Fajr' }).getByRole('button', { name: 'Accomplie' }).click();
     await boite.getByRole('button', { name: 'Terminer' }).click();
     await expect(dhuhr).toContainText('Rattrapée');
     await boite.getByRole('button', { name: 'Tous les jours' }).click();

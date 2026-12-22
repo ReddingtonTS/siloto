@@ -49,6 +49,24 @@ export const etatPriere = (note: Priere[NomPriere], le: Date | undefined, mainte
 /** Prières accomplies un jour donné, faites ou rattrapées. `null` si rien n'est noté : ce n'est pas zéro. */
 export const accomplies = (p: Priere | undefined): number | null => PRIERES.filter((n) => p?.[n]).length || null;
 
+/** Le lieu ne compte qu'avec une prière notée : deux appareils peuvent avoir changé l'un et l'autre séparément. */
+export const aLaMosquee = (p: Partial<Priere> | undefined, nom: NomPriere) => !!p?.[nom] && !!p[`${nom}Mosquee`];
+
+/** Ce qui change quand on appuie sur un état. Un second appui sur le même l'efface, avec le lieu. */
+export function basculerPriere(p: Partial<Priere>, nom: NomPriere, v: 'faite' | 'rattrapee'): Partial<Priere> {
+  const cle = `${nom}Mosquee` as const, efface = p[nom] === v;
+  // Un choix explicite ne dépend plus de l'icône mosquée : le lieu, s'il est noté, devient un simple complément.
+  return { [nom]: efface ? null : v, ...(p[cle] && { [cle]: efface || !p[nom] ? null : 'lieu' }) };
+}
+
+/** Ce qui change quand on appuie sur l'icône mosquée. Le retrait n'efface la prière que si l'icône l'avait elle-même validée. */
+export function basculerMosquee(p: Partial<Priere>, nom: NomPriere): Partial<Priere> {
+  const cle = `${nom}Mosquee` as const;
+  if (!p[nom]) return { [nom]: 'faite', [cle]: 'validation' };
+  if (!p[cle]) return { [cle]: 'lieu' };
+  return p[cle] === 'validation' ? { [nom]: null, [cle]: null } : { [cle]: null };
+}
+
 /** Jour civil de l'appareil, au format AAAA-MM-JJ. */
 export function jourDe(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

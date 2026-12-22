@@ -16,7 +16,7 @@ import { km } from './Sport.tsx';
 
 const AUCUN = 'Rien de noté';
 const THEMES: [string, Teinte, NomIcone, string[]][] = [
-  ['Spiritualité', 'religion', 'livre', ['Prières', 'Coran', 'Jeûnes', 'Dons']], ['Corps et mouvement', 'sport', 'sport', ['Sport', 'Sommeil', 'Poids']],
+  ['Spiritualité', 'religion', 'livre', ['Prières', 'À la mosquée', 'Coran', 'Jeûnes', 'Dons']], ['Corps et mouvement', 'sport', 'sport', ['Sport', 'Sommeil', 'Poids']],
   ['Argent', 'finances', 'finances', ['Dépenses', 'Revenus', 'Mis de côté']], ['Liens et idées', 'famille', 'famille', ['Proches', 'Idées']],
 ];
 const court = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
@@ -31,6 +31,7 @@ export function Bilans() {
   const notees = b.prieres.faites + b.prieres.rattrapees;
   const lignes: [string, string, string][] = [
     ['Prières', notees ? `${b.prieres.faites} faite${b.prieres.faites > 1 ? 's' : ''}${b.prieres.rattrapees ? `, ${pluriel(b.prieres.rattrapees, 'rattrapée', 'rattrapées')}` : ''}` : AUCUN, b.prieres.sans ? `${pluriel(b.prieres.sans, 'prière non renseignée', 'prières non renseignées')}` : 'Tout est renseigné'],
+    ['À la mosquée', b.prieres.mosquee ? pluriel(b.prieres.mosquee, 'prière', 'prières') : AUCUN, 'Déjà comptées dans les prières'],
     ['Sport', b.sport.activites ? (b.sport.distanceM === null ? pluriel(b.sport.activites, 'activité', 'activités') : km(b.sport.distanceM)) : AUCUN, b.sport.activites ? [b.sport.distanceM !== null && pluriel(b.sport.activites, 'activité', 'activités'), b.sport.dureeS !== null && dureeSommeil(Math.round(b.sport.dureeS / 60)), b.sport.sansDistance > 0 && `${b.sport.sansDistance} sans distance`, b.sport.sansDuree > 0 && `${b.sport.sansDuree} sans durée`].filter(Boolean).join(', ') : ''],
     ['Dépenses', b.finances.depense === null ? AUCUN : euros(b.finances.depense), 'Remboursements compris'],
     ['Revenus', b.finances.revenus === null ? AUCUN : euros(b.finances.revenus), ''],

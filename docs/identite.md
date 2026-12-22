@@ -34,7 +34,8 @@ L'accueil porte trois choses, dans cet ordre : le jour, les prières, le program
 
 Trois parties : la prochaine prière, les cinq du jour, puis les trois derniers jours en petit (`salat.css`).
 
-- Une pastille par prière : « À venir », « Faite », ou « Noter » quand l'heure est passée ou inconnue. Un appui suffit, un second efface. Jamais « À faire » ni « Manquée ».
+- Une pastille par prière : « À venir », « Accomplie », ou « Noter » quand l'heure est passée ou inconnue. Un appui suffit, un second efface. Jamais « À faire » ni « Manquée ».
+- L'icône mosquée, à gauche, valide la prière et note le lieu en un appui. Elle est neutre au repos, or et remplie quand le lieu est noté.
 - Une mini-carte dit la date et le nombre de prières accomplies, faites ou rattrapées. Un jour sans note dit « Non renseigné », jamais 0/5.
 - L'historique s'ouvre en lecture. « Corriger » y donne aussi « Rattrapée », sans rien proposer de lui-même.
 

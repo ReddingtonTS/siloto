@@ -25,11 +25,14 @@ const idee = z.strictObject({
 
 export const PRIERES = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
 const statutPriere = z.enum(['faite', 'rattrapee']).nullable().optional();
+/** Prière accomplie à la mosquée. `validation` : l'icône a aussi validé la prière ; `lieu` : la prière était déjà notée. Absent : rien n'est dit du lieu. */
+const mosquee = z.enum(['validation', 'lieu']).nullable().optional();
 
 /** Une fiche par jour. Une prière absente est « non renseignée », jamais « manquée ». */
 const priere = z.strictObject({
   jour: z.iso.date(),
   fajr: statutPriere, dhuhr: statutPriere, asr: statutPriere, maghrib: statutPriere, isha: statutPriere,
+  fajrMosquee: mosquee, dhuhrMosquee: mosquee, asrMosquee: mosquee, maghribMosquee: mosquee, ishaMosquee: mosquee,
 });
 
 const minutes = z.number().int().min(-60).max(60);

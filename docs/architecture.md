@@ -33,6 +33,7 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 
 - Horaires : bibliothèque `adhan`, contrôlée dans `tests/salat.test.ts` contre des calendriers français publiés. En été, la règle par défaut est la part de nuit selon l'angle, celle qui correspond à ces calendriers. Aucune méthode n'est présélectionnée.
 - Suivi des prières : une fiche par jour, dont l'identifiant est tiré de la date. Deux appareils ne créent donc pas deux fiches pour un même jour.
+- À la mosquée : un champ facultatif par prière, `fajrMosquee` par exemple. `validation` si l'icône a aussi validé la prière, `lieu` si elle était déjà notée : c'est ce qui décide de l'effet du retrait. Les fiches plus anciennes n'ont pas ce champ et ne sont pas modifiées. Sans prière notée, le lieu est ignoré.
 - Sport : distances en mètres, durées en secondes, coûts en centimes, toujours entiers. Un fichier GPX est résumé puis oublié : le tracé n'est pas conservé. Un fichier FIT est lu par `fit-file-parser` (licence MIT), chargé seulement à l'import.
 
 ## Modules qui réunissent les autres

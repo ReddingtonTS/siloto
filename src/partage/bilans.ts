@@ -1,7 +1,7 @@
 import { de, joursEntre, type Toutes } from './agenda.ts';
 import { nomSourate, rang } from './coran.ts';
 import { decalerMois } from './finances.ts';
-import { decaler, jourDe } from './salat.ts';
+import { aLaMosquee, decaler, jourDe } from './salat.ts';
 import { PRIERES, type Activite, type Avancee, type Bilan, type Echange, type Etape, type Habitude, type Idee, type Jeune, type Lecture, type Mesure, type Mouvement, type Objectif, type Pointage, type Priere } from './types-fiches.ts';
 
 export type Periode = Bilan['periode'];
@@ -30,7 +30,7 @@ export const pluriel = (n: number, un: string, plusieurs: string) => (n > 1 ? `$
 export function calculer(t: Toutes, debut: string, fin: string, aujourdhui: string) {
   const dedans = <C extends { jour: string }>(l: { id: string; champs: C }[]) => l.filter((x) => x.champs.jour >= debut && x.champs.jour <= fin);
   const jours = Math.max(0, joursEntre(debut, fin < aujourdhui ? fin : aujourdhui) + 1);
-  const prieres = dedans(de<Priere>(t, 'priere')).flatMap((p) => PRIERES.map((n) => p.champs[n]));
+  const joursPrieres = dedans(de<Priere>(t, 'priere')), prieres = joursPrieres.flatMap((p) => PRIERES.map((n) => p.champs[n]));
   const activites = dedans(de<Activite>(t, 'activite')), mouvements = dedans(de<Mouvement>(t, 'mouvement')), mesures = dedans(de<Mesure>(t, 'mesure')).sort((a, b) => a.champs.jour.localeCompare(b.champs.jour));
   const argent = (f: (m: Mouvement) => boolean) => { const l = mouvements.filter((m) => f(m.champs)); return l.length ? somme(l.map((m) => m.champs.montantCentimes)) : null; };
   const distances = activites.filter((a) => a.champs.distanceM != null), durees = activites.filter((a) => a.champs.dureeS != null);
@@ -39,7 +39,7 @@ export function calculer(t: Toutes, debut: string, fin: string, aujourdhui: stri
   const pointages = dedans(de<Pointage>(t, 'pointage')).filter((p) => p.champs.fait);
   return {
     jours,
-    prieres: { faites: prieres.filter((s) => s === 'faite').length, rattrapees: prieres.filter((s) => s === 'rattrapee').length, sans: Math.max(0, jours * 5 - prieres.filter(Boolean).length) },
+    prieres: { faites: prieres.filter((s) => s === 'faite').length, rattrapees: prieres.filter((s) => s === 'rattrapee').length, mosquee: somme(joursPrieres.map((p) => PRIERES.filter((n) => aLaMosquee(p.champs, n)).length)), sans: Math.max(0, jours * 5 - prieres.filter(Boolean).length) },
     sport: { activites: activites.length, distanceM: distances.length ? somme(distances.map((a) => a.champs.distanceM!)) : null, sansDistance: activites.length - distances.length, dureeS: durees.length ? somme(durees.map((a) => a.champs.dureeS!)) : null, sansDuree: activites.length - durees.length },
     finances: { depense: argent((m) => m.sens === 'depense' || m.sens === 'remboursement'), revenus: argent((m) => m.sens === 'revenu'), epargne: argent((m) => m.sens === 'epargne'), dons: argent((m) => !!m.don) },
     corps: { poids: poids.length ? { premier: poids[0]!.champs.poidsG!, dernier: poids.at(-1)!.champs.poidsG!, nombre: poids.length } : null, sommeil: nuits.length ? { moyenne: Math.round(somme(nuits.map((n) => n.champs.sommeilMin!)) / nuits.length), nuits: nuits.length } : null },
