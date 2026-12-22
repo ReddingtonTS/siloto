@@ -2,7 +2,7 @@
 
 Application personnelle, à un seul compte, installable sur téléphone, tablette et ordinateur. Elle fonctionne sans réseau et se synchronise ensuite.
 
-Cette première étape contient le socle : connexion par clé d'accès, synchronisation, export, sauvegarde chiffrée, thèmes, et un premier module, les idées.
+Siloto contient pour l'instant le socle : connexion par clé d'accès, synchronisation, export, sauvegarde chiffrée, thèmes, et trois modules : idées, salat et sport.
 
 Deux versions existent, avec les mêmes écrans :
 

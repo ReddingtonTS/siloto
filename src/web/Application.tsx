@@ -4,6 +4,8 @@ import { lireMeta, local } from './base-locale.ts';
 import { Accueil } from './ecrans/Accueil.tsx';
 import { Idees, Noter } from './ecrans/Idees.tsx';
 import { Reglages } from './ecrans/Reglages.tsx';
+import { Salat } from './ecrans/Salat.tsx';
+import { Sport } from './ecrans/Sport.tsx';
 import { Seuil } from './ecrans/Seuil.tsx';
 import { SANS_COMPTE, useSynchroAutomatique } from './etat.ts';
 import { Bienvenue } from './sans-compte/Bienvenue.tsx';
@@ -49,12 +51,24 @@ export function Application() {
 
 const surAdresse = (f: () => void) => (addEventListener('hashchange', f), () => removeEventListener('hashchange', f));
 
-const MENU: { page: string; nom: string; icone: NomIcone }[] = [
+/** `second` : regroupé sous « Plus » sur téléphone, toujours visible sur ordinateur. */
+const MENU: { page: string; nom: string; icone: NomIcone; second?: true }[] = [
   { page: '', nom: 'Accueil', icone: 'accueil' },
-  { page: 'idees', nom: 'Idées', icone: 'idee' },
+  { page: 'salat', nom: 'Salat', icone: 'salat' },
   { page: 'noter', nom: 'Noter vite', icone: 'plus' },
-  { page: 'reglages', nom: 'Réglages', icone: 'reglages' },
+  { page: 'sport', nom: 'Sport', icone: 'sport' },
+  { page: 'idees', nom: 'Idées', icone: 'idee', second: true },
+  { page: 'reglages', nom: 'Réglages', icone: 'reglages', second: true },
 ];
+
+function Plus() {
+  return (
+    <main className="page">
+      <div className="tete"><h1>Plus</h1></div>
+      <div className="grille">{MENU.filter((m) => m.second).map((m) => <a key={m.page} className="carte lien" href={`#/${m.page}`}><span className="tuile"><Icone nom={m.icone} /></span><strong>{m.nom}</strong></a>)}</div>
+    </main>
+  );
+}
 
 function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => void; efface: () => void }) {
   useSynchroAutomatique(deconnecte);
@@ -65,14 +79,15 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
   }, [page]);
   return (
     <div className="cadre">
-      {page === 'idees' ? <Idees /> : page === 'noter' ? <Noter /> : page === 'reglages' ? (SANS_COMPTE ? <ReglagesSansCompte efface={efface} /> : <Reglages deconnecte={deconnecte} />) : <Accueil nom={nom} />}
+      {page === 'salat' ? <Salat /> : page === 'sport' ? <Sport /> : page === 'plus' ? <Plus /> : page === 'idees' ? <Idees /> : page === 'noter' ? <Noter /> : page === 'reglages' ? (SANS_COMPTE ? <ReglagesSansCompte efface={efface} /> : <Reglages deconnecte={deconnecte} />) : <Accueil nom={nom} />}
       <nav aria-label="Navigation principale">
         <div className="enseigne"><Logo taille={34} />Siloto</div>
         {MENU.map((m) => (
-          <a key={m.page} href={`#/${m.page}`} className={m.page === 'noter' ? 'ajouter' : undefined} aria-current={page === m.page ? 'page' : undefined} aria-label={m.nom}>
+          <a key={m.page} href={`#/${m.page}`} className={m.page === 'noter' ? 'ajouter' : m.second && 'second'} aria-current={page === m.page ? 'page' : undefined} aria-label={m.nom}>
             <Icone nom={m.icone} taille={24} /><span>{m.nom}</span>
           </a>
         ))}
+        <a href="#/plus" className="plus" aria-current={page === 'plus' || MENU.some((m) => m.second && m.page === page) ? 'page' : undefined}><Icone nom="menu" taille={24} /><span>Plus</span></a>
       </nav>
     </div>
   );

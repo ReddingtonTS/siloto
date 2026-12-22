@@ -1,8 +1,11 @@
 import { useState } from 'react';
+import type { TypeFiche } from '../../partage/types-fiches.ts';
 import { local, viderAppareil } from '../base-locale.ts';
 import { Theme } from '../ecrans/Reglages.tsx';
 import { FaireCopie, ReprendreCopie } from './Copie.tsx';
 import { remettre, tableau } from './sauvegarde.ts';
+
+const TABLEAUX: [TypeFiche, string][] = [['idee', 'Idées'], ['activite', 'Activités'], ['entretien', 'Entretiens'], ['priere', 'Prières']];
 
 export function ReglagesSansCompte({ efface }: { efface: () => void }) {
   const [confirmer, setConfirmer] = useState(false);
@@ -14,7 +17,9 @@ export function ReglagesSansCompte({ efface }: { efface: () => void }) {
       <section className="section"><h2>Reprendre une copie</h2><ReprendreCopie /></section>
       <section className="section"><h2>Tableau pour Excel</h2><div className="carte">
         <p>Ce fichier n'est pas chiffré et ne remplace pas une copie. Rangez-le dans un endroit sûr.</p>
-        <button type="button" className="bouton" onClick={() => void tableau(local, 'idee').then((t) => remettre(`siloto-idees-${new Date().toLocaleDateString('sv')}.csv`, t, 'text/csv')).catch(() => {})}>Exporter les idées (CSV)</button>
+        <div className="actions">{TABLEAUX.map(([type, nom]) => (
+          <button key={type} type="button" className="bouton" onClick={() => void tableau(local, type).then((t) => remettre(`siloto-${nom.toLowerCase()}-${new Date().toLocaleDateString('sv')}.csv`, t, 'text/csv')).catch(() => {})}>{nom}</button>
+        ))}</div>
       </div></section>
       <section className="section"><h2>Confidentialité</h2><div className="carte">
         <p>Vos données restent dans le navigateur de cet appareil. Une personne qui déverrouille l'appareil peut les lire. Effacer les données du navigateur efface aussi Siloto.</p>

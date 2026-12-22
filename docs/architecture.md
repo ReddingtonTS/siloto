@@ -29,6 +29,12 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 - Un champ vide vaut « non renseigné ». Il n'est jamais remplacé par zéro.
 - Une suppression passe par la corbeille pendant 30 jours. Ensuite, le contenu est effacé et seule une trace vide reste, pour prévenir les autres appareils.
 
+## Salat et sport
+
+- Horaires : bibliothèque `adhan`, contrôlée dans `tests/salat.test.ts` contre des calendriers français publiés. En été, la règle par défaut est la part de nuit selon l'angle, celle qui correspond à ces calendriers. Aucune méthode n'est présélectionnée.
+- Suivi des prières : une fiche par jour, dont l'identifiant est tiré de la date. Deux appareils ne créent donc pas deux fiches pour un même jour.
+- Sport : distances en mètres, durées en secondes, coûts en centimes, toujours entiers. Un fichier GPX est résumé puis oublié : le tracé n'est pas conservé. L'import FIT reste à faire.
+
 ## Version sans compte
 
 `src/web/sans-compte` remplace le serveur. Les fiches sont vérifiées par les mêmes schémas puis écrites dans IndexedDB, avec leur date de modification. Une copie est un fichier JSON chiffré (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). La reprise réunit les fiches et garde la plus récente.

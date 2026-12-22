@@ -1,0 +1,62 @@
+import { CalculationMethod, CalculationParameters, Coordinates, HighLatitudeRule, Madhab, PrayerTimes } from 'adhan';
+import { PRIERES, type NomPriere, type ReglagePriere } from './types-fiches.ts';
+
+/**
+ * Horaires calculés par la bibliothèque adhan (Batoul Apps, licence MIT).
+ * Contrôlés dans tests/salat.test.ts contre un calendrier français publié.
+ */
+const PARAMETRES: Record<ReglagePriere['methode'], () => CalculationParameters> = {
+  france12: () => angles(12),
+  angle15: () => angles(15),
+  angle18: () => angles(18),
+  ligue: CalculationMethod.MuslimWorldLeague,
+  egypte: CalculationMethod.Egyptian,
+  turquie: CalculationMethod.Turkey,
+};
+function angles(a: number) {
+  const p = new CalculationParameters('Other', a, a);
+  p.methodAdjustments.dhuhr = 1;
+  return p;
+}
+const ETE = { proportion: HighLatitudeRule.TwilightAngle, milieu: HighLatitudeRule.MiddleOfTheNight, septieme: HighLatitudeRule.SeventhOfTheNight } as const;
+
+export type Horaires = Record<NomPriere | 'lever', Date>;
+
+/** `jour` est au format AAAA-MM-JJ. */
+export function horaires(r: ReglagePriere, jour: string): Horaires {
+  const [a, m, j] = jour.split('-').map(Number) as [number, number, number];
+  const p = PARAMETRES[r.methode]();
+  p.madhab = r.asr === 'hanafite' ? Madhab.Hanafi : Madhab.Shafi;
+  p.highLatitudeRule = ETE[r.ete];
+  p.adjustments = { ...r.ajustements, sunrise: 0 };
+  const t = new PrayerTimes(new Coordinates(r.latitude, r.longitude), new Date(a, m - 1, j), p);
+  return { fajr: t.fajr, lever: t.sunrise, dhuhr: t.dhuhr, asr: t.asr, maghrib: t.maghrib, isha: t.isha };
+}
+
+export function prochaine(r: ReglagePriere, maintenant: Date): { nom: NomPriere; le: Date } {
+  // La veille compte aussi : en été, l'isha peut tomber après minuit.
+  for (const d of [-1, 0, 1]) {
+    const h = horaires(r, decaler(jourDe(maintenant), d));
+    for (const nom of PRIERES) if (h[nom] > maintenant) return { nom, le: h[nom] };
+  }
+  throw new Error('Horaires indisponibles');
+}
+
+/** Jour civil de l'appareil, au format AAAA-MM-JJ. */
+export function jourDe(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+export function decaler(jour: string, n: number): string {
+  const d = new Date(`${jour}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+/** Midi heure locale : affiche toujours le bon jour, même un jour de changement d'heure. */
+export const dateDe = (jour: string) => new Date(`${jour}T12:00:00`);
+
+/** Un identifiant par jour, le même partout : deux appareils ne créent pas deux fiches pour une journée. */
+export const idJour = (jour: string) => `${jour.replaceAll('-', '')}-0000-8000-8000-000000000001`;
+export const ID_REGLAGE = '00000000-0000-8000-8000-000000000002';
+
+const hegirien = new Intl.DateTimeFormat('fr-FR-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
+export const dateHegirienne = (jour: string) => hegirien.formatToParts(dateDe(jour)).filter((p) => p.type !== 'era').map((p) => p.value).join('').trim();

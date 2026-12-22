@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { aller } from './navigation.ts';
 
 const base = `${process.env.SERVEUR_TEST ?? 'postgres://siloto:siloto@127.0.0.1:5432'}/siloto_e2e`;
 const photo = (page: Page, nom: string) => (process.env.PHOTOS ? page.screenshot({ path: join(process.env.PHOTOS, `${nom}.png`) }) : undefined);
@@ -20,7 +21,6 @@ async function appareil(browser: Browser, width: number, height: number, sombre 
   return { contexte, page, erreurs };
 }
 
-const aller = (page: Page, nom: string) => page.getByRole('navigation').getByRole('link', { name: nom }).click();
 async function noter(page: Page, texte: string) {
   await aller(page, 'Noter vite');
   await page.getByLabel('Votre idée').fill(texte);
@@ -140,7 +140,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
   await test.step('aucun débordement, de 360 à 1440 pixels', async () => {
     for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1440, 900]] as const) {
       await pc.page.setViewportSize({ width, height });
-      for (const lien of ['Accueil', 'Idées', 'Noter vite', 'Réglages']) {
+      for (const lien of ['Accueil', 'Salat', 'Sport', 'Idées', 'Noter vite', 'Réglages']) {
         await aller(pc.page, lien);
         await sansDebordement(pc.page);
       }

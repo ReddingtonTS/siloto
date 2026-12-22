@@ -23,10 +23,68 @@ const idee = z.strictObject({
   creeLe: z.iso.datetime(),
 });
 
-export const SCHEMAS = { idee } as const;
+export const PRIERES = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+const statutPriere = z.enum(['faite', 'rattrapee']).nullable().optional();
+
+/** Une fiche par jour. Une prière absente est « non renseignée », jamais « manquée ». */
+const priere = z.strictObject({
+  jour: z.iso.date(),
+  fajr: statutPriere, dhuhr: statutPriere, asr: statutPriere, maghrib: statutPriere, isha: statutPriere,
+});
+
+const minutes = z.number().int().min(-60).max(60);
+const reglagePriere = z.strictObject({
+  lieu: z.string().trim().min(1).max(80),
+  latitude: z.number().min(-65).max(65),
+  longitude: z.number().min(-180).max(180),
+  methode: z.enum(['france12', 'angle15', 'angle18', 'ligue', 'egypte', 'turquie']),
+  asr: z.enum(['standard', 'hanafite']),
+  ete: z.enum(['proportion', 'milieu', 'septieme']),
+  ajustements: z.strictObject({ fajr: minutes, dhuhr: minutes, asr: minutes, maghrib: minutes, isha: minutes }),
+});
+
+export const SPORTS = ['veloRoute', 'vtt', 'marche', 'football', 'renforcement'] as const;
+const entier = (max: number) => z.number().int().nonnegative().max(max).nullable().optional();
+const activite = z.strictObject({
+  sport: z.enum(SPORTS),
+  jour: z.iso.date(),
+  titre: z.string().max(200).nullable().optional(),
+  distanceM: entier(2_000_000),
+  dureeS: entier(1_000_000),
+  deniveleM: entier(50_000),
+  veloId: z.uuid().nullable().optional(),
+  note: z.string().max(20000).nullable().optional(),
+  /** Départ enregistré par l'appareil de sport : sert à reconnaître un fichier déjà importé. */
+  debutLe: z.iso.datetime().nullable().optional(),
+  creeLe: z.iso.datetime(),
+});
+
+const velo = z.strictObject({
+  nom: z.string().trim().min(1).max(100),
+  /** Kilométrage avant Siloto. */
+  departM: entier(1_000_000_000),
+  creeLe: z.iso.datetime(),
+});
+
+const entretien = z.strictObject({
+  veloId: z.uuid(),
+  jour: z.iso.date(),
+  quoi: z.string().trim().min(1).max(200),
+  coutCentimes: entier(10_000_000),
+  creeLe: z.iso.datetime(),
+});
+
+export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien } as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
 export type Idee = z.infer<typeof idee>;
+export type NomPriere = (typeof PRIERES)[number];
+export type Priere = z.infer<typeof priere>;
+export type ReglagePriere = z.infer<typeof reglagePriere>;
+export type Sport = (typeof SPORTS)[number];
+export type Activite = z.infer<typeof activite>;
+export type Velo = z.infer<typeof velo>;
+export type Entretien = z.infer<typeof entretien>;
 export type Champs = Record<string, unknown>;
 
 export const TYPES_FICHES = Object.keys(SCHEMAS) as [TypeFiche, ...TypeFiche[]];
