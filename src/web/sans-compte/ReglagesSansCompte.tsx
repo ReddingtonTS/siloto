@@ -5,7 +5,7 @@ import { Theme } from '../ecrans/Reglages.tsx';
 import { FaireCopie, ReprendreCopie } from './Copie.tsx';
 import { remettre, tableau } from './sauvegarde.ts';
 
-const TABLEAUX: [TypeFiche, string][] = [['idee', 'Idées'], ['activite', 'Activités'], ['entretien', 'Entretiens'], ['priere', 'Prières']];
+const TABLEAUX: [TypeFiche, string][] = [['idee', 'Idées'], ['activite', 'Activités'], ['entretien', 'Entretiens'], ['priere', 'Prières'], ['mouvement', 'Finances']];
 
 export function ReglagesSansCompte({ efface }: { efface: () => void }) {
   const [confirmer, setConfirmer] = useState(false);

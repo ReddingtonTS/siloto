@@ -140,7 +140,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
   await test.step('aucun débordement, de 360 à 1440 pixels', async () => {
     for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1440, 900]] as const) {
       await pc.page.setViewportSize({ width, height });
-      for (const lien of ['Accueil', 'Salat', 'Sport', 'Idées', 'Noter vite', 'Réglages']) {
+      for (const lien of ['Accueil', 'Salat', 'Sport', 'Finances', 'Idées', 'Noter vite', 'Réglages']) {
         await aller(pc.page, lien);
         await sansDebordement(pc.page);
       }

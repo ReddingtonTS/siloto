@@ -1,23 +1,9 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
-import { join } from 'node:path';
+import { expect, test, type Page } from '@playwright/test';
 import { aller } from './navigation.ts';
+import { ouvrir, photo } from './sans-compte.ts';
 
-const photo = (page: Page, nom: string) => (process.env.PHOTOS ? page.screenshot({ path: join(process.env.PHOTOS, `sc-${nom}.png`), animations: 'disabled' }) : undefined);
 const idee = (page: Page, texte: string) => page.getByRole('article').filter({ hasText: texte });
 
-async function ouvrir(browser: Browser, width: number, height: number, sombre = false) {
-  const contexte = await browser.newContext({ viewport: { width, height }, colorScheme: sombre ? 'dark' : 'light' });
-  const page = await contexte.newPage();
-  const problemes: string[] = [];
-  page.on('pageerror', (e) => problemes.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') problemes.push(m.text()); });
-  // Promesse de cette version : aucune donnée ne sort. Toute demande doit être une simple lecture des fichiers de Siloto.
-  contexte.on('request', (r) => {
-    if (!/^(blob|data):/.test(r.url()) && (r.method() !== 'GET' || !r.url().startsWith('http://localhost:8791/siloto/') || r.url().includes('/api/'))) problemes.push(`${r.method()} ${r.url()}`);
-  });
-  await page.goto('./');
-  return { contexte, page, problemes };
-}
 async function noter(page: Page, texte: string) {
   await aller(page, 'Noter vite');
   await page.getByLabel('Votre idée').fill(texte);
@@ -82,7 +68,7 @@ test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement
   await test.step('aucun débordement, de 360 à 1440 pixels', async () => {
     for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1440, 900]] as const) {
       await pc.page.setViewportSize({ width, height });
-      for (const lien of ['Accueil', 'Salat', 'Sport', 'Idées', 'Noter vite', 'Réglages']) {
+      for (const lien of ['Accueil', 'Salat', 'Sport', 'Finances', 'Idées', 'Noter vite', 'Réglages']) {
         await aller(pc.page, lien);
         expect(await pc.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lien} ${width}`).toBe(true);
       }

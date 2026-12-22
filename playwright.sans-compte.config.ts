@@ -4,7 +4,9 @@ const adresse = 'http://localhost:8791/siloto/';
 /** Version sans compte : aucun serveur, seulement les fichiers construits (« npm run build:sans-compte » avant). */
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: 'sans-compte.spec.ts',
+  testIgnore: 'parcours.spec.ts',
+  fullyParallel: true,
+  workers: 2,
   timeout: 60_000,
   reporter: 'list',
   use: {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { ErreurReseau, lire } from './api.ts';
 import { lireMeta, local } from './base-locale.ts';
 import { Accueil } from './ecrans/Accueil.tsx';
+import { Finances } from './ecrans/Finances.tsx';
 import { Idees, Noter } from './ecrans/Idees.tsx';
 import { Reglages } from './ecrans/Reglages.tsx';
 import { Salat } from './ecrans/Salat.tsx';
@@ -57,6 +58,7 @@ const MENU: { page: string; nom: string; icone: NomIcone; second?: true }[] = [
   { page: 'salat', nom: 'Salat', icone: 'salat' },
   { page: 'noter', nom: 'Noter vite', icone: 'plus' },
   { page: 'sport', nom: 'Sport', icone: 'sport' },
+  { page: 'finances', nom: 'Finances', icone: 'finances', second: true },
   { page: 'idees', nom: 'Idées', icone: 'idee', second: true },
   { page: 'reglages', nom: 'Réglages', icone: 'reglages', second: true },
 ];
@@ -72,14 +74,14 @@ function Plus() {
 
 function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => void; efface: () => void }) {
   useSynchroAutomatique(deconnecte);
-  const page = useSyncExternalStore(surAdresse, () => location.hash.replace(/^#\/?/, ''));
+  const [page = '', detail] = useSyncExternalStore(surAdresse, () => location.hash.replace(/^#\/?/, '')).split('/');
   useEffect(() => {
     // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.
     scrollTo(0, 0);
   }, [page]);
   return (
     <div className="cadre">
-      {page === 'salat' ? <Salat /> : page === 'sport' ? <Sport /> : page === 'plus' ? <Plus /> : page === 'idees' ? <Idees /> : page === 'noter' ? <Noter /> : page === 'reglages' ? (SANS_COMPTE ? <ReglagesSansCompte efface={efface} /> : <Reglages deconnecte={deconnecte} />) : <Accueil nom={nom} />}
+      {page === 'salat' ? <Salat /> : page === 'sport' ? <Sport /> : page === 'finances' ? <Finances key={detail} saisieRapide={detail === 'depense'} /> : page === 'plus' ? <Plus /> : page === 'idees' ? <Idees /> : page === 'noter' ? <Noter /> : page === 'reglages' ? (SANS_COMPTE ? <ReglagesSansCompte efface={efface} /> : <Reglages deconnecte={deconnecte} />) : <Accueil nom={nom} />}
       <nav aria-label="Navigation principale">
         <div className="enseigne"><Logo taille={34} />Siloto</div>
         {MENU.map((m) => (

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import type { Fiche } from './base-locale.ts';
 import { Icone } from './icones.tsx';
 
 export function Boite({ titre, fermer, children }: { titre: string; fermer: () => void; children: ReactNode }) {
@@ -33,4 +34,35 @@ export function Annulable({ texte, annuler, fin }: { texte: string; annuler: () 
     return () => clearTimeout(t);
   }, []);
   return <div className="message" role="status">{texte}<button type="button" onClick={() => { annuler(); fin(); }}>Annuler</button></div>;
+}
+
+/** Message destiné à la personne. */
+export class ErreurSaisie extends Error {}
+
+export const euros = (c: number) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+
+/** Vide : non renseigné. Illisible : refusé, jamais remplacé par zéro. */
+export function nombre(d: FormData, k: string): number | null {
+  const t = String(d.get(k) ?? '').trim().replace(/\s/g, '').replace(',', '.');
+  if (!t) return null;
+  if (!/^\d+(\.\d+)?$/.test(t)) throw new ErreurSaisie('Un nombre est mal écrit. Exemple attendu : 42,5');
+  return Number(t);
+}
+export const texte = (d: FormData, k: string) => String(d.get(k) ?? '').trim() || null;
+
+
+export type F<T> = { id: string; champs: T };
+export const visibles = <T,>(f: Fiche[] | undefined) => (f ?? []).filter((x) => !x.supprimee) as unknown as F<T>[];
+
+/** Envoi commun : enregistre, ferme, ou explique ce qui bloque. */
+export function useEnvoi(faire: (d: FormData) => Promise<void>, fermer: () => void) {
+  const [erreur, setErreur] = useState('');
+  const envoi = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const d = new FormData(e.currentTarget);
+    void (async () => {
+      try { await faire(d); fermer(); } catch (x) { setErreur(x instanceof ErreurSaisie ? x.message : 'Une valeur est invalide. Vérifiez les nombres et la date.'); }
+    })();
+  };
+  return { envoi, erreur: erreur && <p role="alert" className="alerte">{erreur}</p> };
 }

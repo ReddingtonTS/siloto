@@ -1,8 +1,7 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState } from 'react';
 import { dateDe, jourDe } from '../../partage/salat.ts';
 import { SPORTS, type Activite, type Entretien, type Sport as NomSport, type Velo } from '../../partage/types-fiches.ts';
-import type { Fiche } from '../base-locale.ts';
-import { Annulable, Boite } from '../composants.tsx';
+import { Annulable, Boite, euros, nombre, texte, useEnvoi, visibles, type F } from '../composants.tsx';
 import { saisir, useFiches } from '../etat.ts';
 import { lireGpx, type Trace } from '../gpx.ts';
 import { Icone } from '../icones.tsx';
@@ -11,20 +10,8 @@ export const NOMS_SPORT: Record<NomSport, string> = { veloRoute: 'Vélo de route
 const aVelo = (s: NomSport) => s === 'veloRoute' || s === 'vtt';
 export const km = (m: number) => `${(m / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
 const duree = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}` : `${Math.round(s / 60)} min`);
-const euros = (c: number) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 const quand = (j: string) => dateDe(j).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
 
-/** Vide : non renseigné. Illisible : refusé, jamais remplacé par zéro. */
-function nombre(d: FormData, k: string): number | null {
-  const t = String(d.get(k) ?? '').trim().replace(/\s/g, '').replace(',', '.');
-  if (!t) return null;
-  if (!/^\d+(\.\d+)?$/.test(t)) throw new Error('Un nombre est mal écrit. Exemple attendu : 42,5');
-  return Number(t);
-}
-const texte = (d: FormData, k: string) => String(d.get(k) ?? '').trim() || null;
-
-type F<T> = Omit<Fiche, 'champs'> & { champs: T };
-export const visibles = <T,>(f: Fiche[] | undefined) => (f ?? []).filter((x) => !x.supprimee) as unknown as F<T>[];
 export const recentes = (a: F<Activite>[]) => [...a].sort((x, y) => y.champs.jour.localeCompare(x.champs.jour) || y.champs.creeLe.localeCompare(x.champs.creeLe));
 
 export function details(a: Activite): string {
@@ -122,19 +109,6 @@ export function Sport() {
       {efface && <Annulable key={efface.id} texte={efface.texte} annuler={() => void saisir(efface.type, efface.id, 'restaurer')} fin={() => setEfface(null)} />}
     </main>
   );
-}
-
-/** Envoi commun : enregistre, ferme, ou explique ce qui bloque. */
-function useEnvoi(faire: (d: FormData) => Promise<void>, fermer: () => void) {
-  const [erreur, setErreur] = useState('');
-  const envoi = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const d = new FormData(e.currentTarget);
-    void (async () => {
-      try { await faire(d); fermer(); } catch (x) { setErreur(x instanceof Error && x.message.startsWith('Un nombre') ? x.message : 'Une valeur est invalide. Vérifiez les nombres et la date.'); }
-    })();
-  };
-  return { envoi, erreur: erreur && <p role="alert" className="alerte">{erreur}</p> };
 }
 
 function sportDuFichier(t: string | null | undefined): NomSport | '' {

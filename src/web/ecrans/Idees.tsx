@@ -40,6 +40,7 @@ export function Noter() {
         <label>Votre idée<textarea className="grande" autoFocus required maxLength={5000} value={texte} onChange={(e) => changer(e.target.value)} /></label>
         <p className="discret">Rien d'autre à remplir. L'idée est gardée sur cet appareil même sans réseau.</p>
         <button className="bouton principal" disabled={!texte.trim()}>Enregistrer l'idée</button>
+        <a className="bouton" href="#/finances/depense">Noter plutôt une dépense</a>
       </form>
     </main>
   );
