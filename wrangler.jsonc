@@ -1,0 +1,12 @@
+{
+  // Aucune mise en ligne n'est automatique. Les secrets se définissent avec « wrangler secret put ».
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "siloto",
+  "main": "src/api/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "triggers": { "crons": ["15 3 * * *"] },
+  "send_metrics": false,
+  "observability": { "enabled": true }
+}

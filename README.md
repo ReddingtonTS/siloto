@@ -1,0 +1,32 @@
+# Siloto
+
+Application personnelle, à un seul compte, installable sur téléphone, tablette et ordinateur. Elle fonctionne sans réseau et se synchronise ensuite.
+
+Cette première étape contient le socle : connexion par clé d'accès, synchronisation, export, sauvegarde chiffrée, thèmes, et un premier module, les idées.
+
+## Essayer sur un ordinateur
+
+Il faut Node.js 22.
+
+```
+npm ci
+npm run dev
+```
+
+Ouvrir http://localhost:5173 et saisir le code d'installation affiché dans le terminal. La base est embarquée dans `.donnees/`, qui n'est jamais envoyée sur GitHub.
+
+## Vérifier
+
+| Commande | Ce qu'elle vérifie |
+| --- | --- |
+| `npm test` | Synchronisation, conflits, corbeille, accès, export |
+| `npm run test:sauvegarde` | Sauvegarde chiffrée puis restauration à l'identique |
+| `npm run build && npm run test:e2e` | Parcours complet dans Chromium, hors ligne et restauration compris |
+
+Les deux dernières demandent un serveur PostgreSQL 16 de test (`SERVEUR_TEST`) et `age`. Avec `MOTEUR=cloudflare`, le parcours utilise le moteur de Cloudflare en local. `CHROMIUM` indique un navigateur déjà installé.
+
+## En savoir plus
+
+- [Architecture](docs/architecture.md)
+- [Sécurité](docs/securite.md)
+- [Sauvegarde et restauration](docs/sauvegarde.md)

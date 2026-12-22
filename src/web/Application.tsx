@@ -1,0 +1,71 @@
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { ErreurReseau, lire } from './api.ts';
+import { lireMeta, local } from './base-locale.ts';
+import { Accueil } from './ecrans/Accueil.tsx';
+import { Idees, Noter } from './ecrans/Idees.tsx';
+import { Reglages } from './ecrans/Reglages.tsx';
+import { Seuil } from './ecrans/Seuil.tsx';
+import { useSynchroAutomatique } from './etat.ts';
+import { Icone, Logo, type NomIcone } from './icones.tsx';
+
+type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'ouvert';
+
+export function Application() {
+  const [phase, setPhase] = useState<Phase>('chargement');
+  const [nom, setNom] = useState('');
+
+  const verifier = useCallback(async () => {
+    try {
+      const e = await lire<{ installe: boolean; connecte: boolean; nom?: string }>('/etat');
+      if (e.connecte) {
+        await local.meta.put({ cle: 'nom', valeur: e.nom });
+        setNom(e.nom ?? '');
+      }
+      setPhase(e.connecte ? 'ouvert' : e.installe ? 'connexion' : 'installation');
+    } catch (e) {
+      // Sans réseau, un appareil déjà connecté garde l'accès à sa copie locale.
+      const connu = await lireMeta<string>(local, 'nom');
+      if (connu !== undefined && e instanceof ErreurReseau) {
+        setNom(connu);
+        setPhase('ouvert');
+      } else setPhase('indisponible');
+    }
+  }, []);
+  useEffect(() => void verifier(), [verifier]);
+  const deconnecte = useCallback(() => setPhase('connexion'), []);
+
+  if (phase === 'chargement') return null;
+  if (phase === 'ouvert') return <Ouverte nom={nom} deconnecte={deconnecte} />;
+  return <Seuil phase={phase} suite={() => void verifier()} />;
+}
+
+const surAdresse = (f: () => void) => (addEventListener('hashchange', f), () => removeEventListener('hashchange', f));
+
+const MENU: { page: string; nom: string; icone: NomIcone }[] = [
+  { page: '', nom: 'Accueil', icone: 'accueil' },
+  { page: 'idees', nom: 'Idées', icone: 'idee' },
+  { page: 'noter', nom: 'Noter vite', icone: 'plus' },
+  { page: 'reglages', nom: 'Réglages', icone: 'reglages' },
+];
+
+function Ouverte({ nom, deconnecte }: { nom: string; deconnecte: () => void }) {
+  useSynchroAutomatique(deconnecte);
+  const page = useSyncExternalStore(surAdresse, () => location.hash.replace(/^#\/?/, ''));
+  useEffect(() => {
+    // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.
+    scrollTo(0, 0);
+  }, [page]);
+  return (
+    <div className="cadre">
+      {page === 'idees' ? <Idees /> : page === 'noter' ? <Noter /> : page === 'reglages' ? <Reglages deconnecte={deconnecte} /> : <Accueil nom={nom} />}
+      <nav aria-label="Navigation principale">
+        <div className="enseigne"><Logo taille={34} />Siloto</div>
+        {MENU.map((m) => (
+          <a key={m.page} href={`#/${m.page}`} className={m.page === 'noter' ? 'ajouter' : undefined} aria-current={page === m.page ? 'page' : undefined} aria-label={m.nom}>
+            <Icone nom={m.icone} taille={24} /><span>{m.nom}</span>
+          </a>
+        ))}
+      </nav>
+    </div>
+  );
+}

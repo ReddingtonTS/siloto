@@ -1,0 +1,53 @@
+const TRACES = {
+  accueil: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+  idee: 'M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 3H9c0-1 0-2-1-3z',
+  plus: 'M12 5v14M5 12h14',
+  reglages: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+  recherche: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5',
+  coche: 'M5 12.5l4.5 4.5L19 7.500',
+  fermer: 'M6 6l12 12M18 6L6 18',
+  epingle: 'M9 4h6l-1 6 3 3H7l3-3zM12 13v7',
+  corbeille: 'M5 7h14M10 4h4M7 7l1 13h8l1-13',
+  lien: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
+  cle: 'M8 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h9M18 12v4M15 12v3',
+  nuage: 'M7 18a4 4 0 0 1 0-8 5.500 5.500 0 0 1 10.500-1A4.500 4.500 0 0 1 17 18z',
+} as const;
+
+export type NomIcone = keyof typeof TRACES;
+
+export function Icone({ nom, taille = 22 }: { nom: NomIcone; taille?: number }) {
+  return (
+    <svg aria-hidden="true" width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      <path d={TRACES[nom]} />
+    </svg>
+  );
+}
+
+export function Logo({ taille = 30, clair = false }: { taille?: number; clair?: boolean }) {
+  return (
+    <svg aria-hidden="true" width={taille} height={taille} viewBox="0 0 40 40">
+      <path d="M4 36V16a7 7 0 0 1 14 0v20z" fill={clair ? '#fff' : 'var(--marque)'} />
+      <path d="M22 36V11a7 7 0 0 1 14 0v25z" fill="#f08a5d" />
+      <path d="M4 26h14M22 22h14" stroke={clair ? '#5a2350' : 'var(--carte)'} strokeWidth="2.5" />
+    </svg>
+  );
+}
+
+/** Paysage de l'accueil : deux silos au crépuscule. */
+export function Paysage() {
+  return (
+    <svg className="paysage" aria-hidden="true" viewBox="0 0 1200 300" preserveAspectRatio="xMaxYMax slice">
+      <defs>
+        <linearGradient id="ciel" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="var(--ciel-1)" /><stop offset=".62" stopColor="var(--ciel-2)" /><stop offset="1" stopColor="var(--ciel-3)" />
+        </linearGradient>
+      </defs>
+      <rect width="1200" height="300" fill="url(#ciel)" />
+      <circle cx="1078" cy="196" r="38" fill="#ffd9a3" />
+      <path d="M0 230C240 180 480 240 720 216S1080 190 1200 224V300H0z" fill="var(--colline-1)" />
+      <path d="M1108 270V162a21 21 0 0 1 42 0v108z" fill="var(--colline-2)" /><path d="M1108 270V162a21 21 0 0 1 14-19.800V270z" fill="#f08a5d" />
+      <path d="M1154 270V192a17 17 0 0 1 34 0v78z" fill="var(--colline-3)" /><path d="M1154 270V192a17 17 0 0 1 11-16v94z" fill="#d96f58" />
+      <path d="M0 266C300 234 660 286 1200 254V300H0z" fill="var(--colline-3)" />
+    </svg>
+  );
+}

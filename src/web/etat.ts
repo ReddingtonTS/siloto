@@ -1,0 +1,66 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useEffect, useSyncExternalStore } from 'react';
+import type { ReponseSynchro } from '../partage/protocole.ts';
+import type { Champs, TypeFiche } from '../partage/types-fiches.ts';
+import { ErreurReseau, ErreurServeur, envoyer } from './api.ts';
+import { enregistrer, lireFiches, local, viderAppareil } from './base-locale.ts';
+import { synchroniser } from './synchro.ts';
+
+type Situation = 'a_jour' | 'en_cours' | 'hors_ligne' | 'erreur';
+let situation: Situation = 'a_jour';
+const abonnes = new Set<() => void>();
+function definir(s: Situation) {
+  situation = s;
+  abonnes.forEach((f) => f());
+}
+export const useSituation = () => useSyncExternalStore((f) => (abonnes.add(f), () => abonnes.delete(f)), () => situation);
+
+let surDeconnexion = () => {};
+
+export async function lancerSynchro() {
+  const faire = async () => {
+    definir('en_cours');
+    try {
+      await synchroniser(local, (d) => envoyer<ReponseSynchro>('/synchro', d));
+      definir('a_jour');
+    } catch (e) {
+      if (e instanceof ErreurServeur && e.statut === 401) {
+        // Appareil déconnecté à distance : les données lisibles quittent l'appareil, pas les saisies en attente.
+        await viderAppareil(local, false);
+        surDeconnexion();
+      }
+      definir(e instanceof ErreurReseau ? 'hors_ligne' : 'erreur');
+    }
+  };
+  // Un seul échange à la fois, même avec plusieurs onglets.
+  await navigator.locks.request('siloto-synchro', faire);
+}
+
+let attente: ReturnType<typeof setTimeout> | undefined;
+export async function saisir(type: TypeFiche, id: string, action: 'modifier' | 'supprimer' | 'restaurer', champs?: Champs) {
+  await enregistrer(local, type, id, action, champs);
+  clearTimeout(attente);
+  attente = setTimeout(() => void lancerSynchro(), 400);
+}
+
+export function useSynchroAutomatique(deconnecte: () => void) {
+  useEffect(() => {
+    surDeconnexion = deconnecte;
+    const lancer = () => { if (document.visibilityState === 'visible') void lancerSynchro(); };
+    lancer();
+    // Une minute : assez vif entre deux appareils, et la base distante peut s'endormir dès que Siloto n'est plus affiché.
+    const m = setInterval(lancer, 60_000);
+    addEventListener('online', lancer);
+    document.addEventListener('visibilitychange', lancer);
+    void navigator.storage?.persist?.();
+    return () => {
+      clearInterval(m);
+      removeEventListener('online', lancer);
+      document.removeEventListener('visibilitychange', lancer);
+    };
+  }, [deconnecte]);
+}
+
+export const useFiches = (type: TypeFiche) => useLiveQuery(() => lireFiches(local, type), [type]);
+export const useEnAttente = () => useLiveQuery(() => local.file.count(), []) ?? 0;
+export const useConflits = () => useLiveQuery(() => local.conflits.toArray(), []) ?? [];

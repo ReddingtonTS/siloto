@@ -1,0 +1,10 @@
+node_modules
+dist
+.wrangler
+.env
+.dev.vars
+*.age
+cle-*.txt
+test-results
+playwright-report
+.donnees

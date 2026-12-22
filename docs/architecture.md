@@ -1,0 +1,30 @@
+# Architecture
+
+| Dossier | Rôle |
+| --- | --- |
+| `src/partage` | Types de fiches et format des échanges, communs à l'interface et à l'API |
+| `src/api` | API Hono. `worker.ts` pour Cloudflare, `serveur-node.ts` pour un serveur ordinaire |
+| `src/web` | Interface React, copie locale (IndexedDB) et synchronisation |
+| `drizzle` | Migrations de la base, dans l'ordre |
+
+## Une seule table de fiches
+
+Toutes les données personnelles sont des fiches : un type, des champs en JSON, une version par champ. Chaque type a un schéma strict dans `types-fiches.ts`, vérifié à la saisie par le serveur. Un nouveau module ajoute donc un schéma et des écrans, sans refaire la synchronisation, la corbeille, l'export ou la sauvegarde.
+
+Contrepartie : PostgreSQL ne vérifie pas lui-même le contenu des champs. Un module qui aura besoin de calculs lourds ou de contraintes fortes, comme les finances, pourra recevoir des index ou une table dédiée.
+
+## Synchronisation
+
+1. Une saisie est d'abord écrite dans une file sur l'appareil, puis envoyée. L'écran affiche la dernière version connue du serveur, plus la file.
+2. Chaque saisie porte un identifiant unique. Renvoyée après une coupure, elle n'est appliquée qu'une fois.
+3. Une seule saisie par fiche part dans un même envoi, car la suivante doit s'appuyer sur la version que la première vient de créer.
+4. Deux champs différents d'une même fiche fusionnent. Si le même champ a changé des deux côtés, les deux valeurs sont gardées et la personne choisit.
+5. Une saisie refusée par le serveur reste visible dans « À vérifier ».
+6. Après une restauration, l'« époque » du serveur change. Les appareils relisent alors tout, sans perdre leurs saisies en attente.
+
+Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par une. C'est volontaire, l'application n'a qu'une seule personne.
+
+## Règles de contenu
+
+- Un champ vide vaut « non renseigné ». Il n'est jamais remplacé par zéro.
+- Une suppression passe par la corbeille pendant 30 jours. Ensuite, le contenu est effacé et seule une trace vide reste, pour prévenir les autres appareils.

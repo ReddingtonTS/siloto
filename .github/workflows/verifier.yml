@@ -1,0 +1,38 @@
+name: Vérifier
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verifier:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: siloto, POSTGRES_PASSWORD: siloto }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U siloto" --health-interval 5s --health-retries 10
+    env:
+      SERVEUR_TEST: postgres://siloto:siloto@127.0.0.1:5432
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm audit --omit=dev
+      - run: npm test
+      - run: npm run build
+      - run: npm run worker:verifier
+      - run: sudo apt-get update -q && sudo apt-get install -yq age
+      - run: npm run test:sauvegarde
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm run test:e2e
+        env: { MOTEUR: cloudflare }

@@ -1,0 +1,84 @@
+import Dexie, { type EntityTable, type Table } from 'dexie';
+import type { FicheServeur, Operation } from '../partage/protocole.ts';
+import type { Champs, TypeFiche } from '../partage/types-fiches.ts';
+
+export interface OperationLocale extends Operation {
+  ordre: number;
+  /** Une opération peut-être déjà reçue par le serveur ne change plus : elle sera renvoyée à l'identique. */
+  envoyee: 0 | 1;
+}
+
+export interface Conflit {
+  id: string;
+  ficheId: string;
+  type: TypeFiche;
+  champ: string | null;
+  valeurAppareil: unknown;
+  valeurServeur: unknown;
+  /** Présente quand le serveur a refusé toute la saisie. */
+  raison?: string;
+}
+
+export interface Fiche {
+  id: string;
+  type: TypeFiche;
+  champs: Champs;
+  supprimee: boolean;
+  enAttente: boolean;
+}
+
+export class BaseLocale extends Dexie {
+  fiches!: EntityTable<FicheServeur, 'id'>;
+  file!: EntityTable<OperationLocale, 'ordre'>;
+  conflits!: EntityTable<Conflit, 'id'>;
+  meta!: Table<{ cle: string; valeur: unknown }, string>;
+
+  constructor(nom = 'siloto') {
+    super(nom);
+    this.version(1).stores({ fiches: 'id, type', file: '++ordre, ficheId, opId', conflits: 'id, ficheId', meta: 'cle' });
+  }
+}
+
+export const local = new BaseLocale();
+
+export async function lireMeta<T>(b: BaseLocale, cle: string): Promise<T | undefined> {
+  return (await b.meta.get(cle))?.valeur as T | undefined;
+}
+
+/** Ce que voit la personne : le dernier état du serveur, plus ses saisies pas encore envoyées. */
+export async function lireFiches(b: BaseLocale, type: TypeFiche): Promise<Fiche[]> {
+  const [serveur, file] = await Promise.all([b.fiches.where('type').equals(type).toArray(), b.file.orderBy('ordre').toArray()]);
+  const vues = new Map<string, Fiche>(serveur.map((f) => [f.id, { id: f.id, type, champs: f.champs, supprimee: !!f.supprimeLe, enAttente: false }]));
+  for (const op of file) {
+    if (op.type !== type) continue;
+    const v = vues.get(op.ficheId) ?? { id: op.ficheId, type, champs: {}, supprimee: false, enAttente: true };
+    vues.set(op.ficheId, {
+      ...v, enAttente: true, champs: { ...v.champs, ...op.champs },
+      supprimee: op.action === 'supprimer' ? true : op.action === 'restaurer' ? false : v.supprimee,
+    });
+  }
+  return [...vues.values()];
+}
+
+/** Enregistre une saisie sur l'appareil. Elle est visible aussitôt et partira à la prochaine synchronisation. */
+export async function enregistrer(b: BaseLocale, type: TypeFiche, ficheId: string, action: Operation['action'], champs: Champs = {}) {
+  await b.transaction('rw', b.fiches, b.file, async () => {
+    const versions = (await b.fiches.get(ficheId))?.versions ?? {};
+    const derniere = (await b.file.where('ficheId').equals(ficheId).sortBy('ordre')).at(-1);
+    const base = Object.fromEntries(Object.keys(champs).map((k) => [k, versions[k] ?? 0]));
+    if (action === 'modifier' && derniere?.action === 'modifier' && !derniere.envoyee) {
+      await b.file.update(derniere.ordre, { champs: { ...derniere.champs, ...champs }, base: { ...base, ...derniere.base } });
+      return;
+    }
+    await b.file.add({ opId: crypto.randomUUID(), ficheId, type, action, champs, base, envoyee: 0 });
+  });
+}
+
+/** Retire les données lisibles de l'appareil. Les saisies non envoyées ne partent que sur demande. */
+export async function viderAppareil(b: BaseLocale, avecSaisies: boolean) {
+  await b.transaction('rw', b.fiches, b.file, b.conflits, b.meta, async () => {
+    // L'époque reste tant qu'il y a des saisies : elle dira si le serveur a été restauré entre-temps.
+    await Promise.all([b.fiches.clear(), avecSaisies ? b.meta.clear() : b.meta.where('cle').notEqual('epoque').delete()]);
+    if (avecSaisies) await Promise.all([b.file.clear(), b.conflits.clear()]);
+  });
+}
