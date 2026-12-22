@@ -68,7 +68,7 @@ test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement
   await test.step('aucun débordement, de 360 à 1440 pixels', async () => {
     for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1440, 900]] as const) {
       await pc.page.setViewportSize({ width, height });
-      for (const lien of ['Accueil', 'Salat', 'Sport', 'Finances', 'Idées', 'Noter vite', 'Réglages']) {
+      for (const lien of ['Accueil', 'Salat', 'Sport', 'Finances', 'Calendrier', 'Bilans', 'Idées', 'Noter vite', 'Réglages']) {
         await aller(pc.page, lien);
         expect(await pc.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lien} ${width}`).toBe(true);
       }

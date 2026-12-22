@@ -30,15 +30,20 @@ export interface Fiche {
 /** Sans serveur, la date sert à garder la version la plus récente quand on reprend une copie. */
 export type FicheLocale = FicheServeur & { modifieLe?: string };
 
+/** Fichier d'un document, chiffré avec la phrase du coffre-fort. L'identifiant est celui de la fiche. */
+export interface FichierChiffre { id: string; sel: Uint8Array<ArrayBuffer>; iterations: number; iv: Uint8Array<ArrayBuffer>; donnees: ArrayBuffer }
+
 export class BaseLocale extends Dexie {
   fiches!: EntityTable<FicheLocale, 'id'>;
   file!: EntityTable<OperationLocale, 'ordre'>;
   conflits!: EntityTable<Conflit, 'id'>;
+  fichiers!: EntityTable<FichierChiffre, 'id'>;
   meta!: Table<{ cle: string; valeur: unknown }, string>;
 
   constructor(nom = 'siloto') {
     super(nom);
     this.version(1).stores({ fiches: 'id, type', file: '++ordre, ficheId, opId', conflits: 'id, ficheId', meta: 'cle' });
+    this.version(2).stores({ fichiers: 'id' });
   }
 }
 
@@ -79,9 +84,9 @@ export async function enregistrer(b: BaseLocale, type: TypeFiche, ficheId: strin
 
 /** Retire les données lisibles de l'appareil. Les saisies non envoyées ne partent que sur demande. */
 export async function viderAppareil(b: BaseLocale, avecSaisies: boolean) {
-  await b.transaction('rw', b.fiches, b.file, b.conflits, b.meta, async () => {
+  await b.transaction('rw', b.fiches, b.file, b.conflits, b.meta, b.fichiers, async () => {
     // L'époque reste tant qu'il y a des saisies : elle dira si le serveur a été restauré entre-temps.
-    await Promise.all([b.fiches.clear(), avecSaisies ? b.meta.clear() : b.meta.where('cle').notEqual('epoque').delete()]);
+    await Promise.all([b.fiches.clear(), b.fichiers.clear(), avecSaisies ? b.meta.clear() : b.meta.where('cle').notEqual('epoque').delete()]);
     if (avecSaisies) await Promise.all([b.file.clear(), b.conflits.clear()]);
   });
 }

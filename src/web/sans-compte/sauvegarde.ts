@@ -5,8 +5,8 @@ import { lireMeta, type BaseLocale } from '../base-locale.ts';
 /** Message destiné à la personne. */
 export class ErreurCopie extends Error {}
 
-const ITERATIONS = 600_000;
-const OCTETS_MAX = 50_000_000;
+export const ITERATIONS = 600_000;
+const OCTETS_MAX = 150_000_000;
 
 const schemaContenu = z.object({
   nom: z.string().max(80),
@@ -14,6 +14,8 @@ const schemaContenu = z.object({
     id: z.uuid(), type: z.enum(TYPES_FICHES), champs: z.record(z.string(), z.unknown()),
     supprimeLe: z.iso.datetime().nullable(), modifieLe: z.iso.datetime(),
   })).max(200_000),
+  /** Déjà chiffrés avec la phrase du coffre-fort. Absents des premières copies. */
+  fichiers: z.array(z.object({ id: z.uuid(), iterations: z.number().int().min(100_000).max(5_000_000), sel: z.base64(), iv: z.base64(), donnees: z.base64() })).max(10_000).optional(),
 });
 const schemaEnveloppe = z.object({
   format: z.literal('siloto-copie'), version: z.literal(1),
@@ -28,14 +30,15 @@ function versBase64(o: Uint8Array): string {
 }
 const depuisBase64 = (t: string) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 
-async function cle(phrase: string, sel: BufferSource, iterations: number) {
+export async function cle(phrase: string, sel: BufferSource, iterations: number) {
   const brute = await crypto.subtle.importKey('raw', new TextEncoder().encode(phrase.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: sel, iterations }, brute, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
 export async function creerCopie(b: BaseLocale, phrase: string): Promise<string> {
   const fiches = (await b.fiches.toArray()).map(({ id, type, champs, supprimeLe, modifieLe }) => ({ id, type, champs, supprimeLe, modifieLe }));
-  const contenu = new TextEncoder().encode(JSON.stringify({ nom: (await lireMeta<string>(b, 'nom')) ?? '', fiches }));
+  const fichiers = (await b.fichiers.toArray()).map((f) => ({ id: f.id, iterations: f.iterations, sel: versBase64(f.sel), iv: versBase64(f.iv), donnees: versBase64(new Uint8Array(f.donnees)) }));
+  const contenu = new TextEncoder().encode(JSON.stringify({ nom: (await lireMeta<string>(b, 'nom')) ?? '', fiches, fichiers }));
   const sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const donnees = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cle(phrase, sel, ITERATIONS), contenu);
   return JSON.stringify({ format: 'siloto-copie', version: 1, iterations: ITERATIONS, sel: versBase64(sel), iv: versBase64(iv), donnees: versBase64(new Uint8Array(donnees)) });
@@ -60,14 +63,20 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
   if (!contenu.success || contenu.data.fiches.some((f) => !verifierFiche(f.type, f.champs).ok)) {
     throw new ErreurCopie("Cette copie contient des données que cette version de Siloto ne reconnaît pas. Rien n'a été modifié.");
   }
+  const ids = new Set(contenu.data.fiches.map((f) => f.id));
+  // Le contenu d'un document ne change jamais : celui qui est déjà là est le bon.
+  const presents = new Set(await b.fichiers.toCollection().primaryKeys());
+  const fichiers = (contenu.data.fichiers ?? []).filter((f) => ids.has(f.id) && !presents.has(f.id))
+    .map((f) => ({ id: f.id, iterations: f.iterations, sel: depuisBase64(f.sel), iv: depuisBase64(f.iv), donnees: depuisBase64(f.donnees).buffer }));
   let ajoutees = 0, remplacees = 0;
-  await b.transaction('rw', b.fiches, b.meta, async () => {
+  await b.transaction('rw', b.fiches, b.meta, b.fichiers, async () => {
     for (const f of contenu.data.fiches) {
       const ici = await b.fiches.get(f.id);
       if (ici && (ici.modifieLe ?? '') >= f.modifieLe) continue;
       if (ici) remplacees++; else ajoutees++;
       await b.fiches.put({ ...f, versions: {}, rev: 0, purgee: false });
     }
+    await b.fichiers.bulkPut(fichiers);
     if (!(await b.meta.get('nom'))) await b.meta.put({ cle: 'nom', valeur: contenu.data.nom });
   });
   return { ajoutees, remplacees };
@@ -85,7 +94,7 @@ export async function tableau(b: BaseLocale, type: TypeFiche): Promise<string> {
 }
 
 /** Sur téléphone, propose le partage (Fichiers, Drive…) quand il accepte ce fichier. Sinon, téléchargement. */
-export async function remettre(nom: string, contenu: string, type: string) {
+export async function remettre(nom: string, contenu: BlobPart, type: string) {
   const fichier = new File([contenu], nom, { type });
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [fichier] })) {
     try {

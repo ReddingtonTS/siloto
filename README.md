@@ -2,7 +2,9 @@
 
 Application personnelle, à un seul compte, installable sur téléphone, tablette et ordinateur. Elle fonctionne sans réseau et se synchronise ensuite.
 
-Siloto contient pour l'instant le socle : connexion par clé d'accès, synchronisation, export, sauvegarde chiffrée, thèmes, et trois modules : idées, salat et sport.
+Siloto est en version bêta. Il réunit : salat, sport (GPX et FIT), corps et sommeil, finances, religion (lecture du Coran, mémorisation, adhkar, jeûnes, révisions, dons et zakat), famille et foyer, projets, objectifs et habitudes, documents chiffrés, idées, calendrier, recherche, bilans et un accueil personnalisable.
+
+Ce que la bêta ne fait pas : envoyer une notification quand elle est fermée (un événement peut être ajouté à l'agenda du téléphone, qui s'en charge), et synchroniser plusieurs appareils sans passer par une copie.
 
 Deux versions existent, avec les mêmes écrans :
 
@@ -24,10 +26,10 @@ Ouvrir http://localhost:5173 et saisir le code d'installation affiché dans le t
 
 | Commande | Ce qu'elle vérifie |
 | --- | --- |
-| `npm test` | Synchronisation, conflits, corbeille, accès, export |
+| `npm test` | Synchronisation, conflits, corbeille, accès, export, calculs des modules, coffre-fort |
 | `npm run test:sauvegarde` | Sauvegarde chiffrée puis restauration à l'identique |
 | `npm run build && npm run test:e2e` | Parcours complet dans Chromium, hors ligne et restauration compris |
-| `npm run build:sans-compte && npm run test:e2e:sans-compte` | Version sans compte : hors ligne, copie, reprise, aucune donnée envoyée |
+| `npm run build:sans-compte && npm run test:e2e:sans-compte` | Version sans compte : tous les modules, hors ligne, copie, reprise, aucune donnée envoyée |
 
 `test:sauvegarde` et `test:e2e` demandent un serveur PostgreSQL 16 de test (`SERVEUR_TEST`) et `age`. Avec `MOTEUR=cloudflare`, le parcours utilise le moteur de Cloudflare en local. `CHROMIUM` indique un navigateur déjà installé.
 

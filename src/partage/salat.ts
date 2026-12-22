@@ -55,7 +55,9 @@ export function decaler(jour: string, n: number): string {
 export const dateDe = (jour: string) => new Date(`${jour}T12:00:00`);
 
 /** Un identifiant par jour, le même partout : deux appareils ne créent pas deux fiches pour une journée. */
-export const idJour = (jour: string) => `${jour.replaceAll('-', '')}-0000-8000-8000-000000000001`;
+export const idJour = (jour: string, espace = 1) => `${jour.replaceAll('-', '')}-0000-8000-8000-${String(espace).padStart(12, '0')}`;
+/** Identifiant fixe d'un élément connu d'avance : une sourate, un dhikr, un réglage. */
+export const idFixe = (famille: number, n: number) => `00000000-0000-8000-${8000 + famille}-${String(n).padStart(12, '0')}`;
 export const ID_REGLAGE = '00000000-0000-8000-8000-000000000002';
 
 const hegirien = new Intl.DateTimeFormat('fr-FR-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });

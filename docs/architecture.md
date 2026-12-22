@@ -33,10 +33,24 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 
 - Horaires : bibliothèque `adhan`, contrôlée dans `tests/salat.test.ts` contre des calendriers français publiés. En été, la règle par défaut est la part de nuit selon l'angle, celle qui correspond à ces calendriers. Aucune méthode n'est présélectionnée.
 - Suivi des prières : une fiche par jour, dont l'identifiant est tiré de la date. Deux appareils ne créent donc pas deux fiches pour un même jour.
-- Sport : distances en mètres, durées en secondes, coûts en centimes, toujours entiers. Un fichier GPX est résumé puis oublié : le tracé n'est pas conservé. L'import FIT reste à faire.
+- Sport : distances en mètres, durées en secondes, coûts en centimes, toujours entiers. Un fichier GPX est résumé puis oublié : le tracé n'est pas conservé. Un fichier FIT est lu par `fit-file-parser` (licence MIT), chargé seulement à l'import.
+
+## Modules qui réunissent les autres
+
+- `src/partage/agenda.ts` calcule les dates de tous les modules pour le calendrier et l'accueil, et écrit les fichiers `.ics`. Rien n'est recopié : une échéance reste dans son module.
+- `src/partage/recherche.ts` dit ce qui se cherche pour chaque type. Un nouveau type y ajoute une ligne.
+- `src/partage/bilans.ts` compte ce qui a été noté. `null` veut dire que rien n'a été noté, et chaque chiffre partiel dit ce qui lui manque.
+- `src/web/formulaire.tsx` fabrique les formulaires simples à partir d'une liste de champs.
+- Les fiches uniques par jour (jeûne, mesure, pointage, compteur) ont un identifiant tiré de la date. Elles se vident, elles ne se suppriment pas.
+
+## Religion
+
+Les repères sur les sourates viennent de `quran-meta` (licence MIT). Siloto n'affiche pas le texte du Coran et renvoie vers une édition en ligne. Chaque invocation proposée, la zakat et le quiz portent leur source. Une invocation ou une carte ajoutée par la personne ne peut pas être enregistrée sans source.
 
 ## Version sans compte
 
 `src/web/sans-compte` remplace le serveur. Les fiches sont vérifiées par les mêmes schémas puis écrites dans IndexedDB, avec leur date de modification. Une copie est un fichier JSON chiffré (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). La reprise réunit les fiches et garde la plus récente.
 
 Pour passer un jour à la version avec comptes, il faudra écrire la reprise d'une copie vers le serveur. Les identifiants et les schémas sont déjà communs.
+
+Les documents forment un coffre-fort à part (`coffre.ts`), décrit dans `docs/securite.md`. La version avec comptes ne les propose pas : il faudrait un stockage de fichiers.

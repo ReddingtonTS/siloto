@@ -61,7 +61,7 @@ export function useEnvoi(faire: (d: FormData) => Promise<void>, fermer: () => vo
     e.preventDefault();
     const d = new FormData(e.currentTarget);
     void (async () => {
-      try { await faire(d); fermer(); } catch (x) { setErreur(x instanceof ErreurSaisie ? x.message : 'Une valeur est invalide. Vérifiez les nombres et la date.'); }
+      try { await faire(d); setErreur(''); fermer(); } catch (x) { setErreur(x instanceof ErreurSaisie ? x.message : 'Une valeur est invalide. Vérifiez les nombres et la date.'); }
     })();
   };
   return { envoi, erreur: erreur && <p role="alert" className="alerte">{erreur}</p> };

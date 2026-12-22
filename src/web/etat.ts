@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { ReponseSynchro } from '../partage/protocole.ts';
-import type { Champs, TypeFiche } from '../partage/types-fiches.ts';
+import { TYPES_FICHES, type Champs, type TypeFiche } from '../partage/types-fiches.ts';
 import { ErreurReseau, ErreurServeur, envoyer } from './api.ts';
-import { enregistrer, lireFiches, local, viderAppareil } from './base-locale.ts';
+import { enregistrer, lireFiches, local, viderAppareil, type Fiche } from './base-locale.ts';
 import { ecrire, purger } from './sans-compte/fiches.ts';
 import { synchroniser } from './synchro.ts';
 
@@ -79,5 +79,7 @@ export function useSynchroAutomatique(deconnecte: () => void) {
 }
 
 export const useFiches = (type: TypeFiche) => useLiveQuery(() => lireFiches(local, type), [type]);
+/** Toutes les fiches présentes, pour les écrans qui réunissent plusieurs modules. */
+export const useToutes = () => useLiveQuery(async () => Object.fromEntries(await Promise.all(TYPES_FICHES.map(async (t) => [t, (await lireFiches(local, t)).filter((f) => !f.supprimee)] as const))) as Record<TypeFiche, Fiche[]>, []);
 export const useEnAttente = () => useLiveQuery(() => local.file.count(), []) ?? 0;
 export const useConflits = () => useLiveQuery(() => local.conflits.toArray(), []) ?? [];

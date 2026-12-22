@@ -3,6 +3,7 @@ import { dateDe, jourDe } from '../../partage/salat.ts';
 import { SPORTS, type Activite, type Entretien, type Sport as NomSport, type Velo } from '../../partage/types-fiches.ts';
 import { Annulable, Boite, euros, nombre, texte, useEnvoi, visibles, type F } from '../composants.tsx';
 import { saisir, useFiches } from '../etat.ts';
+import { lireFit } from '../fit.ts';
 import { lireGpx, type Trace } from '../gpx.ts';
 import { Icone } from '../icones.tsx';
 
@@ -43,7 +44,7 @@ export function Sport() {
     setMessage('');
     try {
       if (f.size > 40_000_000) throw new Error('Ce fichier est trop volumineux.');
-      const trace = lireGpx(await f.text());
+      const trace = /\.fit$/i.test(f.name) ? await lireFit(await f.arrayBuffer()) : lireGpx(await f.text());
       const deja = trace.debutLe && liste.some((a) => a.champs.debutLe === trace.debutLe);
       if (deja) setMessage('Cette sortie est déjà dans Siloto.');
       else setOuvert({ quoi: 'activite', trace });
@@ -57,8 +58,9 @@ export function Sport() {
       <div className="tete"><h1>Sport</h1></div>
       <div className="actions">
         <button type="button" className="bouton principal" onClick={() => setOuvert({ quoi: 'activite' })}><Icone nom="plus" />Ajouter une activité</button>
-        <button type="button" className="bouton" onClick={() => fichier.current?.click()}>Importer un GPX</button>
-        <input ref={fichier} type="file" accept=".gpx,application/gpx+xml" aria-label="Fichier GPX" hidden onChange={(e) => void importer(e.target.files?.[0])} />
+        <button type="button" className="bouton" onClick={() => fichier.current?.click()}>Importer un fichier GPX ou FIT</button>
+        <a className="bouton" href="#/corps"><Icone nom="corps" />Corps et sommeil</a>
+        <input ref={fichier} type="file" accept=".gpx,.fit,application/gpx+xml" aria-label="Fichier GPX ou FIT" hidden onChange={(e) => void importer(e.target.files?.[0])} />
       </div>
       {message && <p role="status" className="alerte">{message}</p>}
 
@@ -115,6 +117,8 @@ function sportDuFichier(t: string | null | undefined): NomSport | '' {
   if (!t) return '';
   if (/mountain|mtb|vtt/i.test(t)) return 'vtt';
   if (/cycl|bik|ride|v[ée]lo/i.test(t)) return 'veloRoute';
+  if (/soccer|foot/i.test(t)) return 'football';
+  if (/strength|training/i.test(t)) return 'renforcement';
   if (/walk|hik|march|rando/i.test(t)) return 'marche';
   return '';
 }
@@ -139,7 +143,7 @@ function SaisieActivite({ fiche, trace, velos, fermer, supprimer }: { fiche?: F<
   return (
     <Boite titre={fiche ? 'Activité' : trace ? 'Sortie importée' : 'Nouvelle activité'} fermer={fermer}>
       <form onSubmit={envoi}>
-        {trace && <p className="discret">Vérifiez avant d'enregistrer. La durée comprend les pauses et la montée est estimée. Le tracé du parcours n'est pas conservé.</p>}
+        {trace && <p className="discret">Vérifiez avant d'enregistrer. Avec un fichier GPX, la durée comprend les pauses et la montée est estimée. Le tracé du parcours n'est pas conservé.</p>}
         <label>Sport<select name="sport" required value={sport} onChange={(e) => setSport(e.target.value as NomSport)}><option value="" disabled>Choisir</option>{SPORTS.map((s) => <option key={s} value={s}>{NOMS_SPORT[s]}</option>)}</select></label>
         <label>Date<input name="jour" type="date" required defaultValue={a?.jour ?? jourDe(trace?.debutLe ? new Date(trace.debutLe) : new Date())} /></label>
         <p className="discret">Tout le reste est facultatif.</p>

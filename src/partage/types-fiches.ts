@@ -89,6 +89,7 @@ const mouvement = z.strictObject({
   /** Échéance réglée par ce mouvement. */
   recurrentId: z.uuid().nullable().optional(),
   echeance: z.iso.date().nullable().optional(),
+  don: z.enum(['zakat', 'sadaqa', 'autre']).nullable().optional(),
   creeLe: z.iso.datetime(),
 });
 
@@ -118,7 +119,62 @@ const coffre = z.strictObject({
   creeLe: z.iso.datetime(),
 });
 
-export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre } as const;
+const cree = z.iso.datetime();
+const jour = z.iso.date();
+const jourLibre = jour.nullable().optional();
+const long = z.string().max(20000).nullable().optional();
+const court = z.string().max(200).nullable().optional();
+const titre = z.string().trim().min(1).max(200);
+const reference = z.uuid().nullable().optional();
+
+// Famille et foyer
+const proche = z.strictObject({ nom: titre, lien: court, frequenceJours: z.number().int().min(1).max(730).nullable().optional(), anniversaire: jourLibre, note: long, creeLe: cree });
+const echange = z.strictObject({ procheId: z.uuid(), jour, genre: z.enum(['appel', 'message', 'visite', 'autre']), note: long, creeLe: cree });
+const evenement = z.strictObject({
+  titre, jour, heure: z.iso.time({ precision: -1 }).nullable().optional(), genre: z.enum(['personnel', 'rendezVous', 'famille', 'couple', 'foyer', 'sport']),
+  repetition: z.enum(['jamais', 'semaine', 'mois', 'an']), lieu: court, note: long, rappelMinutes: z.number().int().min(0).max(40320).nullable().optional(), creeLe: cree,
+});
+const tache = z.strictObject({ titre, faite: z.boolean().optional(), jour: jourLibre, creeLe: cree });
+
+// Projets et objectifs
+const projet = z.strictObject({ nom: titre, description: long, objectif: long, statut: z.enum(['actif', 'pause', 'termine']), debut: jourLibre, fin: jourLibre, budgetCentimes: montant.nullable().optional(), lien: lienWeb.nullable().optional(), creeLe: cree });
+const etape = z.strictObject({ parentId: z.uuid(), titre, faite: z.boolean().optional(), jour: jourLibre, creeLe: cree });
+const objectif = z.strictObject({
+  nom: titre, horizon: z.enum(['3', '6', '12', 'libre']), debut: jour, fin: jourLibre, cible: z.number().positive().max(1e9).nullable().optional(), unite: z.string().max(30).nullable().optional(),
+  statut: z.enum(['actif', 'pause', 'atteint', 'clos']), note: long, creeLe: cree,
+});
+const avancee = z.strictObject({ objectifId: z.uuid(), jour, valeur: z.number().min(0).max(1e9), creeLe: cree });
+const habitude = z.strictObject({ nom: titre, rythme: z.enum(['jour', 'semaine']), pause: z.boolean().optional(), creeLe: cree });
+const pointage = z.strictObject({ habitudeId: z.uuid(), jour, fait: z.boolean() });
+
+// Corps : une fiche par jour
+const mesure = z.strictObject({
+  jour, poidsG: entier(500_000), tailleMm: entier(5_000), hanchesMm: entier(5_000), poitrineMm: entier(5_000), brasMm: entier(5_000), cuisseMm: entier(5_000),
+  sommeilMin: entier(1_440), recuperation: z.enum(['1', '2', '3', '4', '5']).nullable().optional(), note: long,
+});
+
+// Religion
+const lecture = z.strictObject({ jour, sourate: z.number().int().min(1).max(114), verset: z.number().int().min(1).max(286), creeLe: cree });
+const sourate = z.strictObject({ numero: z.number().int().min(1).max(114), etat: z.enum(['enCours', 'memorisee', 'aRevoir']).nullable().optional(), versets: z.number().int().min(0).max(286).nullable().optional(), revueLe: jourLibre });
+const jeune = z.strictObject({ jour, genre: z.enum(['ramadan', 'rattrapage', 'volontaire']).nullable() });
+const dhikr = z.strictObject({ nom: titre, texte: long, compte: z.number().int().min(1).max(10_000), source: titre, creeLe: cree });
+const dhikrJour = z.strictObject({ dhikr: z.string().min(1).max(60), jour, compte: z.number().int().min(0).max(100_000) });
+/** Carte de révision écrite par la personne. La source est obligatoire. */
+const carte = z.strictObject({ matiere: z.enum(['tajwid', 'sciences', 'coran', 'arabe', 'autre']), question: z.string().trim().min(1).max(2000), reponse: z.string().trim().min(1).max(5000), source: titre, boite: z.number().int().min(0).max(5), prochaine: jour, creeLe: cree });
+
+/** Le fichier lui-même est chiffré à part. Ces informations restent lisibles, pour les rappels et la recherche. */
+const document = z.strictObject({
+  nom: titre, categorie: z.enum(['personnel', 'contrat', 'facture', 'justificatif', 'abonnement', 'administratif', 'photo', 'autre']), echeance: jourLibre, parentId: reference, note: long,
+  fichierNom: z.string().max(300), mime: z.string().max(150), taille: z.number().int().nonnegative(), creeLe: cree,
+});
+const bilan = z.strictObject({ periode: z.enum(['jour', 'semaine', 'mois', 'an']), debut: jour, texte: long });
+
+export const BLOCS = ['jour', 'salat', 'finances', 'sport', 'habitudes', 'objectifs', 'projets', 'proches', 'coran', 'idees'] as const;
+const reglageAccueil = z.strictObject({ blocs: z.array(z.enum(BLOCS)).max(BLOCS.length) });
+
+export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
+  proche, echange, evenement, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, jeune, dhikr, dhikrJour, carte, document, bilan, reglageAccueil,
+} as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
 export type Idee = z.infer<typeof idee>;
@@ -134,6 +190,27 @@ export type Recurrent = z.infer<typeof recurrent>;
 export type Enveloppe = z.infer<typeof enveloppe>;
 export type Solde = z.infer<typeof solde>;
 export type Coffre = z.infer<typeof coffre>;
+export type Proche = z.infer<typeof proche>;
+export type Echange = z.infer<typeof echange>;
+export type Evenement = z.infer<typeof evenement>;
+export type Tache = z.infer<typeof tache>;
+export type Projet = z.infer<typeof projet>;
+export type Etape = z.infer<typeof etape>;
+export type Objectif = z.infer<typeof objectif>;
+export type Avancee = z.infer<typeof avancee>;
+export type Habitude = z.infer<typeof habitude>;
+export type Pointage = z.infer<typeof pointage>;
+export type Mesure = z.infer<typeof mesure>;
+export type Lecture = z.infer<typeof lecture>;
+export type Sourate = z.infer<typeof sourate>;
+export type Jeune = z.infer<typeof jeune>;
+export type Dhikr = z.infer<typeof dhikr>;
+export type DhikrJour = z.infer<typeof dhikrJour>;
+export type Carte = z.infer<typeof carte>;
+export type DocumentFiche = z.infer<typeof document>;
+export type Bilan = z.infer<typeof bilan>;
+export type ReglageAccueil = z.infer<typeof reglageAccueil>;
+export type Bloc = (typeof BLOCS)[number];
 export type Champs = Record<string, unknown>;
 
 export const TYPES_FICHES = Object.keys(SCHEMAS) as [TypeFiche, ...TypeFiche[]];

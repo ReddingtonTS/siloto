@@ -5,6 +5,7 @@ import type { Coffre, Enveloppe, Mouvement, Recurrent, Solde, TypeFiche } from '
 import { Annulable, Boite, ErreurSaisie, euros, nombre, texte, useEnvoi, visibles, type F } from '../composants.tsx';
 import { saisir, useFiches } from '../etat.ts';
 import { Icone } from '../icones.tsx';
+import { nomDon } from './religion/Dons.tsx';
 
 const SENS: Record<Mouvement['sens'], string> = { depense: 'Dépense', revenu: 'Revenu', epargne: 'Mise de côté', retrait: "Retrait d'épargne", remboursement: 'Remboursement' };
 const GENRES: Record<Recurrent['genre'], string> = { charge: 'Charge fixe', abonnement: 'Abonnement', facture: 'Facture', revenu: 'Revenu attendu' };
@@ -148,7 +149,7 @@ export function Finances({ saisieRapide }: { saisieRapide: boolean }) {
             const lie = tout.recurrents.find((r) => r.id === m.champs.recurrentId)?.champs.nom ?? tout.coffres.find((c) => c.id === m.champs.coffreId)?.champs.nom;
             const env = tout.enveloppes.find((e) => e.id === m.champs.enveloppeId)?.champs.nom;
             return <li key={m.id}><button type="button" className="fiche ligne" onClick={() => setOuvert({ quoi: 'mouvement', fiche: m })}>
-              <span><strong>{m.champs.libelle || lie || env || SENS[m.champs.sens]}</strong><span className="discret">{jourCourt(m.champs.jour)}, {env ?? SENS[m.champs.sens]}</span></span>
+              <span><strong>{m.champs.libelle || lie || env || nomDon(m.champs.don) || SENS[m.champs.sens]}</strong><span className="discret">{jourCourt(m.champs.jour)}, {env ?? SENS[m.champs.sens]}</span></span>
               <span className="montant">{effet(m.champs) > 0 ? '+ ' : '− '}{euros(m.champs.montantCentimes)}</span></button></li>;
           })}</ul>
         )}

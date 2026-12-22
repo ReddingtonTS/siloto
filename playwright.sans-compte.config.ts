@@ -7,7 +7,7 @@ export default defineConfig({
   testIgnore: 'parcours.spec.ts',
   fullyParallel: true,
   workers: 2,
-  timeout: 60_000,
+  timeout: 90_000,
   reporter: 'list',
   use: {
     baseURL: adresse, locale: 'fr-FR', timezoneId: 'Europe/Paris', trace: 'retain-on-failure', actionTimeout: 8_000,

@@ -106,6 +106,13 @@ function Detail({ fiche, fermer, effacer }: { fiche: Fiche; fermer: () => void; 
     fermer();
   }
 
+  /** L'idée reste en place : le projet part de son texte. */
+  async function enProjet() {
+    const [nom = '', ...suite] = texte.trim().split('\n');
+    await saisir('projet', crypto.randomUUID(), 'modifier', { nom: nom.slice(0, 200) || 'Projet', description: [nom.slice(200), ...suite, note.trim()].filter(Boolean).join('\n').slice(0, 20000) || null, lien: idee.lien ?? null, statut: 'actif', creeLe: new Date().toISOString() });
+    location.hash = '#/projets';
+  }
+
   return (
     <dialog ref={boite} onClose={fermer} aria-label="Détail de l'idée">
       <form onSubmit={(e) => void envoi(e)}>
@@ -121,7 +128,7 @@ function Detail({ fiche, fermer, effacer }: { fiche: Fiche; fermer: () => void; 
         <div className="actions">
           {fiche.supprimee
             ? <button type="button" className="bouton principal" onClick={() => { void saisir('idee', fiche.id, 'restaurer'); fermer(); }}>Restaurer</button>
-            : <><button className="bouton principal" disabled={!texte.trim()}>Enregistrer</button><button type="button" className="bouton" onClick={effacer}><Icone nom="corbeille" />Supprimer</button></>}
+            : <><button className="bouton principal" disabled={!texte.trim()}>Enregistrer</button><button type="button" className="bouton" onClick={effacer}><Icone nom="corbeille" />Supprimer</button><button type="button" className="bouton" onClick={() => void enProjet()}><Icone nom="projet" />En faire un projet</button></>}
         </div>
       </form>
     </dialog>

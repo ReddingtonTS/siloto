@@ -1,5 +1,5 @@
 export interface Point { lat: number; lon: number; alt: number | null; le: number | null }
-export interface Trace { distanceM: number; dureeS: number | null; deniveleM: number | null; debutLe: string | null; nom: string | null; sport: string | null }
+export interface Trace { distanceM: number | null; dureeS: number | null; deniveleM: number | null; debutLe: string | null; nom: string | null; sport: string | null }
 
 const rad = (d: number) => (d * Math.PI) / 180;
 function ecart(a: Point, b: Point) {

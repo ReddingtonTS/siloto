@@ -3,6 +3,15 @@ import { ErreurReseau, lire } from './api.ts';
 import { lireMeta, local } from './base-locale.ts';
 import { Accueil } from './ecrans/Accueil.tsx';
 import { Finances } from './ecrans/Finances.tsx';
+import { Bilans } from './ecrans/Bilans.tsx';
+import { Calendrier } from './ecrans/Calendrier.tsx';
+import { Corps } from './ecrans/Corps.tsx';
+import { Documents } from './ecrans/Documents.tsx';
+import { Famille } from './ecrans/Famille.tsx';
+import { Objectifs } from './ecrans/Objectifs.tsx';
+import { Projets } from './ecrans/Projets.tsx';
+import { Recherche } from './ecrans/Recherche.tsx';
+import { Religion } from './ecrans/Religion.tsx';
 import { Idees, Noter } from './ecrans/Idees.tsx';
 import { Reglages } from './ecrans/Reglages.tsx';
 import { Salat } from './ecrans/Salat.tsx';
@@ -58,8 +67,18 @@ const MENU: { page: string; nom: string; icone: NomIcone; second?: true }[] = [
   { page: 'salat', nom: 'Salat', icone: 'salat' },
   { page: 'noter', nom: 'Noter vite', icone: 'plus' },
   { page: 'sport', nom: 'Sport', icone: 'sport' },
+  { page: 'calendrier', nom: 'Calendrier', icone: 'calendrier', second: true },
   { page: 'finances', nom: 'Finances', icone: 'finances', second: true },
+  { page: 'religion', nom: 'Religion', icone: 'livre', second: true },
+  { page: 'famille', nom: 'Famille', icone: 'famille', second: true },
+  { page: 'projets', nom: 'Projets', icone: 'projet', second: true },
+  { page: 'objectifs', nom: 'Objectifs', icone: 'objectif', second: true },
+  { page: 'corps', nom: 'Corps', icone: 'corps', second: true },
+  // Le coffre-fort vit sur l'appareil : la version avec comptes n'envoie pas encore de fichiers.
+  ...(SANS_COMPTE ? [{ page: 'documents', nom: 'Documents', icone: 'document', second: true } as const] : []),
   { page: 'idees', nom: 'Idées', icone: 'idee', second: true },
+  { page: 'bilans', nom: 'Bilans', icone: 'bilan', second: true },
+  { page: 'recherche', nom: 'Recherche', icone: 'recherche', second: true },
   { page: 'reglages', nom: 'Réglages', icone: 'reglages', second: true },
 ];
 
@@ -67,7 +86,7 @@ function Plus() {
   return (
     <main className="page">
       <div className="tete"><h1>Plus</h1></div>
-      <div className="grille">{MENU.filter((m) => m.second).map((m) => <a key={m.page} className="carte lien" href={`#/${m.page}`}><span className="tuile"><Icone nom={m.icone} /></span><strong>{m.nom}</strong></a>)}</div>
+      <div className="grille tuiles">{MENU.filter((m) => m.second).map((m) => <a key={m.page} className="carte lien" href={`#/${m.page}`}><span className="tuile"><Icone nom={m.icone} /></span><strong>{m.nom}</strong></a>)}</div>
     </main>
   );
 }
@@ -79,9 +98,30 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
     // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.
     scrollTo(0, 0);
   }, [page]);
+  const ecran = () => {
+    switch (page) {
+      case 'salat': return <Salat />;
+      case 'sport': return <Sport />;
+      case 'corps': return <Corps />;
+      case 'finances': return <Finances key={detail} saisieRapide={detail === 'depense'} />;
+      case 'calendrier': return <Calendrier moment={detail === 'moment'} />;
+      case 'religion': return <Religion partie={detail} />;
+      case 'famille': return <Famille />;
+      case 'projets': return <Projets />;
+      case 'objectifs': return <Objectifs />;
+      case 'documents': return SANS_COMPTE ? <Documents key={detail} parentId={detail} /> : <Accueil nom={nom} />;
+      case 'idees': return <Idees />;
+      case 'bilans': return <Bilans />;
+      case 'recherche': return <Recherche />;
+      case 'plus': return <Plus />;
+      case 'noter': return <Noter />;
+      case 'reglages': return SANS_COMPTE ? <ReglagesSansCompte efface={efface} /> : <Reglages deconnecte={deconnecte} />;
+      default: return <Accueil nom={nom} />;
+    }
+  };
   return (
     <div className="cadre">
-      {page === 'salat' ? <Salat /> : page === 'sport' ? <Sport /> : page === 'finances' ? <Finances key={detail} saisieRapide={detail === 'depense'} /> : page === 'plus' ? <Plus /> : page === 'idees' ? <Idees /> : page === 'noter' ? <Noter /> : page === 'reglages' ? (SANS_COMPTE ? <ReglagesSansCompte efface={efface} /> : <Reglages deconnecte={deconnecte} />) : <Accueil nom={nom} />}
+      {ecran()}
       <nav aria-label="Navigation principale">
         <div className="enseigne"><Logo taille={34} />Siloto</div>
         {MENU.map((m) => (
