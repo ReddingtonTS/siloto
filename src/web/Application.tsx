@@ -70,7 +70,7 @@ function Plus() {
     <main className="page">
       <h1>Tous vos espaces</h1>
       {groupes.map((g) => (
-        <section className="section" key={g}><h2>{g}</h2>
+        <section className="section" key={g}><h2>{g || 'Votre application'}</h2>
           <div className="espaces">{MENU.filter((m) => m.second && m.groupe === g).map((m) => (
             <a key={m.page} className="espace" data-m={m.teinte} href={`#/${m.page}`} aria-label={m.nom}><Motif teinte={m.teinte} /><span className="tuile"><Icone nom={m.icone} taille={22} /></span><span><strong>{m.nom}</strong><small>{m.mot}</small></span></a>
           ))}</div></section>
@@ -83,7 +83,7 @@ function Navigation({ page }: { page: string }) {
   let groupe = '';
   return (
     <nav className="barre" aria-label="Navigation principale">
-      <div className="enseigne"><Logo taille={38} /><span>Siloto</span></div>
+      <div className="enseigne"><Logo taille={40} /><span>Siloto</span></div>
       {MENU.flatMap((m) => {
         const titre = m.groupe && m.groupe !== groupe ? <p className="groupe" key={m.groupe}>{groupe = m.groupe}</p> : null;
         return [titre, (

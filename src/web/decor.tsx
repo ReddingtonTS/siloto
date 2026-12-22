@@ -1,21 +1,17 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 import { avanceeJuz } from '../partage/coran.ts';
 import { horaires, jourDe } from '../partage/salat.ts';
 import { PRIERES, type NomPriere, type ReglagePriere } from '../partage/types-fiches.ts';
 import { Icone, type NomIcone } from './icones.tsx';
 import type { Teinte } from './modules.ts';
 
-/** Un silo vu en coupe : les différentes strates d'une vie, rangées au même endroit. */
-export function Logo({ taille = 32, clair = false }: { taille?: number; clair?: boolean }) {
-  const id = clair ? 'silo-clair' : 'silo';
+/** Le dôme de Siloto, doré. */
+export function Logo({ taille = 32 }: { taille?: number }) {
+  const id = useId();
   return (
-    <svg aria-hidden="true" width={taille} height={taille} viewBox="0 0 40 40">
-      <clipPath id={id}><path d="M7 35.500V16a13 13 0 0 1 26 0v19.500a2.500 2.500 0 0 1-2.500 2.500h-21A2.500 2.500 0 0 1 7 35.500z" /></clipPath>
-      <g clipPath={`url(#${id})`}>
-        <path d="M0 0h40v15.500c-7 5-13 5-20 0s-13-5-20 0z" fill="#e5ab43" />
-        <path d="M0 18.500c7-5 13-5 20 0s13 5 20 0v7.500c-7-5-13-5-20 0s-13 5-20 0z" fill="#d2643f" />
-        <path d="M0 29c7 5 13 5 20 0s13-5 20 0v11H0z" fill={clair ? '#cfe5d8' : 'var(--marque)'} />
-      </g>
+    <svg className="logo" aria-hidden="true" width={taille} height={taille} viewBox="0 0 40 40">
+      <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffd876" /><stop offset="1" stopColor="#e9a42c" /></linearGradient></defs>
+      <g fill={`url(#${id})`}><path d="M20 2.500c.5 2.300 1.900 3 1.900 4.700 0 1-.5 1.600-1.100 2 2.300 4.300 14.200 6.800 14.200 17 0 1.300-.2 2.500-.6 3.800H5.600C5.200 28.700 5 27.500 5 26.200c0-10.200 11.900-12.700 14.200-17-.6-.4-1.100-1-1.100-2 0-1.700 1.400-2.400 1.900-4.700z" /><path d="M4 32.600c10.600 1.500 21.400 1.500 32 0 .9-.1 1.500.6 1.300 1.500-.2.900-.7 1.400-1.500 1.500-10.500 1.300-21.100 1.300-31.600 0-.8-.1-1.300-.6-1.500-1.500-.2-.9.400-1.600 1.300-1.500z" /></g>
     </svg>
   );
 }
@@ -31,27 +27,30 @@ export function momentDe(maintenant: Date, reglage?: ReglagePriere): Moment {
   return h < 6 || h >= 22 ? 'nuit' : h < 9 ? 'aube' : h < 18 ? 'jour' : 'soir';
 }
 
-const ETOILES = [[90, 60], [210, 34], [330, 92], [455, 40], [540, 110], [640, 28], [735, 78], [860, 44], [960, 104], [1090, 36], [1150, 92], [150, 130], [400, 140]] as const;
-/** Paysage de l'accueil : les silos et leurs champs, sous le ciel du moment. */
+const ETOILES = [[70, 60], [240, 30], [420, 96], [600, 44], [780, 84], [905, 26], [1040, 62], [1180, 34], [1330, 88], [1450, 30], [1590, 70], [1880, 40], [1950, 104]] as const;
+/** Paysage de l'accueil : un chemin entre les collines, vers la silhouette d'une mosquée devant le soleil. Le ciel suit le moment ; rien ici n'est une donnée. */
 export function Paysage({ moment = 'jour' }: { moment?: Moment }) {
   return (
-    <svg className="paysage" data-moment={moment} aria-hidden="true" viewBox="0 0 1200 360" preserveAspectRatio="xMaxYMax slice">
+    <svg className="paysage" data-moment={moment} aria-hidden="true" viewBox="0 0 2000 620" preserveAspectRatio="xMaxYMin slice">
       <defs>
-        <linearGradient id="ciel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="ciel-a" /><stop offset=".58" className="ciel-b" /><stop offset="1" className="ciel-c" /></linearGradient>
-        <radialGradient id="halo"><stop offset="0" className="halo" stopOpacity=".55" /><stop offset="1" className="halo" stopOpacity="0" /></radialGradient>
-        <clipPath id="silo-a"><path d="M966 330V158a37 37 0 0 1 74 0v172z" /></clipPath><clipPath id="silo-b"><path d="M1050 330V198a29 29 0 0 1 58 0v132z" /></clipPath>
+        <radialGradient id="halo"><stop offset="0" className="halo" stopOpacity=".95" /><stop offset=".34" className="halo" stopOpacity=".5" /><stop offset="1" className="halo" stopOpacity="0" /></radialGradient>
+        <linearGradient id="relief-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="r1" /><stop offset="1" className="r2" /></linearGradient>
+        <linearGradient id="relief-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="r2" /><stop offset="1" className="r3" /></linearGradient>
+        <linearGradient id="fondu" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <linearGradient id="sentier" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f3cd74" stopOpacity=".85" /><stop offset=".4" stopColor="#c9b368" stopOpacity=".5" /><stop offset="1" stopColor="#7fa06a" stopOpacity="0" /></linearGradient>
+        <mask id="estompe"><rect width="2000" height="620" fill="url(#fondu)" /></mask>
       </defs>
-      <rect width="1200" height="360" fill="url(#ciel)" />
-      {moment === 'nuit' && <g className="etoiles">{ETOILES.map(([x, y], i) => <circle key={x} cx={x} cy={y} r={i % 3 ? 1.4 : 2.2} />)}</g>}
-      <g className="astre"><circle cx="838" cy="196" r="150" fill="url(#halo)" />{moment === 'nuit' ? <path d="M852 74a40 40 0 1 0 36 58 33 33 0 1 1-36-58z" /> : <circle cx="838" cy="196" r="44" />}</g>
-      <path className="relief-1" d="M0 250c170-64 320-34 470-8s280 14 420-24 230-30 310-8v150H0z" />
-      <path className="relief-2" d="M0 286c200-44 330-14 520 4s330-42 680-22v92H0z" />
-      <g className="silos">
-        <g clipPath="url(#silo-a)"><rect x="960" y="110" width="90" height="230" className="bande-1" /><path className="bande-2" d="M960 190c22-14 42-14 44 0s22 14 40 0v150h-84z" /><path className="bande-3" d="M960 246c22 14 42 14 44 0s22-14 40 0v100h-84z" /><rect x="960" y="110" width="22" height="230" className="lumiere" /></g>
-        <g clipPath="url(#silo-b)"><rect x="1046" y="160" width="70" height="180" className="bande-2" /><path className="bande-1" d="M1046 232c16-11 30-11 34 0s18 11 32 0v110h-66z" /><path className="bande-3" d="M1046 276c16 11 30 11 34 0s18-11 32 0v70h-66z" /><rect x="1046" y="160" width="17" height="180" className="lumiere" /></g>
+      {moment === 'nuit' && <g className="etoiles">{ETOILES.map(([x, y], i) => <circle key={x} cx={x} cy={y} r={i % 3 ? 1.300 : 2} />)}</g>}
+      <g className="astre"><ellipse cx="1690" cy="178" rx="330" ry="215" fill="url(#halo)" /><circle cx="1690" cy="180" r="70" /></g>
+      <g mask="url(#estompe)">
+        <path fill="url(#relief-a)" d="M0 190c150-60 260-52 400-10s230 26 360-14 220-34 330 4 190 40 300 20 150-24 260 6 200-34 350-22v446H0z" opacity=".8" />
+        <path fill="url(#relief-b)" d="M0 226c190-34 330-20 520 6s320-34 480-28 260 44 420 36 180-32 330-32 160 14 250 10v402H0z" />
       </g>
-      <path className="relief-3" d="M0 326c220-40 480-18 700-10s360-22 500-8v52H0z" />
-      <path className="sillons" d="M0 344c260-26 520-10 740-6s320-14 460-6M120 360c220-14 420-12 620-4s300-8 440-6" />
+      <g className="mosquee">
+        <path d="M1722 212v-9h6v-8c0-9 12-12 14-19 2 7 14 10 14 19v8h3c-1-26 27-30 32-46 5 16 33 20 32 46h14v-83h-4v-6h4v-17h-3v-5h3c0-8 5-11 7.500-20 2.500 9 7.500 12 7.500 20h3v5h-3v17h4v6h-4v92z" />
+        <path d="M1791 158v-10M1742 177v-8M1844.500 74V60" className="fleche" />
+      </g>
+      <path fill="url(#sentier)" d="M1716 212c44 4 78 9 74 22-6 20-150 22-214 48-60 25 8 40 22 66 18 36-120 52-226 100-70 32-130 90-160 172h170c4-70 40-122 110-156 96-46 208-70 190-118-10-28-70-36-20-58 60-26 170-28 176-56 3-16-50-20-122-20z" />
     </svg>
   );
 }
@@ -60,8 +59,8 @@ export function Paysage({ moment = 'jour' }: { moment?: Moment }) {
  * La journée d'un seul regard : la courbe du soleil, l'horizon entre le lever et le maghrib, les cinq prières et l'instant présent.
  * Tout vient des horaires calculés ; le tracé de la hauteur est schématique.
  */
-export function ArcJour({ reglage, jour, maintenant, faites }: { reglage: ReglagePriere; jour: string; maintenant: Date; faites?: (n: NomPriere) => boolean }) {
-  const h = horaires(reglage, jour), debut = new Date(`${jour}T00:00:00`).getTime(), L = 640, H = 178, haut = 22, bas = 156;
+export function ArcJour({ reglage, jour, maintenant, faites, large = false }: { reglage: ReglagePriere; jour: string; maintenant: Date; faites?: (n: NomPriere) => boolean; large?: boolean }) {
+  const h = horaires(reglage, jour), debut = new Date(`${jour}T00:00:00`).getTime(), L = large ? 1100 : 640, H = 178, haut = 22, bas = 156;
   const x = (t: number) => ((t - debut) / 86_400_000) * L, midi = h.dhuhr.getTime();
   const y = (t: number) => bas - ((Math.cos(((t - midi) / 86_400_000) * 2 * Math.PI) + 1) / 2) * (bas - haut);
   const trace = Array.from({ length: 97 }, (_, i) => debut + i * 900_000).map((t) => `${x(t).toFixed(1)},${y(t).toFixed(1)}`).join(' ');

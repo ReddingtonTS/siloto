@@ -77,7 +77,7 @@ export function Seuil({ phase, suite }: { phase: 'indisponible' | 'installation'
 
   return (
     <div className="seuil">
-      <div className="hero"><Paysage moment={momentDe(new Date())} /><div><div className="enseigne"><Logo clair taille={40} />Siloto</div></div></div>
+      <div className="hero"><Paysage moment={momentDe(new Date())} /><div><div className="enseigne"><Logo taille={40} />Siloto</div></div></div>
       <main>{contenu}{erreur && <p role="alert" className="alerte">{erreur}</p>}</main>
     </div>
   );

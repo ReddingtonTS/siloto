@@ -1,6 +1,8 @@
 # Identité visuelle
 
-L'idée : un silo vu en coupe. Les strates d'une vie, posées les unes sur les autres et rangées au même endroit. Elles donnent le logo, le paysage de l'accueil et la palette.
+L'idée de départ : un silo vu en coupe, les strates d'une vie rangées au même endroit. Elle donne la palette des espaces et l'icône d'installation.
+
+L'accueil et le menu suivent une maquette validée le 22 décembre 2026 : un chemin entre les collines, un soleil bas, la silhouette d'une mosquée et un dôme doré pour logo.
 
 Les valeurs sont dans `src/web/style/jetons.css`. Aucun autre fichier ne devrait introduire une nouvelle couleur d'interface.
 
@@ -17,6 +19,14 @@ Les valeurs sont dans `src/web/style/jetons.css`. Aucun autre fichier ne devrait
 | Action principale | `--action` | `#1d4a3e` sapin | `#efbd61` blé |
 | Attention | `--alerte` | `#97400f` | `#ffb581` |
 | Accents | `--ble`, `--argile` | `#e5ab43`, `#d2643f` | `#efbd61`, `#ef8a63` |
+
+## Accueil et menu
+
+- Sapin profond et or dans les deux thèmes : `--scene`, `--scene-2`, `--scene-bas`, `--or`, `--creme`, `--sauge`, `--liseret`. En clair, la scène est un peu plus lumineuse et repose sur la brume ; en sombre, le sapin va jusqu'au bas de la page.
+- Icônes en contour, trait de 1,6, toujours or, sans fond ni relief.
+- Cartes : sapin, liseré discret. Sur l'accueil, la teinte des espaces s'efface devant l'or ; elle revient dès qu'on entre dans un espace.
+- Le paysage suit le moment de la journée et se cale sous le logo. Il ne passe jamais sous la date.
+- Les tuiles mènent toutes à un espace qui existe. Aucun élément n'annonce une fonction absente.
 
 ## Une teinte par espace
 
@@ -45,8 +55,8 @@ Les paires de texte ont un contraste d'au moins 4,5. À vérifier de nouveau si 
 
 ## Caractères et icônes
 
-- Titres et chiffres : Bricolage Grotesque. Textes : Figtree. Arabe : Amiri. Toutes sous licence OFL et fournies avec l'application.
-- Icônes : Lucide (licence ISC), à travers `src/web/icones.tsx` seulement.
+- Titres et chiffres : Bricolage Grotesque. Textes : Figtree. Arabe et nom « Siloto » : Amiri. Toutes sous licence OFL et fournies avec l'application.
+- Icônes : Lucide (licence ISC), à travers `src/web/icones.tsx` seulement. Le dôme, la cible, le foyer et les barres y sont tracés sur la même grille.
 
 ## Surfaces
 

@@ -7,6 +7,8 @@
   /* Neutres : une brume légèrement verte, jamais un blanc pur ni un gris froid. */
   --fond: #e9eee9; --fond-2: #dfe7e0; --carte: #fbfcfa; --creux: #eef2ed; --relief: #ffffff;
   --encre: #14231e; --discret: #51615a; --trait: #d3dcd4; --trait-fort: #aebbb1;
+  /* La scène de l'accueil et le menu : sapin profond, traits d'or. Commun aux deux thèmes, un peu plus clair de jour. */
+  --or: #f3bb45; --creme: #fbf2dc; --sauge: #b9cdbb; --scene: #0a3a2d; --scene-2: #14533f; --scene-bas: #072c22; --liseret: rgb(203 219 160 / .3);
   /* Actions et accents. */
   --action: #1d4a3e; --action-2: #28614f; --sur-action: #f5f9f3; --ble: #e5ab43; --argile: #d2643f; --alerte: #97400f; --alerte-doux: #fbe6d3;
   --marque: #1d4a3e;
@@ -41,7 +43,7 @@
   --fond: #0f1613; --fond-2: #131d19; --carte: #1a2521; --creux: #131c18; --relief: #22302a;
   --encre: #ebf1ea; --discret: #a3b4aa; --trait: #2c3a34; --trait-fort: #51635a;
   --action: #efbd61; --action-2: #f7cd80; --sur-action: #1f1a0c; --ble: #efbd61; --argile: #ef8a63; --alerte: #ffb581; --alerte-doux: #40291a;
-  --marque: #8fcdb3;
+  --marque: #8fcdb3; --scene: #05261d; --scene-2: #0c4031; --scene-bas: #041a14;
   --ombre-1: 0 1px 2px rgb(0 0 0 / .3), 0 6px 18px -6px rgb(0 0 0 / .4); --ombre-2: 0 2px 6px rgb(0 0 0 / .35), 0 24px 50px -16px rgb(0 0 0 / .65);
   --reflet: inset 0 1px 0 rgb(255 255 255 / .055); --voile: rgb(3 8 6 / .66);
   --serie-1: #e0703f; --serie-2: #2b95bf; --serie-3: #b08a1c;
@@ -66,7 +68,7 @@
     --fond: #0f1613; --fond-2: #131d19; --carte: #1a2521; --creux: #131c18; --relief: #22302a;
     --encre: #ebf1ea; --discret: #a3b4aa; --trait: #2c3a34; --trait-fort: #51635a;
     --action: #efbd61; --action-2: #f7cd80; --sur-action: #1f1a0c; --ble: #efbd61; --argile: #ef8a63; --alerte: #ffb581; --alerte-doux: #40291a;
-    --marque: #8fcdb3;
+    --marque: #8fcdb3; --scene: #05261d; --scene-2: #0c4031; --scene-bas: #041a14;
     --ombre-1: 0 1px 2px rgb(0 0 0 / .3), 0 6px 18px -6px rgb(0 0 0 / .4); --ombre-2: 0 2px 6px rgb(0 0 0 / .35), 0 24px 50px -16px rgb(0 0 0 / .65);
     --reflet: inset 0 1px 0 rgb(255 255 255 / .055); --voile: rgb(3 8 6 / .66);
     --serie-1: #e0703f; --serie-2: #2b95bf; --serie-3: #b08a1c;

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { agenda, de, joursEntre, type Ligne } from '../../partage/agenda.ts';
 import { pluriel, progres, repartir } from '../../partage/bilans.ts';
 import { rang, sourate } from '../../partage/coran.ts';
@@ -36,9 +36,16 @@ const PAGES: Record<Bloc, string> = { jour: 'calendrier', habitudes: 'objectifs'
 const TAILLE_DEPART: Record<Bloc, Taille> = { jour: 'grand', habitudes: 'petit', salat: 'petit', finances: 'petit', coran: 'petit', sport: 'moyen', objectifs: 'moyen', projets: 'grand', proches: 'petit', semaine: 'moyen', corps: 'moyen', idees: 'grand' };
 const NOMS_TAILLE: Record<Taille, string> = { petit: 'Compact', moyen: 'Moyen', grand: 'Large' };
 const RAPIDES: Record<Raccourci, [string, string, NomIcone]> = {
-  idee: ['Une idée', 'noter', 'idee'], depense: ['Une dépense', 'finances/depense', 'finances'], activite: ['Une activité', 'sport/ajouter', 'sport'], evenement: ['Un événement', 'calendrier/nouveau', 'calendrier'], lecture: ['Ma lecture', 'religion/coran', 'livre'],
-  adhkar: ['Adhkar', 'religion/adhkar', 'salat'], mesure: ['Une mesure', 'corps', 'corps'], echange: ['Un échange', 'famille', 'famille'], document: ['Un document', 'documents', 'document'], bilan: ['Un bilan', 'bilans', 'bilan'],
+  idee: ['Une idée', 'noter', 'idee'], depense: ['Une dépense', 'finances/depense', 'finances'], activite: ['Une activité', 'sport/ajouter', 'course'], evenement: ['Un événement', 'calendrier/nouveau', 'calendrier'], lecture: ['Ma lecture', 'religion/coran', 'livre'],
+  adhkar: ['Adhkar', 'religion/adhkar', 'salat'], mesure: ['Une mesure', 'corps', 'corps'], echange: ['Un échange', 'famille', 'proches'], document: ['Un document', 'documents', 'papier'], bilan: ['Un bilan', 'bilans', 'barres'],
 };
+const grandEcran = matchMedia('(min-width: 720px)');
+const surLargeur = (f: () => void) => (grandEcran.addEventListener('change', f), () => grandEcran.removeEventListener('change', f));
+/** Les espaces mis en avant sous les prières. Chacun existe : aucune tuile n'ouvre un écran vide. */
+const TUILES: [string, string, NomIcone][] = [
+  ['Bilans', 'bilans', 'barres'], ['Objectifs', 'objectifs', 'cible'], ['Projets', 'projets', 'couches'], ['Famille', 'famille', 'proches'],
+  ['Corps', 'corps', 'corps'], ['Sport', 'sport', 'course'], ['Religion', 'religion', 'dome'], ['Coran', 'religion/coran', 'livre'],
+];
 const RAPIDES_DEPART: Raccourci[] = ['depense', 'activite', 'evenement', 'lecture', 'idee'];
 const teinteRapide = (r: Raccourci): Teinte => (r === 'idee' ? 'idees' : moduleDe(RAPIDES[r][1]).teinte);
 const initiale = (j: string) => dateDe(j).toLocaleDateString('fr-FR', { weekday: 'narrow' });
@@ -279,24 +286,32 @@ export function Accueil({ nom }: { nom: string }) {
   const large = ranger(pleins, taille, 12, { petit: 4, moyen: 6, grand: 8 }), moyen = ranger(pleins, taille, 2, { petit: 1, moyen: 1, grand: 2 });
   const p = reglage && prochaine(reglage, maintenant), h = reglage && horaires(reglage, aujourdhui), suivi = t && de<Priere>(t, 'priere').find((x) => x.id === idJour(aujourdhui))?.champs;
   const duJour = t ? agenda(t, aujourdhui, aujourdhui).length : 0, alertes = t ? rappels(t, aujourdhui) : [];
-  const heures = maintenant.getHours();
+  const etendu = useSyncExternalStore(surLargeur, () => grandEcran.matches);
+  const heures = maintenant.getHours(), dateLongue = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   return (
     <main className="page accueil">
       <header className={`hero${p ? ' avec-salat' : ''}`} data-m="salat">
         <Paysage moment={momentDe(maintenant, reglage)} />
-        <div className="hero-haut"><div className="enseigne"><Logo clair taille={36} />Siloto</div><div className="hero-outils"><Bascule /><a className="rond verre" href="#/recherche" aria-label="Rechercher"><Icone nom="recherche" /></a></div></div>
-        <div className="hero-mots">
-          <h1>{heures >= 18 || heures < 4 ? 'Bonsoir' : 'Bonjour'} {nom}</h1>
-          <div className="date"><span className="date-jour">{d.getDate()}</span><span><strong>{d.toLocaleDateString('fr-FR', { weekday: 'long' })}</strong><span>{d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</span><span className="hegire">{dateHegirienne(aujourdhui)}</span></span></div>
-          <p>{duJour ? `${pluriel(duJour, 'élément', 'éléments')} dans votre journée.` : 'Rien de prévu dans votre journée.'}</p>
+        <div className="hero-haut">
+          <div className="hero-mots">
+            <h1>{heures >= 18 || heures < 4 ? 'Bonsoir' : 'Bonjour'} {nom}</h1>
+            <p>{duJour ? `${pluriel(duJour, 'élément', 'éléments')} dans votre journée.` : 'Rien de prévu dans votre journée.'}</p>
+          </div>
+          <div className="hero-ident">
+            <p className="date"><Icone nom="calendrier" taille={30} /><span>{dateLongue}</span></p>
+            <p className="hegire"><Icone nom="lune" taille={22} /><span>{dateHegirienne(aujourdhui)} <span lang="ar">هـ</span></span></p>
+            <div className="enseigne"><Logo taille={52} /><span>Siloto</span></div>
+          </div>
+          <div className="hero-outils"><Bascule /><a className="rond verre" href="#/recherche" aria-label="Rechercher"><Icone nom="recherche" /></a></div>
         </div>
         {p && h && (
           <a className="hero-salat" href="#/salat" aria-label={`Prochaine prière, ${NOMS[p.nom]} à ${heure(p.le)}`}>
-            <span className="ligne"><span>Prochaine prière<strong>{NOMS[p.nom]} {heure(p.le)}</strong></span><span className="compte">{delai(p.le, maintenant)}</span></span>
-            <ArcJour reglage={reglage} jour={aujourdhui} maintenant={maintenant} faites={(n) => !!suivi?.[n]} />
-            <span className="stations">{PRIERES.map((n) => <span key={n} className={n === p.nom ? 'prochaine' : undefined}>{NOMS[n]}<strong>{heure(h[n])}</strong></span>)}</span>
+            <span className="ligne"><span>Prochaine prière<strong>{NOMS[p.nom]} {heure(p.le)}</strong></span><span className="compte"><Icone nom="minuteur" taille={24} />{delai(p.le, maintenant)}</span></span>
+            <ArcJour reglage={reglage} jour={aujourdhui} maintenant={maintenant} large={etendu} faites={(n) => !!suivi?.[n]} />
+            <span className="stations">{PRIERES.map((n) => <span key={n} className={n === p.nom ? 'prochaine' : undefined}>{NOMS[n]}<strong>{heure(n === p.nom ? p.le : h[n])}</strong></span>)}</span>
           </a>
         )}
+        <section className="tuiles" aria-label="Vos espaces">{TUILES.map(([mot, page, icone]) => <a key={page} href={`#/${page}`}><Icone nom={icone} taille={44} />{mot}</a>)}</section>
       </header>
 
       {conflits.length > 0 && (
@@ -316,7 +331,7 @@ export function Accueil({ nom }: { nom: string }) {
 
       {vides.length > 0 && (
         <section className="section" aria-label="À commencer"><h2>{pleins.length > 1 ? 'À ouvrir quand vous voulez' : 'Par où commencer ?'}</h2>
-          <div className="invitations">{vides.map((b) => { const m = moduleDe(PAGES[b]); return <a key={b} data-m={m.teinte} href={`#/${b === 'idees' ? 'noter' : PAGES[b]}`}><span className="tuile"><Icone nom={b === 'habitudes' ? 'repeter' : m.icone} /></span><span><strong>{INVITATIONS[b][0]}</strong><span className="discret">{INVITATIONS[b][1]}</span></span></a>; })}</div>
+          <div className="invitations">{vides.map((b) => { const m = moduleDe(PAGES[b]); return <a key={b} data-m={m.teinte} href={`#/${b === 'idees' ? 'noter' : PAGES[b]}`}><span className="tuile"><Icone nom={b === 'habitudes' ? 'repeter' : b === 'coran' ? 'livre' : m.icone} /></span><span><strong>{INVITATIONS[b][0]}</strong><span className="discret">{INVITATIONS[b][1]}</span></span></a>; })}</div>
         </section>
       )}
       {SANS_COMPTE ? <InviteCopie /> : <EtatSynchro />}
