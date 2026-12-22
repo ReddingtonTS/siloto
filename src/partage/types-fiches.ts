@@ -166,6 +166,26 @@ const mesure = z.strictObject({
 // Religion
 const lecture = z.strictObject({ jour, sourate: z.number().int().min(1).max(114), verset: z.number().int().min(1).max(286), creeLe: cree });
 const sourate = z.strictObject({ numero: z.number().int().min(1).max(114), etat: z.enum(['enCours', 'memorisee', 'aRevoir']).nullable().optional(), versets: z.number().int().min(0).max(286).nullable().optional(), revueLe: jourLibre });
+/** Pages du Mushaf affichées un jour donné : une fiche par page et par jour, donc jamais comptée deux fois. */
+const pageCoran = z.strictObject({
+  jour, page: z.number().int().min(1).max(604),
+  /** Restée affichée assez longtemps pour compter dans l'objectif. Siloto ne sait pas si elle a été lue. */
+  parcourue: z.boolean().optional(),
+  /** Indiquée comme lue par la personne, et par elle seule. */
+  lue: z.boolean().optional(),
+  creeLe: cree,
+});
+const signetCoran = z.strictObject({ page: z.number().int().min(1).max(604), creeLe: cree });
+export const PAPIERS = ['ivoire', 'blanc', 'sepia', 'nuit'] as const;
+export const TRADUCTIONS = ['french_rashid', 'french_hameedullah'] as const;
+const pagesVisees = z.number().int().min(1).max(604).nullable().optional();
+/** Réglages du lecteur et dernière page ouverte. */
+const reglageCoran = z.strictObject({
+  page: z.number().int().min(1).max(604).nullable().optional(), pageLe: cree.nullable().optional(),
+  papier: z.enum(PAPIERS).nullable().optional(), zoom: z.number().int().min(100).max(300).nullable().optional(), luminosite: z.number().int().min(40).max(100).nullable().optional(),
+  traduction: z.enum(TRADUCTIONS).nullable().optional(),
+  objectifJour: pagesVisees, objectifSemaine: pagesVisees, objectifMois: pagesVisees,
+});
 const jeune = z.strictObject({ jour, genre: z.enum(['ramadan', 'rattrapage', 'volontaire']).nullable() });
 const dhikr = z.strictObject({ nom: titre, texte: long, compte: z.number().int().min(1).max(10_000), source: titre, creeLe: cree });
 const dhikrJour = z.strictObject({ dhikr: z.string().min(1).max(60), jour, compte: z.number().int().min(0).max(100_000) });
@@ -194,7 +214,7 @@ const reglageAccueil = z.strictObject({
 });
 
 export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
-  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, jeune, dhikr, dhikrJour, carte, document, bilan, reglageAccueil,
+  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, pageCoran, signetCoran, reglageCoran, jeune, dhikr, dhikrJour, carte, document, bilan, reglageAccueil,
 } as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
@@ -226,6 +246,11 @@ export type Pointage = z.infer<typeof pointage>;
 export type Mesure = z.infer<typeof mesure>;
 export type Lecture = z.infer<typeof lecture>;
 export type Sourate = z.infer<typeof sourate>;
+export type PageCoran = z.infer<typeof pageCoran>;
+export type SignetCoran = z.infer<typeof signetCoran>;
+export type ReglageCoran = z.infer<typeof reglageCoran>;
+export type Papier = (typeof PAPIERS)[number];
+export type Traduction = (typeof TRADUCTIONS)[number];
 export type Jeune = z.infer<typeof jeune>;
 export type Dhikr = z.infer<typeof dhikr>;
 export type DhikrJour = z.infer<typeof dhikrJour>;

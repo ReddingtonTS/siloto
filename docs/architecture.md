@@ -62,7 +62,7 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 
 ## Religion
 
-Les repères sur les sourates viennent de `quran-meta` (licence MIT). Siloto n'affiche pas le texte du Coran et renvoie vers une édition en ligne. Chaque invocation proposée, la zakat et le quiz portent leur source. Une invocation ou une carte ajoutée par la personne ne peut pas être enregistrée sans source.
+Les repères sur les sourates viennent de `quran-meta` (licence MIT). Le texte du Coran vient des pages officielles du Complexe du Roi Fahd, rangées à part du code : provenance, contrôles et progression sont décrits dans `docs/coran.md`. Chaque invocation proposée, la zakat et le quiz portent leur source. Une invocation ou une carte ajoutée par la personne ne peut pas être enregistrée sans source.
 
 ## Version sans compte
 

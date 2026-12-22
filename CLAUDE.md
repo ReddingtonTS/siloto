@@ -1,6 +1,6 @@
 # Siloto
 
-Lire `docs/architecture.md` avant de modifier la synchronisation, et `docs/securite.md` avant de toucher à l'accès.
+Lire `docs/architecture.md` avant de modifier la synchronisation, `docs/securite.md` avant de toucher à l'accès, et `docs/coran.md` avant de toucher au texte du Coran.
 
 - Code, commentaires et interface en français. Formulations neutres, vouvoiement.
 - Aucun service payant, compte externe ou mise en production sans accord explicite. Aucun déploiement automatique.

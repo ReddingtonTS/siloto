@@ -54,6 +54,8 @@ test('programme du jour : du planning à la réalisation', async ({ browser }) =
 
   await test.step('une lecture notée dans Coran', async () => {
     await ligne(page, 'Ma lecture').getByRole('link').click();
+    await expect(page.getByRole('img', { name: /^Page 1 du Mushaf/ })).toBeVisible();
+    await page.getByRole('link', { name: 'Quitter le lecteur' }).click();
     await page.getByRole('combobox', { name: 'Sourate' }).selectOption('18');
     await page.getByLabel('Dernier verset lu').fill('20');
     await page.getByRole('button', { name: 'Enregistrer' }).click();

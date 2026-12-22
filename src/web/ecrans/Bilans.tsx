@@ -39,7 +39,7 @@ export function Bilans() {
     ['Dons', b.finances.dons === null ? AUCUN : euros(b.finances.dons), 'Déjà comptés dans les dépenses'],
     ['Sommeil', b.corps.sommeil ? `${dureeSommeil(b.corps.sommeil.moyenne)} en moyenne` : AUCUN, b.corps.sommeil ? `Sur ${pluriel(b.corps.sommeil.nuits, 'nuit notée', 'nuits notées')} parmi ${pluriel(b.jours, 'jour', 'jours')}` : ''],
     ['Poids', b.corps.poids ? kilos(b.corps.poids.dernier) : AUCUN, b.corps.poids && b.corps.poids.nombre > 1 ? `${kilos(b.corps.poids.premier)} au début de la période` : ''],
-    ['Coran', b.coran ? b.coran.repere : AUCUN, b.coran ? 'Dernier repère noté' : ''],
+    ['Coran', b.pagesCoran ? `${pluriel(b.pagesCoran, 'page parcourue', 'pages parcourues')}` : b.coran ? b.coran.repere : AUCUN, b.pagesCoran ? (b.coran ? `Dernier repère : ${b.coran.repere}` : 'Pages différentes, dans le lecteur') : b.coran ? 'Dernier repère noté' : ''],
     ['Jeûnes', b.jeunes ? pluriel(b.jeunes, 'jour', 'jours') : AUCUN, ''],
     ['Proches', b.echanges ? pluriel(b.echanges, 'échange', 'échanges') : AUCUN, ''],
     ['Idées', b.idees ? pluriel(b.idees, 'idée notée', 'idées notées') : AUCUN, ''],

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 export const photo = (page: Page, nom: string) => (process.env.PHOTOS ? page.screenshot({ path: join(process.env.PHOTOS, `sc-${nom}.png`), animations: 'disabled' }) : undefined);
 
 export async function ouvrir(browser: Browser, width: number, height: number, sombre = false) {
-  const contexte = await browser.newContext({ viewport: { width, height }, colorScheme: sombre ? 'dark' : 'light' });
+  const contexte = await browser.newContext({ viewport: { width, height }, hasTouch: width < 700, colorScheme: sombre ? 'dark' : 'light' });
   const page = await contexte.newPage();
   const problemes: string[] = [];
   page.on('pageerror', (e) => problemes.push(e.message));

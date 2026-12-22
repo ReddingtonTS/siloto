@@ -89,4 +89,6 @@ export async function viderAppareil(b: BaseLocale, avecSaisies: boolean) {
     await Promise.all([b.fiches.clear(), b.fichiers.clear(), avecSaisies ? b.meta.clear() : b.meta.where('cle').notEqual('epoque').delete()]);
     if (avecSaisies) await Promise.all([b.file.clear(), b.conflits.clear()]);
   });
+  // Les pages du Coran gardées hors ligne libèrent aussi leur place.
+  if (avecSaisies && 'caches' in globalThis) await caches.delete('siloto-coran').catch(() => false);
 }

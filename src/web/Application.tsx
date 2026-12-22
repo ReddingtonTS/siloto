@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { ErreurReseau, lire } from './api.ts';
 import { lireMeta, local } from './base-locale.ts';
 import { Accueil } from './ecrans/Accueil.tsx';
@@ -25,6 +25,9 @@ import { Logo, Motif } from './decor.tsx';
 import { Bascule } from './ecrans/Apparence.tsx';
 import { Icone } from './icones.tsx';
 import { BARRE, MENU, moduleDe } from './modules.ts';
+
+// Chargé à part : le lecteur et ses empreintes n'alourdissent pas l'ouverture de Siloto.
+const Lecteur = lazy(() => import('./ecrans/religion/Lecteur.tsx'));
 
 type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'ouvert';
 
@@ -130,6 +133,7 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
       default: return <Accueil nom={nom} />;
     }
   };
+  if (page === 'lire') return <div className="cadre" data-m="religion"><Suspense fallback={null}><Lecteur adresse={detail} /></Suspense></div>;
   return (
     <div className="cadre" data-m={moduleDe(page).teinte}>
       {MENU.some((m) => m.page && m.page === page) || page === 'plus' ? <div className="tete"><a className="bouton-menu" href="#/plus" aria-label="Menu"><Icone nom="tiroir" taille={26} /></a><a className="enseigne" href="#/" aria-label="Siloto"><Logo taille={28} /><span>Siloto</span></a></div> : null}

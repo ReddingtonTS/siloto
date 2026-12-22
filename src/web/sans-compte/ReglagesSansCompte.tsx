@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { TypeFiche } from '../../partage/types-fiches.ts';
 import { local, viderAppareil } from '../base-locale.ts';
 import { Theme } from '../ecrans/Apparence.tsx';
@@ -6,6 +6,8 @@ import { Entete } from '../decor.tsx';
 import { verrouiller } from './coffre.ts';
 import { FaireCopie, ReprendreCopie } from './Copie.tsx';
 import { remettre, tableau } from './sauvegarde.ts';
+
+const SourcesCoran = lazy(() => import('../ecrans/religion/SourcesCoran.tsx'));
 
 const TABLEAUX: [TypeFiche, string][] = [['idee', 'Idées'], ['activite', 'Activités'], ['entretien', 'Entretiens'], ['priere', 'Prières'], ['mouvement', 'Finances'], ['mesure', 'Corps'], ['evenement', 'Planning'], ['projet', 'Projets'], ['objectif', 'Objectifs'], ['proche', 'Proches'], ['document', 'Documents']];
 
@@ -25,6 +27,7 @@ export function ReglagesSansCompte({ efface }: { efface: () => void }) {
           <button key={type} type="button" className="bouton" onClick={() => void tableau(local, type).then((t) => remettre(`siloto-${nom.toLowerCase()}-${new Date().toLocaleDateString('sv')}.csv`, t, 'text/csv')).catch(() => {})}>{nom}</button>
         ))}</div>
       </div></section>
+      <section className="section" id="coran"><h2>Sources et références coraniques</h2><Suspense fallback={null}><SourcesCoran /></Suspense></section>
       <section className="section"><h2>Confidentialité</h2><div className="carte creuse">
         <p>Vos données restent dans le navigateur de cet appareil. Une personne qui déverrouille l'appareil peut les lire, sauf le contenu des documents, chiffré dans le coffre-fort. Effacer les données du navigateur efface aussi Siloto.</p>
         {confirmer && <p className="alerte">Tout sera effacé de cet appareil, définitivement. Seule une copie permettra de retrouver vos données.</p>}

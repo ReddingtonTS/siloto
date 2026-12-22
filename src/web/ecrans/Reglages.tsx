@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ajouterCle, avecPreuve, envoyer, exporter, lire, messageErreur } from '../api.ts';
 import { local, viderAppareil, type Conflit } from '../base-locale.ts';
 import { lancerSynchro, useConflits, useEnAttente } from '../etat.ts';
@@ -7,6 +7,8 @@ import { Entete } from '../decor.tsx';
 import { EtatSynchro } from './Notifications.tsx';
 import { Theme } from './Apparence.tsx';
 import { CodesSecours } from './Seuil.tsx';
+
+const SourcesCoran = lazy(() => import('./religion/SourcesCoran.tsx'));
 
 interface Securite {
   cles: { id: string; nom: string; creeLe: string; utiliseeLe: string | null }[];
@@ -89,6 +91,7 @@ export function Reglages({ deconnecte }: { deconnecte: () => void }) {
         </div></section>
         <section className="section"><h2>Opérations récentes</h2><ul className="carte">{s.journal.map((j) => <li key={j.id}>{ACTIONS[j.action] ?? j.action}<p className="discret">{quand(j.le)}{j.detail && !j.action.startsWith('fiche') ? `, ${j.detail}` : ''}</p></li>)}</ul></section>
       </>}
+      <section className="section" id="coran"><h2>Sources et références coraniques</h2><Suspense fallback={null}><SourcesCoran /></Suspense></section>
       <section className="section">
         {confirmer === 'sortie' && <p className="alerte">{attente || conflits.length ? 'Des saisies de cet appareil ne sont pas encore enregistrées ailleurs. Elles seront perdues.' : 'Les données seront effacées de cet appareil et resteront sur le serveur.'}</p>}
         <button type="button" className="bouton" onClick={apresConfirmation('sortie', () => agir(async () => { await envoyer('/deconnexion'); await viderAppareil(local, true); deconnecte(); }))}>{confirmer === 'sortie' ? 'Confirmer la déconnexion' : 'Se déconnecter de cet appareil'}</button>

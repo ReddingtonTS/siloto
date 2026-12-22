@@ -1,8 +1,10 @@
 import { agenda, de, NOMS_EVENEMENT, quantite, tombe, type Toutes } from './agenda.ts';
 import { progres } from './bilans.ts';
-import { positionPage, rang } from './coran.ts';
+import { rang } from './coran.ts';
 import { echeances } from './finances.ts';
-import type { Activite, Avancee, Etape, Evenement, Habitude, Lecture, Mouvement, Objectif, Pointage, Projet, Recurrent, Sport, Suivi, Tache, TypeFiche, Unite } from './types-fiches.ts';
+import { pagesCoran, parcourues } from './lecture-coran.ts';
+import { bornes, pageDuRang, positionPage } from './mushaf.ts';
+import type { Activite, Avancee, Etape, Evenement, Habitude, Lecture, Mouvement, Objectif, PageCoran, Pointage, Projet, Recurrent, Sport, Suivi, Tache, TypeFiche, Unite } from './types-fiches.ts';
 
 export type Etat = 'aFaire' | 'enCours' | 'realise';
 export interface Prevu {
@@ -44,22 +46,36 @@ function parSport(prevus: Ev[], activites: Activite[]): Map<string, Fait> {
 }
 
 /**
- * Lecture du jour : l'écart entre le dernier repère d'avant et celui du jour.
- * Sans repère d'avant, ou après un retour en arrière, la quantité lue reste inconnue.
+ * Lecture du jour, mesurée de deux façons, sans jamais les additionner : la plus grande des deux est retenue.
+ * Dans le lecteur : les pages différentes parcourues ce jour-là.
+ * Avec les repères notés : l'écart entre le dernier repère d'avant et celui du jour, moins les pages déjà parcourues entre-temps.
+ * Sans page parcourue ni repère d'avant, ou après un retour en arrière, la quantité lue reste inconnue.
  */
-function parLecture(prevus: Ev[], lectures: Lecture[], jour: string): Map<string, Fait> {
+function parLecture(prevus: Ev[], lectures: Lecture[], pages: PageCoran[], jour: string): Map<string, Fait> {
   const tri = [...lectures].sort((a, b) => a.jour.localeCompare(b.jour) || a.creeLe.localeCompare(b.creeLe));
   const avant = tri.filter((l) => l.jour < jour).at(-1), fin = tri.filter((l) => l.jour === jour).at(-1);
   const r0 = avant && rang(avant.sourate, avant.verset), r1 = fin && rang(fin.sourate, fin.verset), connu = r0 !== undefined && r1 !== undefined && r1 >= r0;
+  const duJour = [...parcourues(pages, jour, jour)].sort((a, b) => a - b);
   let ici = r0 ?? 0;
+  if (connu && avant!.jour < jour) for (const deja = parcourues(pages, avant!.jour, jour); ici < r1;) {
+    const p = pageDuRang(ici + 1);
+    if (!deja.has(p) || duJour.includes(p) || bornes(p)[1] > r1) break;
+    ici = bornes(p)[1];
+  }
   return new Map<string, Fait>(prevus.map(({ id, champs: e }, i) => {
-    if (e.quantite == null || !connu) return [id, { fait: null, etat: etatDe(e.quantite, null, !!fin) }];
-    const position = e.unite === 'pages' ? positionPage : (r: number) => r, depart = position(ici);
-    // Plusieurs lectures prévues le même jour se partagent les versets lus, dans l'ordre.
-    if (i === prevus.length - 1) ici = r1;
-    else while (ici < r1 && position(ici) - depart < e.quantite) ici++;
-    const fait = dixieme(position(ici) - depart);
-    return [id, { fait, etat: etatDe(e.quantite, fait, fait > 0) }];
+    const dernier = i === prevus.length - 1;
+    if (e.quantite == null) return [id, { fait: null, etat: etatDe(null, null, !!fin || duJour.length > 0) }];
+    // Plusieurs lectures prévues le même jour se partagent ce qui a été lu, dans l'ordre.
+    let vues: number | null = null;
+    while (duJour.length && (dernier || (vues ?? 0) < e.quantite)) { const [a, z] = bornes(duJour.shift()!); vues = (vues ?? 0) + (e.unite === 'pages' ? 1 : z - a + 1); }
+    let notees: number | null = null;
+    if (connu) {
+      const position = e.unite === 'pages' ? positionPage : (r: number) => r, depart = position(ici);
+      if (dernier) ici = r1; else while (ici < r1 && position(ici) - depart < e.quantite) ici++;
+      notees = dixieme(position(ici) - depart);
+    }
+    const fait = vues === null ? notees : Math.max(vues, notees ?? 0);
+    return [id, { fait, etat: etatDe(e.quantite, fait, fait === null ? !!fin : fait > 0) }];
   }));
 }
 
@@ -68,7 +84,7 @@ export function programme(t: Toutes, jour: string): Prevu[] {
   const evenements = de<Evenement>(t, 'evenement').filter((e) => tombe(e.champs, jour)).sort((a, b) => (a.champs.heure ?? '99').localeCompare(b.champs.heure ?? '99') || a.champs.creeLe.localeCompare(b.champs.creeLe));
   const mesures = new Map([
     ...parSport(evenements.filter((e) => suiviSport(e.champs)), de<Activite>(t, 'activite').map((a) => a.champs).filter((a) => a.jour === jour)),
-    ...parLecture(evenements.filter((e) => suiviCoran(e.champs)), de<Lecture>(t, 'lecture').map((l) => l.champs), jour),
+    ...parLecture(evenements.filter((e) => suiviCoran(e.champs)), de<Lecture>(t, 'lecture').map((l) => l.champs), pagesCoran(t), jour),
   ]);
   const suivis = new Map(de<Suivi>(t, 'suivi').filter((s) => s.champs.jour === jour).map((s) => [s.champs.evenementId, s.champs]));
   const objectifs = de<Objectif>(t, 'objectif'), avancees = de<Avancee>(t, 'avancee'), etapes = de<Etape>(t, 'etape');
@@ -76,7 +92,7 @@ export function programme(t: Toutes, jour: string): Prevu[] {
     const m = mesures.get(id), s = suivis.get(id), fait = m ? m.fait : s?.quantite ?? null;
     const o = objectifs.find((x) => x.id === e.objectifId), p = o && progres(o, avancees, etapes);
     return {
-      id, type: 'evenement', genre: e.genre, sport: e.sport ?? null, titre: e.titre, heure: e.heure ?? null, page: { sport: 'sport', coran: 'religion/coran', priere: 'salat' }[e.genre as string] ?? 'calendrier',
+      id, type: 'evenement', genre: e.genre, sport: e.sport ?? null, titre: e.titre, heure: e.heure ?? null, page: { sport: 'sport', coran: 'lire', priere: 'salat' }[e.genre as string] ?? 'calendrier',
       detail: [e.quantite == null ? NOMS_EVENEMENT[e.genre] : '', e.lieu, o && `${o.champs.nom}${p ? ` : ${p.texte}` : ''}`].filter(Boolean).join(', '),
       vise: e.quantite == null ? null : { quantite: e.quantite, unite: e.unite ?? null }, fait, source: m ? 'module' : 'main', etat: m ? m.etat : s?.fait ? 'realise' : etatDe(e.quantite, fait, !!fait),
     };

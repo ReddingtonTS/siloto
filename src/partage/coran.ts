@@ -1,9 +1,9 @@
-import { findPageByAyahId, getJuzMeta, getPageMeta, getSurahMeta } from 'quran-meta/hafs';
+import { getJuzMeta, getSurahMeta } from 'quran-meta/hafs';
 import { surahNamesFr } from 'quran-meta/i18n';
 
 /**
  * Repères sur les sourates (lecture Hafs), fournis par quran-meta (licence MIT), qui les recoupe
- * avec le Complexe du roi Fahd et Tanzil. Siloto n'affiche pas le texte : il renvoie vers une édition en ligne.
+ * avec le Complexe du roi Fahd et Tanzil. Le texte, lui, vient des pages officielles : voir mushaf.ts et docs/coran.md.
  */
 export interface Sourate { numero: number; nom: string; francais: string; arabe: string; versets: number; mecquoise: boolean; premier: number }
 export const VERSETS = 6236;
@@ -15,7 +15,6 @@ export const sourate = (n: number) => SOURATES[n - 1]!;
 export const nomSourate = (n: number) => `${n}. ${sourate(n).nom}`;
 /** Rang du verset dans tout le Coran, de 1 à 6236. */
 export const rang = (n: number, verset: number) => sourate(n).premier + verset - 1;
-export const lienVerset = (n: number, verset: number) => `https://quran.com/fr/${n}/${verset}`;
 
 export interface Question { texte: string; choix: string[]; bonne: number; explication: string }
 
@@ -44,13 +43,6 @@ export function questionnaire(nombre: number, hasard: () => number = Math.random
 /** Révision espacée : une carte sue revient de plus en plus tard, une carte à revoir revient demain. */
 export const INTERVALLES = [1, 2, 4, 8, 16, 32] as const;
 export const boiteSuivante = (boite: number, sue: boolean) => (sue ? Math.min(boite + 1, INTERVALLES.length - 1) : 0);
-
-/** Pages lues jusqu'au verset de rang donné, dans la pagination de Médine (604 pages). Une page entamée compte pour sa part. */
-export function positionPage(r: number): number {
-  if (r < 1) return 0;
-  const p = findPageByAyahId(r as 1), { firstAyahId: a, lastAyahId: z } = getPageMeta(p);
-  return p - 1 + (r - a + 1) / (z - a + 1);
-}
 
 /** Part lue de chaque juz, de 0 à 1, jusqu'au verset de rang donné. */
 export const avanceeJuz = (r: number) => Array.from({ length: 30 }, (_, i) => {

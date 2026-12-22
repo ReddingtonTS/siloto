@@ -147,7 +147,7 @@ export function Vide({ children, icone, action }: { children: ReactNode; icone?:
 export const style = (v: Record<`--${string}`, string | number>) => v as CSSProperties;
 
 /** Les trente parties du Coran, remplies jusqu'au dernier verset noté. */
-export function Juz({ part }: { part: number }) {
+export function Juz({ part, mot = "d'après votre dernier repère" }: { part: number; mot?: string | undefined }) {
   const j = avanceeJuz(part), entames = j.filter((x) => x > 0).length;
-  return <div className="juz"><div role="img" aria-label={`Juz ${entames} sur 30`}>{j.map((x, i) => <i key={i} style={style({ '--p': `${x * 100}%` })} />)}</div><p className="discret">Juz {entames} sur 30, d'après votre dernier repère</p></div>;
+  return <div className="juz"><div role="img" aria-label={`Juz ${entames} sur 30`}>{j.map((x, i) => <i key={i} style={style({ '--p': `${x * 100}%` })} />)}</div><p className="discret">Juz {entames} sur 30, {mot}</p></div>;
 }

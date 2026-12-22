@@ -1,0 +1,45 @@
+/* Lecteur de Coran : plein écran, une seule page à la fois. Les teintes de papier colorent le fond et l'encre, jamais une lettre à part. */
+.lecteur { position: fixed; z-index: 6; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; color-scheme: dark; color: var(--creme); background: linear-gradient(var(--scene), var(--scene-bas)); --m: var(--or); --m-doux: rgb(190 214 150 / .16); --discret: var(--sauge); }
+[data-papier] { --papier: #fdf8ea; --p-encre: #1d1a17; --p-cadre: #bfd9be; }
+[data-papier='blanc'] { --papier: #fff; --p-encre: #231f20; --p-cadre: #c0e2ca; }
+[data-papier='sepia'] { --papier: #f0dfbf; --p-encre: #35230f; --p-cadre: #c9bd8b; }
+[data-papier='nuit'] { --papier: #101815; --p-encre: #e9e2cf; --p-cadre: #23493b; }
+.lecteur header { display: flex; align-items: center; gap: 6px; padding: calc(6px + env(safe-area-inset-top)) 8px 8px; } .lecteur header > div { flex: 1; text-align: center; }
+.lecteur h1 { font: 640 18px/1.2 var(--texte); letter-spacing: 0; } .lecteur header p { font-size: 14px; line-height: 1.3; color: var(--or); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lecteur .rond.nu { width: 48px; height: 48px; color: var(--creme); } .lecteur .rond[aria-pressed='true'] { color: var(--or); }
+
+.pages { position: relative; overflow: hidden; container-type: size; background: var(--papier); filter: brightness(var(--lumiere)); overscroll-behavior: contain; }
+/* Le glissement horizontal tourne la page. Le réglage doit aussi être posé sur la partie qui défile. */
+.pages, .volet-page { touch-action: pan-y pinch-zoom; }
+.piste, .case-page { position: absolute; inset: 0; } .piste { will-change: transform; } .case-page { right: auto; width: 100%; }
+.volet-page { height: 100%; overflow: auto; overscroll-behavior: contain; display: grid; grid-template-columns: minmax(100%, max-content); align-content: safe center; background: var(--papier); color: var(--p-encre); }
+/* Agrandie, la page se déplace au doigt dans tous les sens. */
+.pages[data-agrandie], .pages[data-agrandie] .volet-page { touch-action: auto; }
+/* La page tient dans l'écran ; sur un écran bas, elle garde une largeur lisible et défile. */
+.feuille { --mini: 320px; --l: calc(min(100cqw, max(100cqh * 342 / 496, var(--mini))) * var(--zoom)); position: relative; width: var(--l); aspect-ratio: 342 / 496; justify-self: center; } .feuille.ouverture { aspect-ratio: 227 / 335; --l: calc(min(100cqw, max(100cqh * 227 / 335, var(--mini))) * var(--zoom)); }
+@container (max-height: 420px) { .feuille { --mini: 520px; } }
+.dessin, .dessin svg { display: block; width: 100%; height: 100%; } [data-etat='attente'] .dessin, [data-etat='erreur'] .dessin { visibility: hidden; }
+.dessin .encre { fill: var(--p-encre); } .dessin .cadre { fill: var(--p-cadre); } .dessin .fond { fill: var(--papier); }
+.feuille-mot { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 26px; text-align: center; color: var(--p-encre); } p.feuille-mot { opacity: .6; } .feuille-mot .bouton { --m: var(--p-encre); background: color-mix(in srgb, var(--p-encre) 12%, transparent); }
+
+.traduite { width: min(680px, 100cqw); justify-self: center; padding: 22px 20px 40px; display: grid; gap: 16px; border-top: 1px solid color-mix(in srgb, var(--p-encre) 18%, transparent); --discret: color-mix(in srgb, var(--p-encre) 76%, var(--papier)); --m: var(--p-encre); }
+.traduite h2 { font-size: 19px; } .traduite h3 { margin-bottom: 8px; } .traduite ol { padding-left: 34px; list-style: decimal; display: grid; gap: 12px; } .traduite p { white-space: pre-line; } .traduite summary { font-size: 14.5px; } .traduite details p { font-size: 14.5px; }
+
+.lecteur footer { display: grid; gap: 6px; padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); width: min(620px, 100%); justify-self: center; }
+.commandes { display: flex; align-items: center; justify-content: space-between; gap: 2px; } .commandes > p { flex: 1; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 15.5px; }
+.tourner { width: 68px; min-height: 48px; display: grid; justify-items: center; align-content: center; border-radius: 14px; } .tourner small { font-size: 11.5px; line-height: 1.1; color: var(--sauge); }
+.etat-page { min-height: 46px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: 16px; font-weight: 560; font-size: 15px; text-align: left; background: rgb(255 255 255 / .06); box-shadow: inset 0 0 0 1px var(--liseret); } .etat-page svg { color: var(--sauge); } .etat-page[aria-pressed='true'] { background: var(--m-doux); } .etat-page[aria-pressed='true'] svg { color: var(--or); }
+@media (max-width: 380px) { .commandes > p { font-size: 14px; } .tourner { width: 62px; } .tourner small { font-size: 11.5px; } .lecteur footer { padding-inline: 4px; } }
+@media (hover: hover) { .tourner:not(:disabled):hover, .etat-page:hover { background: var(--m-doux); } }
+/* Téléphone couché : les commandes laissent la place à la page. */
+@media (max-height: 480px) { .lecteur header { padding-block: calc(2px + env(safe-area-inset-top)) 2px; } .lecteur footer { padding-block: 2px calc(4px + env(safe-area-inset-bottom)); width: min(900px, 100%); grid-template-columns: 1fr auto; align-items: center; } }
+
+/* Fenêtres du lecteur : elles gardent les couleurs habituelles de l'application. */
+.lecteur dialog { color-scheme: light; --m: #11635a; --m-doux: #d0e8e2; --discret: #51615a; } .lecteur dialog .rond:not(.nu) { color: var(--m); } .lecteur dialog .rond.nu { width: 44px; height: 44px; color: var(--discret); }
+:root[data-theme='sombre'] .lecteur dialog { color-scheme: dark; --m: #79cdb8; --m-doux: #17382f; --discret: #a3b4aa; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .lecteur dialog { color-scheme: dark; --m: #79cdb8; --m-doux: #17382f; --discret: #a3b4aa; } }
+.index-coran, .reglages-lecture { display: grid; gap: 18px; } .reglages-lecture > div { display: grid; gap: 10px; } .index-coran form + form { padding-top: 18px; border-top: 1px solid var(--trait); }
+.liste-sourates li + li { border-top: 1px solid var(--trait); } .liste-sourates .fiche { padding: 10px 0; } .liste-sourates .arabe { flex: none !important; font-size: 22px; color: var(--m); }
+.reglages-lecture output { flex: none; min-width: 76px; text-align: center; font-weight: 640; font-variant-numeric: tabular-nums; } .reglages-lecture .ligne > :first-child { flex: none; }
+.teintes-papier button { display: inline-flex; align-items: center; gap: 8px; } .teintes-papier i { width: 20px; height: 20px; border-radius: 6px; background: var(--papier); box-shadow: inset 0 0 0 1.5px var(--p-encre); }
+input[type=range] { padding: 0; min-height: 44px; border: 0; background: none; accent-color: var(--m); } input[type=range]:focus { box-shadow: none; }
