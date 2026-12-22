@@ -25,6 +25,7 @@
 ## Version sans compte
 
 - Aucune donnée ne quitte l'appareil, sauf dans les fichiers que la personne crée. Un essai automatique échoue si l'application envoie quoi que ce soit.
+- Une seule exception au « tout reste ici » : dans Mémorisation, ouvrir une sourate demande ses minutages à MP3Quran.net, et l'écouter y demande l'enregistrement. Ce site voit l'adresse IP, la sourate et le récitateur, jamais une fiche. La politique de contenu n'autorise que ces deux adresses.
 - Les données ne sont pas chiffrées sur l'appareil. Leur protection est son verrouillage.
 - Effacer les données du navigateur efface Siloto. La phrase secrète d'une copie n'est enregistrée nulle part et ne peut pas être retrouvée.
 - Tous les sites `<compte>.github.io` d'un même compte GitHub partagent le même espace de stockage : n'y publier que des pages de confiance.

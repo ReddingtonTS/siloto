@@ -153,12 +153,15 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
     await photo(page, 'b8-coran');
     await partie('Mémorisation');
     await page.getByLabel('Rechercher une sourate').fill('fatiha');
-    await page.getByRole('article', { name: 'Al Fâtiha' }).getByRole('button').click();
+    await page.getByRole('article', { name: 'Al Fâtiha' }).getByRole('link').click();
+    await expect(page.getByRole('alert')).toContainText("dès que vous aurez du réseau");
+    await page.getByRole('button', { name: 'Modifier le statut de la sourate' }).click();
     await boite(page).getByLabel('Où en êtes-vous ?').selectOption({ label: 'Mémorisée' });
     await enregistrer(page);
-    await expect(page.getByText('1 sourate mémorisée, soit 7 versets.')).toBeVisible();
-    await region(page, 'À revoir').getByRole('button', { name: "Revue aujourd'hui" }).click();
-    await expect(region(page, 'À revoir')).toHaveCount(0);
+    await expect(region(page, "Vue d'ensemble")).toContainText(/1 sourate mémorisée.*7 versets maîtrisés/);
+    await page.getByRole('link', { name: 'Retour à la liste' }).click();
+    await region(page, 'À réviser').getByRole('button', { name: "Revue aujourd'hui" }).click();
+    await expect(region(page, 'À réviser')).toHaveCount(0);
   });
 
   await test.step('adhkar et jeûnes', async () => {
@@ -309,5 +312,6 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
     await page.getByRole('button', { name: 'Voir le fichier' }).click();
     await expect(page.getByRole('img', { name: 'passeport' })).toBeVisible();
   });
-  expect(problemes).toEqual([]);
+  // Le parcours est hors ligne : le texte des versets, jamais ouvert auparavant, ne peut pas être chargé, et la page le dit.
+  expect(problemes.filter((p) => p !== 'Failed to load resource: net::ERR_INTERNET_DISCONNECTED')).toEqual([]);
 });

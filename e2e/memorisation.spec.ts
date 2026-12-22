@@ -1,0 +1,264 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { photo } from './sans-compte.ts';
+
+/**
+ * Le lecteur est essayé avec un signal de synthèse, servi à la place de la source : il remplace le réseau, jamais la récitation dans Siloto.
+ * Chaque verset dure 500 ms après 300 ms d'introduction. La sourate 112 en compte quatre.
+ */
+const INTRO = 300, DUREE = 500;
+const VERSETS: Record<string, number> = { 1: 7, 112: 4, 113: 5 };
+const bornes = (n: number) => [{ ayah: 0, start_time: 0, end_time: INTRO }, ...Array.from({ length: n }, (_, i) => ({ ayah: i + 1, start_time: INTRO + i * DUREE, end_time: INTRO + (i + 1) * DUREE }))];
+function signal(ms: number) {
+  const f = 8000, n = Math.round((ms / 1000) * f), b = Buffer.alloc(44 + n);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(f, 24); b.writeUInt32LE(f, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write('data', 36); b.writeUInt32LE(n, 40);
+  for (let i = 0; i < n; i++) b[44 + i] = 128 + Math.round(20 * Math.sin((i / f) * 2 * Math.PI * 220));
+  return b;
+}
+
+async function ouvrirMemo(browser: Browser, sourate: number, { width = 1440, height = 1000, sombre = false } = {}) {
+  const contexte = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block', colorScheme: sombre ? 'dark' : 'light' }), page = await contexte.newPage();
+  const demandes: string[] = [], problemes: string[] = [], casse = { audio: false, deplacement: false, minutages: '' as '' | 'absents' | 'coupes' };
+  page.on('pageerror', (e) => problemes.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problemes.push(m.text()); });
+  contexte.on('request', (r) => { if (!/^(blob|data):|localhost/.test(r.url())) { demandes.push(r.url()); if (r.method() !== 'GET' || r.postData()) problemes.push(`envoi : ${r.url()}`); } });
+  await contexte.route('https://cdn.mp3quran.net/**', (r) => {
+    if (casse.audio) return r.fulfill({ status: 404 });
+    const s = String(Number(/(\d{3})\.mp3$/.exec(r.request().url())![1]));
+    // Comme la vraie source, il répond aux demandes partielles : sans elles, un navigateur ne peut pas se déplacer dans le fichier.
+    const son = signal(INTRO + VERSETS[s]! * DUREE + 300), de = Number(/bytes=(\d+)/.exec(r.request().headers().range ?? '')?.[1] ?? 0);
+    if (casse.deplacement) return r.fulfill({ contentType: 'audio/wav', body: son });
+    return r.fulfill({ status: 206, contentType: 'audio/wav', headers: { 'accept-ranges': 'bytes', 'content-range': `bytes ${de}-${son.length - 1}/${son.length}` }, body: son.subarray(de) });
+  });
+  await contexte.route('https://www.mp3quran.net/**', (r) => {
+    if (casse.minutages === 'coupes') return r.abort();
+    const l = bornes(VERSETS[new URL(r.request().url()).searchParams.get('surah')!]!);
+    return r.fulfill({ json: casse.minutages ? l.slice(0, -1) : l, headers: { 'access-control-allow-origin': '*' } });
+  });
+  // Garde une prise sur le lecteur, pour comparer ce qui est affiché à la place réelle dans l'enregistrement.
+  await page.addInitScript(() => { const A = window.Audio; window.Audio = function () { return (window as unknown as { son: HTMLAudioElement }).son = new A(); } as unknown as typeof Audio; });
+  await page.goto('./');
+  await page.getByLabel('Votre prénom').fill('Camille');
+  await page.getByRole('button', { name: 'Commencer' }).click();
+  await page.evaluate((s) => { location.hash = `#/religion/memorisation/${s}`; }, sourate);
+  await expect(page.getByRole('button', { name: 'Écouter le verset 1', exact: true })).toBeEnabled();
+  return { contexte, page, demandes, problemes, casse };
+}
+const lecteur = (page: Page) => page.getByRole('region', { name: 'Lecteur audio' });
+const lire = (page: Page) => lecteur(page).getByRole('button', { name: 'Lire', exact: true });
+const pause = (page: Page) => lecteur(page).getByRole('button', { name: 'Pause', exact: true });
+const recite = (page: Page) => page.locator('.versets-memo li[aria-current]');
+const plage = async (page: Page, de: number, a: number) => { await page.getByLabel('Du verset', { exact: true }).selectOption(String(de)); await page.getByLabel('Au verset', { exact: true }).selectOption(String(a)); };
+const fois = (page: Page, nom: string) => lecteur(page).getByRole('button', { name: nom, exact: true }).click();
+/** Note chaque verset mis en évidence, avec son passage, jusqu'à la fin de la lecture. */
+async function suivre(page: Page, faire: () => Promise<void>) {
+  await page.evaluate(() => {
+    const w = window as unknown as { suite: string[]; places: [number, number][]; son: HTMLAudioElement; oeil?: MutationObserver };
+    w.oeil?.disconnect(); w.suite = []; w.places = [];
+    const voir = () => { const v = document.querySelector('.versets-memo li[aria-current] .medaillon span')?.textContent, p = /passage (\d+)/.exec(document.querySelector('.ou-memo')!.textContent!)?.[1] ?? '1'; if (v && w.suite.at(-1) !== `${v}.${p}`) { w.suite.push(`${v}.${p}`); w.places.push([Number(v), w.son.currentTime * 1000]); } };
+    w.oeil = new MutationObserver(voir); w.oeil.observe(document.querySelector('.colonnes-memo')!, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+  await faire();
+  await expect(pause(page)).toBeVisible();
+  await expect(lire(page)).toBeVisible({ timeout: 30_000 });
+  const { suite, places } = await page.evaluate(() => { const { suite, places } = window as unknown as { suite: string[]; places: [number, number][] }; return { suite, places }; });
+  // Chaque verset annoncé vient de commencer dans l'enregistrement.
+  for (const [v, t] of places) { const ecart = t - (INTRO + (v - 1) * DUREE); expect(ecart, `verset ${v} à ${t} ms`).toBeGreaterThan(-80); expect(ecart, `verset ${v} à ${t} ms`).toBeLessThan(300); }
+  return suite.join(' ');
+}
+
+test('écoute : sourate, verset, plage, répétitions et suite', async ({ browser }) => {
+  const { page, problemes } = await ouvrirMemo(browser, 112);
+  expect(await suivre(page, () => lire(page).click())).toBe('1.1 2.1 3.1 4.1');
+  await plage(page, 2, 3);
+  expect(await suivre(page, () => lire(page).click())).toBe('2.1 3.1');
+  await fois(page, '2 fois');
+  expect(await suivre(page, () => lire(page).click())).toBe('2.1 3.1 2.2 3.2');
+  await page.getByRole('button', { name: 'Chaque verset', exact: true }).click();
+  expect(await suivre(page, () => lire(page).click())).toBe('2.1 2.2 3.1 3.2');
+  await page.getByRole('button', { name: 'Toute la plage', exact: true }).click();
+  await plage(page, 1, 2);
+  await page.getByLabel("Continuer ensuite jusqu'à la fin").check();
+  expect(await suivre(page, () => lire(page).click())).toBe('1.1 2.1 1.2 2.2 3.1 4.1');
+  // Un verset seul, trois fois, depuis son menu. Le dernier verset aussi, qui touche la fin du fichier.
+  await page.getByLabel("Continuer ensuite jusqu'à la fin").uncheck();
+  await fois(page, '3 fois');
+  await page.getByRole('button', { name: 'Options du verset 4' }).click();
+  expect(await suivre(page, () => page.getByRole('button', { name: 'Lire ce verset seul' }).click())).toBe('4.1 4.2 4.3');
+  // Toute la sourate, deux fois.
+  await page.getByRole('button', { name: 'Toute la sourate' }).click();
+  await fois(page, '2 fois');
+  expect(await suivre(page, () => lire(page).click())).toBe('1.1 2.1 3.1 4.1 1.2 2.2 3.2 4.2');
+  expect(problemes).toEqual([]);
+});
+
+test('commandes : sans fin, pause, reprise, voisins, position, volume, récitateurs', async ({ browser }) => {
+  const { page, problemes, demandes } = await ouvrirMemo(browser, 112);
+  await plage(page, 2, 2);
+  await fois(page, 'Sans fin');
+  await lire(page).click();
+  await expect(lecteur(page)).toContainText('passage 5', { timeout: 15_000 });
+  await expect(recite(page)).toHaveCount(1);
+  await expect(recite(page).getByRole('button', { name: 'Écouter le verset 2' })).toBeVisible();
+
+  await pause(page).click();
+  const position = lecteur(page).getByLabel('Position de lecture'), ou = await lecteur(page).locator('.ou-memo').textContent();
+  await page.waitForTimeout(900);
+  expect(await lecteur(page).locator('.ou-memo').textContent()).toBe(ou);
+  await lire(page).click();
+  await expect(lecteur(page)).toContainText('passage 7', { timeout: 10_000 });
+
+  // Voisin d'un verset écouté seul : la répétition le suit.
+  await lecteur(page).getByRole('button', { name: 'Verset suivant' }).click();
+  await expect(lecteur(page)).toContainText('Verset 3 seul');
+  await expect(recite(page)).toContainText('3');
+  await lecteur(page).getByRole('button', { name: 'Verset précédent' }).click();
+  await expect(lecteur(page)).toContainText('Verset 2 seul');
+  await pause(page).click();
+
+  // Dans une plage, les voisins et la barre restent dans la plage.
+  await plage(page, 1, 4);
+  await fois(page, '1 fois');
+  await lecteur(page).getByRole('button', { name: 'Verset suivant' }).click();
+  await expect(lecteur(page)).toContainText('verset 3');
+  await lecteur(page).getByRole('button', { name: 'Verset suivant' }).click();
+  await expect(lecteur(page).getByRole('button', { name: 'Verset suivant' })).toBeDisabled();
+  await position.fill('0');
+  await expect(lecteur(page)).toContainText('• verset 1');
+  await position.fill('1');
+  await expect(lecteur(page)).toContainText('• verset 2');
+  // Relancer directement un verset.
+  await page.getByRole('button', { name: 'Écouter le verset 4', exact: true }).click();
+  await expect(recite(page).getByRole('button', { name: 'Écouter le verset 4' })).toBeVisible();
+  await expect(lire(page)).toBeVisible();
+
+  await lecteur(page).getByRole('button', { name: 'Volume' }).click();
+  await lecteur(page).getByRole('slider', { name: 'Volume' }).fill('40');
+  await expect(lecteur(page)).toContainText('40 %');
+
+  // Changer de récitateur pendant l'écoute : elle continue avec ses propres fichier et minutages.
+  await fois(page, 'Sans fin');
+  await lire(page).click();
+  for (const [nom, dossier, lecture] of [['hudhaify', 'ali-hudhaifi/r1', 74], ['minshawi', 'muhammad-minshawi/r1', 112], ['husary', 'mahmoud-husary/r1', 118]] as const) {
+    await lecteur(page).getByLabel('Récitateur').selectOption(nom);
+    await expect.poll(() => demandes.filter((d) => d.includes(`${dossier}/112.mp3`)).length).toBeGreaterThan(0);
+    expect(demandes).toContain(`https://www.mp3quran.net/api/v3/ayat_timing?surah=112&read=${lecture}`);
+    await expect(recite(page)).toHaveCount(1);
+    await expect(pause(page)).toBeVisible();
+  }
+  await photo(page, 'm3-ecoute');
+  // Rien d'autre que ces deux sites.
+  expect(demandes.filter((d) => !/^https:\/\/(cdn\.mp3quran\.net\/audio\/|www\.mp3quran\.net\/api\/v3\/ayat_timing\?)/.test(d))).toEqual([]);
+  expect(problemes).toEqual([]);
+});
+
+test('progression confirmée à la main, préférences gardées', async ({ browser }) => {
+  const { page, problemes } = await ouvrirMemo(browser, 112);
+  const suivi = page.getByRole('region', { name: 'Ma progression' }), enregistrer = page.getByRole('button', { name: 'Enregistrer la progression' });
+  await expect(page.locator('.versets-memo li .arabe').first()).not.toBeEmpty();
+  await expect(page.locator('.versets-memo .basmala-memo')).toBeVisible();
+  // Écouter et sélectionner ne changent aucun état.
+  await plage(page, 1, 2);
+  await suivre(page, () => lire(page).click());
+  await expect(suivi).toContainText('0 / 4 versets (0 %)');
+  await expect(enregistrer).toBeDisabled();
+
+  await page.getByLabel('Verset 1 mémorisé').check();
+  await page.getByRole('button', { name: /^Verset 2 : non renseigné/ }).click();
+  await page.getByRole('group', { name: 'État du verset' }).getByRole('button', { name: 'En cours' }).click();
+  await page.getByRole('button', { name: 'Options du verset 3' }).click();
+  await page.getByRole('group', { name: 'État du verset' }).getByRole('button', { name: 'À réviser' }).click();
+  // Rien ne compte avant la confirmation.
+  await expect(suivi).toContainText('0 / 4 versets (0 %)');
+  await expect(page.getByText('3 versets à confirmer.')).toBeVisible();
+  await enregistrer.click();
+  await expect(suivi).toContainText('1 / 4 versets (25 %)');
+  await expect(page.getByRole('region', { name: "Vue d'ensemble" })).toContainText(/0 sourate mémorisée.*1 verset maîtrisé/);
+  await expect(page.getByRole('link', { name: /À réviser aujourd'hui/ })).toContainText('1 sourate • 1 verset');
+  await photo(page, 'm1-ordinateur');
+
+  await page.getByRole('button', { name: "Modifier l'objectif de la séance" }).click();
+  await page.getByRole('dialog').getByLabel('Versets à mémoriser').fill('2');
+  await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(page.getByText('Mémoriser 2 versets')).toBeVisible();
+
+  await lecteur(page).getByLabel('Récitateur').selectOption('minshawi');
+  await fois(page, '5 fois');
+  await page.getByRole('button', { name: 'Chaque verset', exact: true }).click();
+  await page.waitForTimeout(300);
+  await page.reload();
+  await expect(lecteur(page).getByLabel('Récitateur')).toHaveValue('minshawi');
+  await expect(lecteur(page).getByRole('button', { name: '5 fois' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Chaque verset', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Au verset', { exact: true })).toHaveValue('2');
+  await expect(suivi).toContainText('1 / 4 versets (25 %)');
+  // Recocher et enregistrer de nouveau ne double rien.
+  for (const v of [2, 3, 4]) await page.getByLabel(`Verset ${v} mémorisé`).check();
+  await enregistrer.click();
+  await expect(suivi).toContainText('4 / 4 versets (100 %)');
+  await expect(page.getByRole('region', { name: "Vue d'ensemble" })).toContainText(/1 sourate mémorisée.*4 versets maîtrisés/);
+  await page.getByRole('link', { name: 'Retour à la liste' }).click();
+  await expect(page.getByRole('link', { name: /^Reprendre/ })).toContainText('versets 1 à 2');
+  expect(problemes).toEqual([]);
+});
+
+test('ancien suivi repris seulement sur confirmation', async ({ browser }) => {
+  const { page } = await ouvrirMemo(browser, 112);
+  await page.getByRole('button', { name: 'Modifier le statut de la sourate' }).click();
+  await page.getByRole('dialog').getByLabel('Où en êtes-vous ?').selectOption({ label: 'Mémorisée' });
+  await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
+  const suivi = page.getByRole('region', { name: 'Ma progression' });
+  await expect(suivi).toContainText('0 / 4 versets');
+  await page.getByRole('button', { name: 'Reprendre cet état pour ces 4 versets' }).click();
+  await expect(suivi).toContainText('0 / 4 versets');
+  await page.getByRole('button', { name: 'Enregistrer la progression' }).click();
+  await expect(suivi).toContainText('4 / 4 versets');
+  await expect(page.getByRole('region', { name: 'Ancien suivi' })).toHaveCount(0);
+  // Le jour d'apprentissage est inconnu : aucun rythme n'est inventé.
+  await expect(page.getByRole('region', { name: 'Mes repères' })).toContainText('Rythme' + 'Non renseigné');
+});
+
+test('source absente ou minutages incomplets : c’est dit, rien n’est simulé', async ({ browser }) => {
+  const { page, casse } = await ouvrirMemo(browser, 112);
+  casse.minutages = 'absents';
+  await lecteur(page).getByLabel('Récitateur').selectOption('hudhaify');
+  await expect(lecteur(page)).toContainText('Aucun minutage fiable');
+  await expect(page.getByRole('button', { name: 'Écouter le verset 1', exact: true })).toBeDisabled();
+  await lire(page).click();
+  await expect(pause(page)).toBeVisible();
+  await expect(recite(page)).toHaveCount(0);
+  await expect(lire(page)).toBeVisible({ timeout: 15_000 });
+  casse.minutages = 'coupes';
+  await lecteur(page).getByLabel('Récitateur').selectOption('minshawi');
+  await expect(lecteur(page)).toContainText("n'ont pas pu être chargés");
+  casse.minutages = '';
+  await lecteur(page).getByRole('button', { name: 'Réessayer' }).click();
+  await expect(page.getByRole('button', { name: 'Écouter le verset 1', exact: true })).toBeEnabled();
+  casse.audio = true;
+  await lecteur(page).getByLabel('Récitateur').selectOption('husary');
+  await expect(page.getByRole('button', { name: 'Écouter le verset 1', exact: true })).toBeEnabled();
+  await lire(page).click();
+  await expect(lecteur(page)).toContainText("n'a pas pu être lu depuis la source");
+  casse.audio = false;
+  await lire(page).click();
+  await expect(recite(page)).toHaveCount(1);
+  // Source sans déplacement possible : aucun verset n'est annoncé à tort.
+  casse.deplacement = true;
+  await lecteur(page).getByLabel('Récitateur').selectOption('hudhaify');
+  await page.getByRole('button', { name: 'Écouter le verset 4', exact: true }).click();
+  await expect(lecteur(page)).toContainText('Aucun minutage fiable');
+  await expect(recite(page)).toHaveCount(0);
+});
+
+test('mobile, tablette, ordinateur : aucun débordement', async ({ browser }) => {
+  for (const sombre of [false, true]) {
+    const { page, contexte } = await ouvrirMemo(browser, 1, { sombre });
+    await page.getByLabel('Verset 1 mémorisé').check();
+    await expect(page.locator('.versets-memo li .arabe').first()).not.toBeEmpty();
+    for (const width of [360, 390, 820, 1100, 1440, 1536]) {
+      await page.setViewportSize({ width, height: width < 700 ? 844 : 1024 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), String(width)).toBe(true);
+      await photo(page, `m2-${width}${sombre ? '-sombre' : ''}`);
+    }
+    await contexte.close();
+  }
+});

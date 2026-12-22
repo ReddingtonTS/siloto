@@ -17,6 +17,10 @@ Le texte n'est jamais généré, recopié, corrigé ni retouché. Siloto affiche
 
 Droits, d'après la rubrique « حقوق الاستخدام » de la page officielle : usage gratuit pour les particuliers, les organismes, l'impression, la publication, les sites et les logiciels, dans le royaume et ailleurs. L'impression en Arabie saoudite et l'importation pour la vente y sont réglementées. La page ne dit rien de la modification ni de la redistribution des fichiers : une confirmation écrite du Complexe resterait la garantie la plus sûre.
 
+## Texte verset par verset
+
+La page Mémorisation affiche les versets un par un, ce que les pages dessinées ne permettent pas. Avec l'accord de la personne propriétaire du projet, le 22 décembre 2026, elle utilise le texte de Tanzil (Uthmani 1.1), copié tel quel dans `public/coran/textes`. L'onglet Lecture ne l'utilise pas. Détails et licence : `docs/memorisation.md`.
+
 ## Conversion
 
 Les fichiers officiels (`.ai`, un par page) sont des PDF qui ne contiennent que des tracés. `scripts/coran/convertir.py` recopie chaque coordonnée exactement, en calcul décimal, dans un fichier SVG. Rien n'est arrondi ni simplifié. Tout élément imprévu arrête la conversion. La page 7 contient des éléments que le fichier officiel masque lui-même : ils sont écartés.
@@ -28,7 +32,7 @@ Les fichiers officiels (`.ai`, un par page) sont des PDF qui ne contiennent que 
 ```
 python -I scripts/coran/convertir.py <dossier des .ai> <dossier .svg>
 python -I scripts/coran/comparer.py <dossier des .ai> <dossier .svg>
-python -I scripts/coran/emballer.py <dossier .svg> <dossier des traductions> .
+python -I scripts/coran/emballer.py <dossier .svg> <dossier des traductions> . <quran-uthmani.xml>
 ```
 
 ## Pagination

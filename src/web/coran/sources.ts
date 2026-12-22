@@ -11,3 +11,8 @@ export const TRADUCTEURS: Record<Traduction, { nom: string; court: string; versi
   french_rashid: { nom: 'Traduction de Rachid Maach', court: 'Rachid Maach', version: '1.0.6', date: '22 décembre 2026', lien: 'https://quranenc.com/fr/browse/french_rashid' },
   french_hameedullah: { nom: 'Traduction de Muhammad Hamidullah, revue sous la supervision du centre Rowwad', court: 'Muhammad Hamidullah', version: '1.0.5', date: '19 décembre 2026', lien: 'https://quranenc.com/fr/browse/french_hameedullah' },
 };
+/** Texte affiché verset par verset dans la page Mémorisation. */
+export const TANZIL = {
+  nom: 'Tanzil Quran Text, Uthmani, version 1.1', organisme: 'Tanzil Project', importation: '22 décembre 2026', lien: 'https://tanzil.net/',
+  licence: 'Creative Commons Attribution 3.0. Copie permise sans aucune modification, avec mention de la source et lien vers tanzil.net.',
+};

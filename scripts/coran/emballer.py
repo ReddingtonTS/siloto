@@ -1,11 +1,11 @@
-"""Range les pages converties et les traductions dans public/coran, et inscrit leurs empreintes dans src/web/coran/empreintes.json.
+"""Range les pages converties, les traductions et le texte de Tanzil dans public/coran, et inscrit leurs empreintes dans src/web/coran/empreintes.json.
 
-Usage : python -I emballer.py <dossier des .svg> <dossier des traductions> <racine du projet>
+Usage : python -I emballer.py <dossier des .svg> <dossier des traductions> <racine du projet> <quran-uthmani.xml de Tanzil>
 Les traductions sont les réponses de https://quranenc.com/api/v1/translation/sura/<clé>/<sourate>, nommées <clé>-<sourate>.json.
 """
 import gzip, hashlib, json, os, sys
 
-pages, traductions, racine = sys.argv[1:4]
+pages, traductions, racine, tanzil = sys.argv[1:5]
 empreintes = {}
 
 
@@ -33,6 +33,10 @@ for cle in ('french_rashid', 'french_hameedullah'):
     if len(versets) != 6236: sys.exit(f'{cle} : {len(versets)} versets')
     h, t = ranger(f'traductions/{cle}.page', json.dumps(versets, ensure_ascii=False, separators=(',', ':')).encode())
     empreintes[cle] = {'octets': t, 'empreinte': h}
+
+# Fichier de Tanzil tel que reçu, notice comprise : sa licence interdit toute modification.
+with open(tanzil, 'rb') as f: h, t = ranger('textes/tanzil-uthmani.page', f.read())
+empreintes['tanzil'] = {'octets': t, 'empreinte': h}
 
 with open(os.path.join(racine, 'src', 'web', 'coran', 'empreintes.json'), 'w', encoding='utf-8') as f: json.dump(empreintes, f, indent=0); f.write('\n')
 print('pages :', round(total / 1e6, 1), 'Mo,', {k: v['octets'] for k, v in empreintes.items()})

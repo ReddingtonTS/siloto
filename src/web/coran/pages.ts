@@ -9,7 +9,7 @@ export class ErreurCoran extends Error {}
 const RESERVE = 'siloto-coran';
 export const OCTETS = empreintes.mushaf.octets;
 export const PAGES_ATTENDUES = empreintes.mushaf.pages;
-export const EMPREINTES = { mushaf: empreintes.mushaf.empreinte, french_rashid: empreintes.french_rashid.empreinte, french_hameedullah: empreintes.french_hameedullah.empreinte };
+export const EMPREINTES = { mushaf: empreintes.mushaf.empreinte, french_rashid: empreintes.french_rashid.empreinte, french_hameedullah: empreintes.french_hameedullah.empreinte, tanzil: empreintes.tanzil.empreinte };
 
 const adressePage = (n: number) => `${import.meta.env.BASE_URL}coran/mushaf-1441h/${String(n).padStart(3, '0')}.page?v=${PAGES_ATTENDUES[n - 1]!.slice(0, 12)}`;
 const adresseTraduction = (t: Traduction) => `${import.meta.env.BASE_URL}coran/traductions/${t}.page?v=${EMPREINTES[t].slice(0, 12)}`;
@@ -70,6 +70,18 @@ export function chargerTraduction(t: Traduction) {
     traductions.set(t, p);
   }
   return p;
+}
+
+export interface VersetTexte { texte: string; /** Basmala placée avant le premier verset, telle que Tanzil la fournit. */ basmala: string | null }
+let texte: Promise<VersetTexte[]> | undefined;
+/** Texte de Tanzil, verset par verset, pour la page Mémorisation. Le fichier d'origine est lu tel quel, avec sa notice. */
+export function chargerTexte(): Promise<VersetTexte[]> {
+  if (!texte) {
+    texte = lire(`${import.meta.env.BASE_URL}coran/textes/tanzil-uthmani.page?v=${EMPREINTES.tanzil.slice(0, 12)}`, EMPREINTES.tanzil).then(ouvrir)
+      .then((x) => [...new DOMParser().parseFromString(x, 'text/xml').querySelectorAll('aya')].map((v) => ({ texte: v.getAttribute('text')!, basmala: v.getAttribute('bismillah') })));
+    texte.catch(() => { texte = undefined; });
+  }
+  return texte;
 }
 
 /** Nombre de pages déjà gardées sur l'appareil. */

@@ -166,6 +166,25 @@ const mesure = z.strictObject({
 // Religion
 const lecture = z.strictObject({ jour, sourate: z.number().int().min(1).max(114), verset: z.number().int().min(1).max(286), creeLe: cree });
 const sourate = z.strictObject({ numero: z.number().int().min(1).max(114), etat: z.enum(['enCours', 'memorisee', 'aRevoir']).nullable().optional(), versets: z.number().int().min(0).max(286).nullable().optional(), revueLe: jourLibre });
+/** État d'un verset, confirmé par la personne : une fiche par verset, donc jamais compté deux fois. Sans fiche ou sans état : non renseigné. */
+export const ETATS_VERSET = ['memorise', 'enCours', 'aReviser'] as const;
+const versetMemo = z.strictObject({
+  sourate: z.number().int().min(1).max(114), verset: z.number().int().min(1).max(286), etat: z.enum(ETATS_VERSET).nullable(),
+  /** Jour de la dernière confirmation. */
+  le: jour,
+  /** Jour où le verset a été confirmé mémorisé. Absent quand ce jour est inconnu, par exemple pour une sourate sue avant ce suivi. */
+  memoriseLe: jourLibre,
+});
+export const REPETITIONS = [1, 2, 3, 5, 10, 0] as const;
+export const MODES_REPETITION = ['verset', 'plage'] as const;
+/** Préférences d'écoute. `repetitions` : 0 veut dire sans fin. `recitateur` : clé du catalogue, ignorée si elle n'y est plus. */
+const reglageMemo = z.strictObject({
+  recitateur: z.string().min(1).max(60).nullable().optional(), repetitions: z.literal(REPETITIONS).nullable().optional(), mode: z.enum(MODES_REPETITION).nullable().optional(),
+  continuer: z.boolean().optional(), volume: z.number().int().min(0).max(100).nullable().optional(),
+  /** Dernière sélection. */
+  sourate: z.number().int().min(1).max(114).nullable().optional(), de: z.number().int().min(1).max(286).nullable().optional(), a: z.number().int().min(1).max(286).nullable().optional(),
+  objectifSeance: z.number().int().min(1).max(286).nullable().optional(),
+});
 /** Pages du Mushaf affichées un jour donné : une fiche par page et par jour, donc jamais comptée deux fois. */
 const pageCoran = z.strictObject({
   jour, page: z.number().int().min(1).max(604),
@@ -214,7 +233,7 @@ const reglageAccueil = z.strictObject({
 });
 
 export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
-  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, pageCoran, signetCoran, reglageCoran, jeune, dhikr, dhikrJour, carte, document, bilan, reglageAccueil,
+  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, dhikr, dhikrJour, carte, document, bilan, reglageAccueil,
 } as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
@@ -246,6 +265,9 @@ export type Pointage = z.infer<typeof pointage>;
 export type Mesure = z.infer<typeof mesure>;
 export type Lecture = z.infer<typeof lecture>;
 export type Sourate = z.infer<typeof sourate>;
+export type VersetMemo = z.infer<typeof versetMemo>;
+export type EtatVerset = (typeof ETATS_VERSET)[number];
+export type ReglageMemo = z.infer<typeof reglageMemo>;
 export type PageCoran = z.infer<typeof pageCoran>;
 export type SignetCoran = z.infer<typeof signetCoran>;
 export type ReglageCoran = z.infer<typeof reglageCoran>;

@@ -13,6 +13,7 @@ import './style/composants.css';
 import './style/accueil.css';
 import './style/modules.css';
 import './style/salat.css';
+import './style/memorisation.css';
 
 registerSW({ immediate: true });
 createRoot(document.getElementById('racine')!).render(<StrictMode><FiletErreur><Application /></FiletErreur></StrictMode>);
