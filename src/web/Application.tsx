@@ -5,7 +5,9 @@ import { Accueil } from './ecrans/Accueil.tsx';
 import { Idees, Noter } from './ecrans/Idees.tsx';
 import { Reglages } from './ecrans/Reglages.tsx';
 import { Seuil } from './ecrans/Seuil.tsx';
-import { useSynchroAutomatique } from './etat.ts';
+import { SANS_COMPTE, useSynchroAutomatique } from './etat.ts';
+import { Bienvenue } from './sans-compte/Bienvenue.tsx';
+import { ReglagesSansCompte } from './sans-compte/ReglagesSansCompte.tsx';
 import { Icone, Logo, type NomIcone } from './icones.tsx';
 
 type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'ouvert';
@@ -15,6 +17,11 @@ export function Application() {
   const [nom, setNom] = useState('');
 
   const verifier = useCallback(async () => {
+    if (SANS_COMPTE) {
+      const prenom = await lireMeta<string>(local, 'nom');
+      setNom(prenom ?? '');
+      return setPhase(prenom === undefined ? 'installation' : 'ouvert');
+    }
     try {
       const e = await lire<{ installe: boolean; connecte: boolean; nom?: string }>('/etat');
       if (e.connecte) {
@@ -35,7 +42,8 @@ export function Application() {
   const deconnecte = useCallback(() => setPhase('connexion'), []);
 
   if (phase === 'chargement') return null;
-  if (phase === 'ouvert') return <Ouverte nom={nom} deconnecte={deconnecte} />;
+  if (phase === 'ouvert') return <Ouverte nom={nom} deconnecte={deconnecte} efface={() => void verifier()} />;
+  if (SANS_COMPTE) return <Bienvenue suite={() => void verifier()} />;
   return <Seuil phase={phase} suite={() => void verifier()} />;
 }
 
@@ -48,7 +56,7 @@ const MENU: { page: string; nom: string; icone: NomIcone }[] = [
   { page: 'reglages', nom: 'Réglages', icone: 'reglages' },
 ];
 
-function Ouverte({ nom, deconnecte }: { nom: string; deconnecte: () => void }) {
+function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => void; efface: () => void }) {
   useSynchroAutomatique(deconnecte);
   const page = useSyncExternalStore(surAdresse, () => location.hash.replace(/^#\/?/, ''));
   useEffect(() => {
@@ -57,7 +65,7 @@ function Ouverte({ nom, deconnecte }: { nom: string; deconnecte: () => void }) {
   }, [page]);
   return (
     <div className="cadre">
-      {page === 'idees' ? <Idees /> : page === 'noter' ? <Noter /> : page === 'reglages' ? <Reglages deconnecte={deconnecte} /> : <Accueil nom={nom} />}
+      {page === 'idees' ? <Idees /> : page === 'noter' ? <Noter /> : page === 'reglages' ? (SANS_COMPTE ? <ReglagesSansCompte efface={efface} /> : <Reglages deconnecte={deconnecte} />) : <Accueil nom={nom} />}
       <nav aria-label="Navigation principale">
         <div className="enseigne"><Logo taille={34} />Siloto</div>
         {MENU.map((m) => (

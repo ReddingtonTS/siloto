@@ -1,6 +1,12 @@
 # Mise en ligne
 
-Elle se lance à la main : dépôt GitHub, onglet Actions, « Mettre en ligne », « Run workflow ». Les tests passent d'abord, puis les migrations, puis l'envoi chez Cloudflare. L'adresse s'affiche à la fin.
+## Version utilisée : sans compte
+
+GitHub, onglet Actions, « Publier Siloto », « Run workflow ». Les fichiers de l'application sont servis par GitHub Pages. Aucune donnée personnelle n'y passe.
+
+## Version avec comptes, en réserve
+
+Elle se lance à la main : dépôt GitHub, onglet Actions, « Version avec comptes (non utilisée) », « Run workflow ». Les tests passent d'abord, puis les migrations, puis l'envoi chez Cloudflare. L'adresse s'affiche à la fin.
 
 | Secret GitHub | Origine |
 | --- | --- |

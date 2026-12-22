@@ -21,3 +21,10 @@
 ## Secrets
 
 `DATABASE_URL`, `SECRET_SESSION` et `CODE_INSTALLATION` ne vont jamais dans Git. Voir `.env.example`.
+
+## Version sans compte
+
+- Aucune donnée ne quitte l'appareil, sauf dans les fichiers que la personne crée. Un essai automatique échoue si l'application envoie quoi que ce soit.
+- Les données ne sont pas chiffrées sur l'appareil. Leur protection est son verrouillage.
+- Effacer les données du navigateur efface Siloto. La phrase secrète d'une copie n'est enregistrée nulle part et ne peut pas être retrouvée.
+- Tous les sites `<compte>.github.io` d'un même compte GitHub partagent le même espace de stockage : n'y publier que des pages de confiance.

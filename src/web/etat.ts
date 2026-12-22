@@ -4,7 +4,11 @@ import type { ReponseSynchro } from '../partage/protocole.ts';
 import type { Champs, TypeFiche } from '../partage/types-fiches.ts';
 import { ErreurReseau, ErreurServeur, envoyer } from './api.ts';
 import { enregistrer, lireFiches, local, viderAppareil } from './base-locale.ts';
+import { ecrire, purger } from './sans-compte/fiches.ts';
 import { synchroniser } from './synchro.ts';
+
+/** Version sans compte ni serveur, choisie à la construction (« npm run build:sans-compte »). */
+export const SANS_COMPTE = import.meta.env.MODE === 'sans-compte';
 
 type Situation = 'a_jour' | 'en_cours' | 'hors_ligne' | 'erreur';
 let situation: Situation = 'a_jour';
@@ -38,6 +42,7 @@ export async function lancerSynchro() {
 
 let attente: ReturnType<typeof setTimeout> | undefined;
 export async function saisir(type: TypeFiche, id: string, action: 'modifier' | 'supprimer' | 'restaurer', champs?: Champs) {
+  if (SANS_COMPTE) return ecrire(local, type, id, action, champs);
   await enregistrer(local, type, id, action, champs);
   clearTimeout(attente);
   attente = setTimeout(() => void lancerSynchro(), 400);
@@ -45,6 +50,8 @@ export async function saisir(type: TypeFiche, id: string, action: 'modifier' | '
 
 export function useSynchroAutomatique(deconnecte: () => void) {
   useEffect(() => {
+    void navigator.storage?.persist?.();
+    if (SANS_COMPTE) return void purger(local);
     surDeconnexion = deconnecte;
     const lancer = () => { if (document.visibilityState === 'visible') void lancerSynchro(); };
     lancer();
@@ -52,7 +59,6 @@ export function useSynchroAutomatique(deconnecte: () => void) {
     const m = setInterval(lancer, 60_000);
     addEventListener('online', lancer);
     document.addEventListener('visibilitychange', lancer);
-    void navigator.storage?.persist?.();
     return () => {
       clearInterval(m);
       removeEventListener('online', lancer);

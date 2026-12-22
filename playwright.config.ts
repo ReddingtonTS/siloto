@@ -3,6 +3,7 @@ import { defineConfig } from '@playwright/test';
 const port = 8790;
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: 'sans-compte.spec.ts',
   workers: 1,
   timeout: 90_000,
   reporter: 'list',

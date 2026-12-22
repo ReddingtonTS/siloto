@@ -28,3 +28,9 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 
 - Un champ vide vaut « non renseigné ». Il n'est jamais remplacé par zéro.
 - Une suppression passe par la corbeille pendant 30 jours. Ensuite, le contenu est effacé et seule une trace vide reste, pour prévenir les autres appareils.
+
+## Version sans compte
+
+`src/web/sans-compte` remplace le serveur. Les fiches sont vérifiées par les mêmes schémas puis écrites dans IndexedDB, avec leur date de modification. Une copie est un fichier JSON chiffré (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). La reprise réunit les fiches et garde la plus récente.
+
+Pour passer un jour à la version avec comptes, il faudra écrire la reprise d'une copie vers le serveur. Les identifiants et les schémas sont déjà communs.

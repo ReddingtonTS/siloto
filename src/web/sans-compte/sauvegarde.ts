@@ -1,0 +1,102 @@
+import { z } from 'zod';
+import { TYPES_FICHES, verifierFiche, type TypeFiche } from '../../partage/types-fiches.ts';
+import { lireMeta, type BaseLocale } from '../base-locale.ts';
+
+/** Message destiné à la personne. */
+export class ErreurCopie extends Error {}
+
+const ITERATIONS = 600_000;
+const OCTETS_MAX = 50_000_000;
+
+const schemaContenu = z.object({
+  nom: z.string().max(80),
+  fiches: z.array(z.object({
+    id: z.uuid(), type: z.enum(TYPES_FICHES), champs: z.record(z.string(), z.unknown()),
+    supprimeLe: z.iso.datetime().nullable(), modifieLe: z.iso.datetime(),
+  })).max(200_000),
+});
+const schemaEnveloppe = z.object({
+  format: z.literal('siloto-copie'), version: z.literal(1),
+  iterations: z.number().int().min(100_000).max(5_000_000), sel: z.base64(), iv: z.base64(), donnees: z.base64(),
+});
+
+function versBase64(o: Uint8Array): string {
+  let t = '';
+  // Par morceaux : trop d'arguments d'un coup feraient échouer une grosse copie.
+  for (let i = 0; i < o.length; i += 32_768) t += String.fromCharCode(...o.subarray(i, i + 32_768));
+  return btoa(t);
+}
+const depuisBase64 = (t: string) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+
+async function cle(phrase: string, sel: BufferSource, iterations: number) {
+  const brute = await crypto.subtle.importKey('raw', new TextEncoder().encode(phrase.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: sel, iterations }, brute, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+export async function creerCopie(b: BaseLocale, phrase: string): Promise<string> {
+  const fiches = (await b.fiches.toArray()).map(({ id, type, champs, supprimeLe, modifieLe }) => ({ id, type, champs, supprimeLe, modifieLe }));
+  const contenu = new TextEncoder().encode(JSON.stringify({ nom: (await lireMeta<string>(b, 'nom')) ?? '', fiches }));
+  const sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const donnees = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cle(phrase, sel, ITERATIONS), contenu);
+  return JSON.stringify({ format: 'siloto-copie', version: 1, iterations: ITERATIONS, sel: versBase64(sel), iv: versBase64(iv), donnees: versBase64(new Uint8Array(donnees)) });
+}
+
+/** Réunit la copie et l'appareil. Pour une même fiche, la version modifiée en dernier est gardée. Tout ou rien. */
+export async function reprendreCopie(b: BaseLocale, texte: string, phrase: string) {
+  if (texte.length > OCTETS_MAX) throw new ErreurCopie('Ce fichier est trop volumineux pour être une copie de Siloto.');
+  let enveloppe;
+  try {
+    enveloppe = schemaEnveloppe.parse(JSON.parse(texte));
+  } catch {
+    throw new ErreurCopie("Ce fichier n'est pas une copie de sauvegarde de Siloto.");
+  }
+  let clair: ArrayBuffer;
+  try {
+    clair = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: depuisBase64(enveloppe.iv) }, await cle(phrase, depuisBase64(enveloppe.sel), enveloppe.iterations), depuisBase64(enveloppe.donnees));
+  } catch {
+    throw new ErreurCopie("Phrase secrète incorrecte, ou fichier abîmé. Rien n'a été modifié.");
+  }
+  const contenu = schemaContenu.safeParse(JSON.parse(new TextDecoder().decode(clair)));
+  if (!contenu.success || contenu.data.fiches.some((f) => !verifierFiche(f.type, f.champs).ok)) {
+    throw new ErreurCopie("Cette copie contient des données que cette version de Siloto ne reconnaît pas. Rien n'a été modifié.");
+  }
+  let ajoutees = 0, remplacees = 0;
+  await b.transaction('rw', b.fiches, b.meta, async () => {
+    for (const f of contenu.data.fiches) {
+      const ici = await b.fiches.get(f.id);
+      if (ici && (ici.modifieLe ?? '') >= f.modifieLe) continue;
+      if (ici) remplacees++; else ajoutees++;
+      await b.fiches.put({ ...f, versions: {}, rev: 0, purgee: false });
+    }
+    if (!(await b.meta.get('nom'))) await b.meta.put({ cle: 'nom', valeur: contenu.data.nom });
+  });
+  return { ajoutees, remplacees };
+}
+
+/** Tableau lisible par Excel. L'apostrophe empêche une saisie d'être prise pour une formule. */
+export async function tableau(b: BaseLocale, type: TypeFiche): Promise<string> {
+  const cellule = (v: unknown) => {
+    const t = v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? 'oui' : 'non') : typeof v === 'object' ? JSON.stringify(v) : String(v);
+    return `"${(/^[=+\-@\t\r]/.test(t) && typeof v === 'string' ? `'${t}` : t).replaceAll('"', '""')}"`;
+  };
+  const fiches = await b.fiches.where('type').equals(type).toArray();
+  const colonnes = [...new Set(fiches.flatMap((f) => Object.keys(f.champs)))].sort();
+  return '\uFEFF' + [['dansLaCorbeille', ...colonnes], ...fiches.map((f) => [!!f.supprimeLe, ...colonnes.map((k) => f.champs[k])])].map((l) => l.map(cellule).join(';')).join('\r\n');
+}
+
+/** Sur téléphone, propose le partage (Fichiers, Drive…) quand il accepte ce fichier. Sinon, téléchargement. */
+export async function remettre(nom: string, contenu: string, type: string) {
+  const fichier = new File([contenu], nom, { type });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [fichier] })) {
+    try {
+      return await navigator.share({ files: [fichier] });
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') throw new ErreurCopie("Partage annulé : aucune copie n'a été enregistrée.");
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(fichier);
+  a.download = nom;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}

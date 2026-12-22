@@ -1,6 +1,7 @@
 import type { Idee } from '../../partage/types-fiches.ts';
-import { useConflits, useEnAttente, useFiches, useSituation } from '../etat.ts';
+import { SANS_COMPTE, useConflits, useEnAttente, useFiches, useSituation } from '../etat.ts';
 import { Icone, Logo, Paysage } from '../icones.tsx';
+import { InviteCopie } from '../sans-compte/Copie.tsx';
 import { CarteIdee, trier } from './Idees.tsx';
 
 export function EtatSynchro() {
@@ -47,7 +48,7 @@ export function Accueil({ nom }: { nom: string }) {
           )}
           <div className="grille">{visibles.map((i) => <CarteIdee key={i.id} id={i.id} idee={i.champs as Idee} enAttente={i.enAttente} />)}</div>
         </section>
-        <EtatSynchro />
+        {SANS_COMPTE ? <InviteCopie /> : <EtatSynchro />}
       </main>
     </>
   );

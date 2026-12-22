@@ -4,7 +4,12 @@ Application personnelle, à un seul compte, installable sur téléphone, tablett
 
 Cette première étape contient le socle : connexion par clé d'accès, synchronisation, export, sauvegarde chiffrée, thèmes, et un premier module, les idées.
 
-## Essayer sur un ordinateur
+Deux versions existent, avec les mêmes écrans :
+
+- **Sans compte**, celle qui est publiée : tout reste sur l'appareil, avec des copies chiffrées dans un fichier. `npm run build:sans-compte`.
+- **Avec comptes**, en réserve : un serveur synchronise les appareils. `npm run build`.
+
+## Essayer la version avec comptes sur un ordinateur
 
 Il faut Node.js 22.
 
@@ -22,8 +27,9 @@ Ouvrir http://localhost:5173 et saisir le code d'installation affiché dans le t
 | `npm test` | Synchronisation, conflits, corbeille, accès, export |
 | `npm run test:sauvegarde` | Sauvegarde chiffrée puis restauration à l'identique |
 | `npm run build && npm run test:e2e` | Parcours complet dans Chromium, hors ligne et restauration compris |
+| `npm run build:sans-compte && npm run test:e2e:sans-compte` | Version sans compte : hors ligne, copie, reprise, aucune donnée envoyée |
 
-Les deux dernières demandent un serveur PostgreSQL 16 de test (`SERVEUR_TEST`) et `age`. Avec `MOTEUR=cloudflare`, le parcours utilise le moteur de Cloudflare en local. `CHROMIUM` indique un navigateur déjà installé.
+`test:sauvegarde` et `test:e2e` demandent un serveur PostgreSQL 16 de test (`SERVEUR_TEST`) et `age`. Avec `MOTEUR=cloudflare`, le parcours utilise le moteur de Cloudflare en local. `CHROMIUM` indique un navigateur déjà installé.
 
 ## En savoir plus
 

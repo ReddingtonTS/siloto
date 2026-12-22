@@ -27,8 +27,11 @@ export interface Fiche {
   enAttente: boolean;
 }
 
+/** Sans serveur, la date sert à garder la version la plus récente quand on reprend une copie. */
+export type FicheLocale = FicheServeur & { modifieLe?: string };
+
 export class BaseLocale extends Dexie {
-  fiches!: EntityTable<FicheServeur, 'id'>;
+  fiches!: EntityTable<FicheLocale, 'id'>;
   file!: EntityTable<OperationLocale, 'ordre'>;
   conflits!: EntityTable<Conflit, 'id'>;
   meta!: Table<{ cle: string; valeur: unknown }, string>;

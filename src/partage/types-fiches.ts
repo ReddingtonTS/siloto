@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+// La politique de contenu interdit le code généré à la volée, que zod essaie sinon d'utiliser.
+z.config({ jitless: true });
+
 /**
  * Registre des types de fiches. Un nouveau module ajoute ici son schéma :
  * la synchronisation, l'export et la corbeille fonctionnent alors sans autre changement.

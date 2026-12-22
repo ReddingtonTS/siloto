@@ -9,10 +9,12 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --import tsx scripts/dev.ts",
     "build": "tsc --noEmit && vite build",
+    "build:sans-compte": "tsc --noEmit && vite build --mode sans-compte",
     "start": "node --env-file-if-exists=.env --import tsx src/api/serveur-node.ts",
     "types": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:sans-compte": "playwright test -c playwright.sans-compte.config.ts",
     "test:sauvegarde": "bash tests/sauvegarde.sh",
     "db:generer": "drizzle-kit generate",
     "db:migrer": "node --env-file-if-exists=.env --import tsx scripts/migrer.ts",

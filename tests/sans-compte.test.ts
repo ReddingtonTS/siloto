@@ -1,0 +1,76 @@
+import 'fake-indexeddb/auto';
+import { beforeEach, expect, it } from 'vitest';
+import { BaseLocale, lireFiches } from '../src/web/base-locale.ts';
+import { ecrire, purger } from '../src/web/sans-compte/fiches.ts';
+import { creerCopie, reprendreCopie, tableau } from '../src/web/sans-compte/sauvegarde.ts';
+
+let tel: BaseLocale, pc: BaseLocale, n = 0;
+const phrase = 'quatre mots sans lien';
+const creeLe = '2026-12-22T08:00:00.000Z';
+const a = (h: number) => new Date(Date.UTC(2026, 11, 22, h));
+const creer = async (b: BaseLocale, texte: string, h = 8) => {
+  const id = crypto.randomUUID();
+  await ecrire(b, 'idee', id, 'modifier', { texte, creeLe }, a(h));
+  return id;
+};
+
+beforeEach(() => {
+  tel = new BaseLocale(`local-tel${++n}`);
+  pc = new BaseLocale(`local-pc${n}`);
+});
+
+it('reprend une copie chiffrée à l’identique, corbeille et prénom compris', async () => {
+  await tel.meta.put({ cle: 'nom', valeur: 'Camille' });
+  await creer(tel, 'Idée é € 🌾');
+  await ecrire(tel, 'idee', await creer(tel, 'Jetée'), 'supprimer', {}, a(9));
+  const copie = await creerCopie(tel, phrase);
+  expect(copie).not.toContain('Idée');
+  expect(copie).not.toContain('Camille');
+  expect(await reprendreCopie(pc, copie, phrase)).toEqual({ ajoutees: 2, remplacees: 0 });
+  expect(await pc.fiches.toArray()).toEqual(await tel.fiches.toArray());
+  expect((await pc.meta.get('nom'))?.valeur).toBe('Camille');
+  expect(await reprendreCopie(pc, copie, phrase)).toEqual({ ajoutees: 0, remplacees: 0 });
+});
+
+it('garde la version la plus récente et ne supprime rien', async () => {
+  const id = await creer(tel, 'Ancienne'), autre = await creer(tel, 'Départ');
+  const copie = await creerCopie(tel, phrase);
+  await reprendreCopie(pc, copie, phrase);
+  await creer(pc, 'Seulement ici');
+  await ecrire(pc, 'idee', id, 'modifier', { texte: 'Plus récente' }, a(10));
+  await ecrire(tel, 'idee', autre, 'modifier', { texte: 'Arrivée' }, a(11));
+  expect(await reprendreCopie(pc, await creerCopie(tel, phrase), phrase)).toEqual({ ajoutees: 0, remplacees: 1 });
+  expect((await lireFiches(pc, 'idee')).map((f) => f.champs.texte).sort()).toEqual(['Arrivée', 'Plus récente', 'Seulement ici']);
+});
+
+it('ne modifie rien avec une mauvaise phrase, un fichier abîmé ou étranger', async () => {
+  await creer(tel, 'Secrète');
+  const copie = await creerCopie(tel, phrase);
+  const abimee = JSON.parse(copie) as { donnees: string };
+  abimee.donnees = (abimee.donnees[0] === 'A' ? 'B' : 'A') + abimee.donnees.slice(1);
+  await expect(reprendreCopie(pc, copie, 'autre phrase secrète')).rejects.toThrow('Phrase secrète incorrecte');
+  await expect(reprendreCopie(pc, JSON.stringify(abimee), phrase)).rejects.toThrow('fichier abîmé');
+  await expect(reprendreCopie(pc, '{"a":1}', phrase)).rejects.toThrow("n'est pas une copie");
+  expect(await pc.fiches.count()).toBe(0);
+});
+
+it('refuse une copie dont une seule fiche est invalide', async () => {
+  await creer(tel, 'Bonne');
+  await tel.fiches.put({ id: crypto.randomUUID(), type: 'idee', champs: { texte: 'x', lien: 'javascript:alert(1)', creeLe }, versions: {}, rev: 0, purgee: false, supprimeLe: null, modifieLe: creeLe });
+  await expect(reprendreCopie(pc, await creerCopie(tel, phrase), phrase)).rejects.toThrow('ne reconnaît pas');
+  expect(await pc.fiches.count()).toBe(0);
+});
+
+it('vide la corbeille après 30 jours, pas avant', async () => {
+  const id = await creer(tel, 'Jetée');
+  await ecrire(tel, 'idee', id, 'supprimer', {}, a(9));
+  await purger(tel, new Date(a(9).getTime() + 29 * 86_400_000));
+  expect(await tel.fiches.count()).toBe(1);
+  await purger(tel, new Date(a(9).getTime() + 31 * 86_400_000));
+  expect(await tel.fiches.count()).toBe(0);
+});
+
+it('protège le tableau contre les formules', async () => {
+  await creer(tel, '=1+1');
+  expect(await tableau(tel, 'idee')).toContain(`"'=1+1"`);
+});

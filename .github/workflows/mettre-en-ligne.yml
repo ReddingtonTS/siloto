@@ -1,4 +1,4 @@
-name: Mettre en ligne
+name: Version avec comptes (non utilisée)
 # Uniquement à la main, depuis l'onglet Actions.
 on: workflow_dispatch
 permissions:

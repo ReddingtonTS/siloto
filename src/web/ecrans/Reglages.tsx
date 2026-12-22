@@ -38,7 +38,7 @@ function AVerifier({ c }: { c: Conflit }) {
   );
 }
 
-function Theme() {
+export function Theme() {
   const [t, setT] = useState(document.documentElement.dataset.theme ?? 'auto');
   const choisir = (v: string) => {
     setT(v);

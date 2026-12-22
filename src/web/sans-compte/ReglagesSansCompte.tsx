@@ -1,0 +1,29 @@
+import { useState } from 'react';
+import { local, viderAppareil } from '../base-locale.ts';
+import { Theme } from '../ecrans/Reglages.tsx';
+import { FaireCopie, ReprendreCopie } from './Copie.tsx';
+import { remettre, tableau } from './sauvegarde.ts';
+
+export function ReglagesSansCompte({ efface }: { efface: () => void }) {
+  const [confirmer, setConfirmer] = useState(false);
+  return (
+    <main className="page">
+      <div className="tete"><h1>Réglages</h1></div>
+      <section className="section"><h2>Apparence</h2><Theme /></section>
+      <section className="section"><h2>Faire une copie</h2><FaireCopie /></section>
+      <section className="section"><h2>Reprendre une copie</h2><ReprendreCopie /></section>
+      <section className="section"><h2>Tableau pour Excel</h2><div className="carte">
+        <p>Ce fichier n'est pas chiffré et ne remplace pas une copie. Rangez-le dans un endroit sûr.</p>
+        <button type="button" className="bouton" onClick={() => void tableau(local, 'idee').then((t) => remettre(`siloto-idees-${new Date().toLocaleDateString('sv')}.csv`, t, 'text/csv')).catch(() => {})}>Exporter les idées (CSV)</button>
+      </div></section>
+      <section className="section"><h2>Confidentialité</h2><div className="carte">
+        <p>Vos données restent dans le navigateur de cet appareil. Une personne qui déverrouille l'appareil peut les lire. Effacer les données du navigateur efface aussi Siloto.</p>
+        {confirmer && <p className="alerte">Tout sera effacé de cet appareil, définitivement. Seule une copie permettra de retrouver vos données.</p>}
+        <div className="actions">
+          <button type="button" className="bouton" onClick={() => (confirmer ? void viderAppareil(local, true).then(() => { location.hash = '#/'; efface(); }) : setConfirmer(true))}>{confirmer ? 'Confirmer et tout effacer' : 'Effacer Siloto de cet appareil'}</button>
+          {confirmer && <button type="button" className="bouton" onClick={() => setConfirmer(false)}>Annuler</button>}
+        </div>
+      </div></section>
+    </main>
+  );
+}

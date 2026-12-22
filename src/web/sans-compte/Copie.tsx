@@ -1,0 +1,88 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useState, type FormEvent } from 'react';
+import { lireMeta, local } from '../base-locale.ts';
+import { Icone } from '../icones.tsx';
+import { creerCopie, ErreurCopie, remettre, reprendreCopie } from './sauvegarde.ts';
+
+const jour = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const message = (e: unknown) => (e instanceof ErreurCopie ? e.message : 'Une erreur est survenue. Réessayez dans un instant.');
+
+function useCopie() {
+  return useLiveQuery(async () => {
+    const le = await lireMeta<string>(local, 'copieLe');
+    return { le, nouveautes: await local.fiches.filter((f) => !le || (f.modifieLe ?? '') > le).count() };
+  }, []);
+}
+
+/** Sur l'accueil : invite seulement quand il y a du nouveau et que la dernière copie a plus de deux semaines. */
+export function InviteCopie() {
+  const c = useCopie();
+  if (!c) return null;
+  const ancienne = !c.le || Date.now() - Date.parse(c.le) > 14 * 86_400_000;
+  if (!c.nouveautes || !ancienne) return <p className="etat"><Icone nom="coche" taille={18} />Enregistré sur cet appareil</p>;
+  return (
+    <section className="carte">
+      <h2>Garder une copie</h2>
+      <p>Vos données sont seulement sur cet appareil. Une copie dans un fichier vous protège en cas de perte ou de panne.</p>
+      <div><a className="bouton" href="#/reglages">Faire une copie</a></div>
+    </section>
+  );
+}
+
+export function FaireCopie() {
+  const c = useCopie();
+  const [retour, setRetour] = useState('');
+  const [occupe, setOccupe] = useState(false);
+  async function envoi(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = e.currentTarget, d = new FormData(f), phrase = String(d.get('phrase'));
+    if (phrase !== d.get('encore')) return setRetour('Les deux phrases sont différentes.');
+    setRetour('');
+    setOccupe(true);
+    try {
+      const le = new Date().toISOString();
+      await remettre(`siloto-copie-${new Date().toLocaleDateString('sv')}.json`, await creerCopie(local, phrase), 'application/json');
+      await local.meta.put({ cle: 'copieLe', valeur: le });
+      f.reset();
+      setRetour('Copie créée. Rangez-la ailleurs que sur cet appareil.');
+    } catch (x) { setRetour(message(x)); } finally { setOccupe(false); }
+  }
+  return (
+    <form className="carte" onSubmit={(e) => void envoi(e)}>
+      <p>{c?.le ? `Dernière copie : ${jour(c.le)}.` : 'Aucune copie pour le moment.'} Le fichier est chiffré avec votre phrase secrète. <strong>Sans elle, personne ne pourra le rouvrir, pas même vous.</strong></p>
+      <label>Phrase secrète<input name="phrase" type="password" required minLength={12} autoComplete="new-password" /></label>
+      <label>La même phrase, encore une fois<input name="encore" type="password" required autoComplete="new-password" /></label>
+      <p className="discret">Au moins 12 caractères. Plusieurs mots sans lien entre eux conviennent très bien.</p>
+      <button className="bouton principal" disabled={occupe}>{occupe ? 'Chiffrement en cours' : 'Créer la copie'}</button>
+      {retour && <p role="status">{retour}</p>}
+    </form>
+  );
+}
+
+const compte = (n: number, un: string, plusieurs: string) => (n > 1 ? `${n} ${plusieurs}` : `${n} ${un}`);
+
+export function ReprendreCopie({ suite }: { suite?: () => void }) {
+  const [retour, setRetour] = useState('');
+  const [occupe, setOccupe] = useState(false);
+  async function envoi(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = e.currentTarget, d = new FormData(f);
+    setRetour('');
+    setOccupe(true);
+    try {
+      const r = await reprendreCopie(local, await (d.get('fichier') as File).text(), String(d.get('phrase')));
+      f.reset();
+      setRetour(`Copie reprise : ${compte(r.ajoutees, 'élément ajouté', 'éléments ajoutés')}, ${compte(r.remplacees, 'mis à jour', 'mis à jour')}.`);
+      suite?.();
+    } catch (x) { setRetour(message(x)); } finally { setOccupe(false); }
+  }
+  return (
+    <form className="carte" onSubmit={(e) => void envoi(e)}>
+      <p>Les éléments de la copie s'ajoutent à ceux de cet appareil. Si un élément existe des deux côtés, le plus récent est gardé.</p>
+      <label>Fichier de copie<input name="fichier" type="file" accept=".json,application/json" required /></label>
+      <label>Phrase secrète de la copie<input name="phrase" type="password" required autoComplete="off" /></label>
+      <button className="bouton" disabled={occupe}>{occupe ? 'Lecture en cours' : 'Reprendre cette copie'}</button>
+      {retour && <p role="status">{retour}</p>}
+    </form>
+  );
+}
