@@ -49,7 +49,7 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 `src/partage/programme.ts` réunit ce qui est prévu un jour donné : événements ponctuels ou répétés, habitudes quotidiennes, tâches, étapes, paiements et dates. Rien n'y est ajouté d'office.
 
 - Un événement peut porter une quantité, une unité, un sport et un objectif lié. Ces champs sont facultatifs : les événements plus anciens restent valables.
-- Sport (km, minutes, heures, séances) et lecture (versets, pages) : l'avancée se déduit des activités et des repères déjà notés. Elle n'est jamais enregistrée une seconde fois.
+- Sport (km, minutes, heures, séances) et lecture (versets, pages) : l'avancée se déduit des activités, des pages confirmées et des repères déjà notés. Elle n'est jamais enregistrée une seconde fois.
 - Une activité ne remplit qu'une séance prévue. Une lecture se mesure entre deux repères ; sans repère d'avant, la quantité lue reste inconnue.
 - Le reste se note à la main dans une fiche `suivi`, une par événement et par jour. Habitudes, tâches et étapes gardent leur propre coche.
 - L'objectif lié est affiché, jamais modifié.
@@ -66,7 +66,7 @@ Les repères sur les sourates viennent de `quran-meta` (licence MIT). Le texte d
 
 ## Version sans compte
 
-`src/web/sans-compte` remplace le serveur. Les fiches sont vérifiées par les mêmes schémas puis écrites dans IndexedDB, avec leur date de modification. Une copie est un fichier JSON chiffré (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). La reprise réunit les fiches et garde la plus récente.
+`src/web/sans-compte` remplace le serveur. Les fiches sont vérifiées par les mêmes schémas puis écrites dans IndexedDB, avec leur date de modification. Une copie est un fichier JSON chiffré (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). La reprise réunit les fiches et garde la plus récente, sauf pour les pages du Coran, réunies champ par champ (`docs/coran.md`).
 
 Pour passer un jour à la version avec comptes, il faudra écrire la reprise d'une copie vers le serveur. Les identifiants et les schémas sont déjà communs.
 

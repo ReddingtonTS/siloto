@@ -2,7 +2,7 @@ import { agenda, de, NOMS_EVENEMENT, quantite, tombe, type Toutes } from './agen
 import { progres } from './bilans.ts';
 import { rang } from './coran.ts';
 import { echeances } from './finances.ts';
-import { pagesCoran, parcourues } from './lecture-coran.ts';
+import { confirmees, pagesCoran } from './lecture-coran.ts';
 import { bornes, pageDuRang, positionPage } from './mushaf.ts';
 import type { Activite, Avancee, Etape, Evenement, Habitude, Lecture, Mouvement, Objectif, PageCoran, Pointage, Projet, Recurrent, Sport, Suivi, Tache, TypeFiche, Unite } from './types-fiches.ts';
 
@@ -47,17 +47,17 @@ function parSport(prevus: Ev[], activites: Activite[]): Map<string, Fait> {
 
 /**
  * Lecture du jour, mesurée de deux façons, sans jamais les additionner : la plus grande des deux est retenue.
- * Dans le lecteur : les pages différentes parcourues ce jour-là.
- * Avec les repères notés : l'écart entre le dernier repère d'avant et celui du jour, moins les pages déjà parcourues entre-temps.
- * Sans page parcourue ni repère d'avant, ou après un retour en arrière, la quantité lue reste inconnue.
+ * Dans le lecteur : les pages différentes confirmées comme lues pour ce jour-là.
+ * Avec les repères notés : l'écart entre le dernier repère d'avant et celui du jour, moins les pages déjà confirmées entre-temps.
+ * Sans page confirmée ni repère d'avant, ou après un retour en arrière, la quantité lue reste inconnue.
  */
 function parLecture(prevus: Ev[], lectures: Lecture[], pages: PageCoran[], jour: string): Map<string, Fait> {
   const tri = [...lectures].sort((a, b) => a.jour.localeCompare(b.jour) || a.creeLe.localeCompare(b.creeLe));
   const avant = tri.filter((l) => l.jour < jour).at(-1), fin = tri.filter((l) => l.jour === jour).at(-1);
   const r0 = avant && rang(avant.sourate, avant.verset), r1 = fin && rang(fin.sourate, fin.verset), connu = r0 !== undefined && r1 !== undefined && r1 >= r0;
-  const duJour = [...parcourues(pages, jour, jour)].sort((a, b) => a - b);
+  const duJour = [...confirmees(pages, jour, jour)].sort((a, b) => a - b);
   let ici = r0 ?? 0;
-  if (connu && avant!.jour < jour) for (const deja = parcourues(pages, avant!.jour, jour); ici < r1;) {
+  if (connu && avant!.jour < jour) for (const deja = confirmees(pages, avant!.jour, jour); ici < r1;) {
     const p = pageDuRang(ici + 1);
     if (!deja.has(p) || duJour.includes(p) || bornes(p)[1] > r1) break;
     ici = bornes(p)[1];

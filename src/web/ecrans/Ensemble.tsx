@@ -3,6 +3,7 @@ import { agenda, de, joursEntre, type Ligne } from '../../partage/agenda.ts';
 import { pluriel, progres, repartir } from '../../partage/bilans.ts';
 import { rang, sourate } from '../../partage/coran.ts';
 import { situation } from '../../partage/finances.ts';
+import { compte, pageReprise, pagesCoran } from '../../partage/lecture-coran.ts';
 import { passages } from '../../partage/mushaf.ts';
 import { dateDe, decaler, horaires, idFixe, idJour, jourDe, prochaine } from '../../partage/salat.ts';
 import {
@@ -49,7 +50,7 @@ function rempli(b: Bloc, { t, reglage }: Pick<Vue, 't' | 'reglage'>): boolean {
     case 'jour': return true;
     case 'salat': return !!reglage || a('priere');
     case 'finances': return a('mouvement', 'solde', 'recurrent', 'enveloppe');
-    case 'coran': return a('lecture') || de<ReglageCoran>(t, 'reglageCoran').some((r) => r.champs.page);
+    case 'coran': return a('lecture') || pagesCoran(t).some(compte);
     case 'sport': return a('activite') || de<{ genre: string }>(t, 'evenement').some((e) => e.champs.genre === 'sport');
     case 'habitudes': return de<Habitude>(t, 'habitude').some((h) => !h.champs.pause);
     case 'objectifs': return de<Objectif>(t, 'objectif').some((o) => o.champs.statut === 'actif');
@@ -143,15 +144,15 @@ function Finances({ t, taille, aujourdhui }: Vue) {
 
 function Coran({ t }: Vue) {
   const l = derniereLecture(de<Lecture>(t, 'lecture'))[0]?.champs, g = de<ReglageCoran>(t, 'reglageCoran')[0]?.champs;
-  // Le plus récent des deux : la page ouverte dans le lecteur, ou le verset noté.
-  const page = g?.page && (!l || (g.pageLe ?? '') > l.creeLe) ? g.page : null;
+  // La dernière page confirmée, sinon le dernier verset noté.
+  const page = pageReprise(pagesCoran(t), g);
   const p = page ? passages(page)[0]! : { sourate: l!.sourate, de: l!.verset }, r = rang(p.sourate, p.de), s = sourate(p.sourate);
   return (
     <>
       <Motif teinte="religion" />
       <Haut b="coran" titre="Votre lecture" mot="Reprendre" />
       <div className="lecture"><p className="arabe" lang="ar" dir="rtl">{s.arabe}</p><p className="lecture-nom">{s.nom}, {page ? `page ${page}` : `verset ${p.de}`}</p></div>
-      <Juz part={r} mot={page ? 'à la page ouverte' : undefined} />
+      <Juz part={r} mot={page ? 'à la dernière page lue' : undefined} />
     </>
   );
 }
@@ -215,7 +216,7 @@ function Semaine({ t, aujourdhui }: Vue) {
   const jours = Array.from({ length: 7 }, (_, i) => decaler(aujourdhui, i - 6));
   const compter = (type: keyof Tout, f: (c: Record<string, unknown>) => number = () => 1) => { const m = new Map<string, number>(); for (const x of t[type]) { const j = String(x.champs.jour); m.set(j, (m.get(j) ?? 0) + f(x.champs)); } return m; };
   const lignes: [string, Teinte, Map<string, number>, number][] = [
-    ['Prières', 'salat', compter('priere', (c) => PRIERES.filter((p) => c[p]).length), 5], ['Lecture', 'religion', new Map([...compter('lecture'), ...compter('pageCoran', (c) => Number(!!(c.parcourue || c.lue)))].filter(([, n]) => n)), 1], ['Sport', 'sport', compter('activite'), 1],
+    ['Prières', 'salat', compter('priere', (c) => PRIERES.filter((p) => c[p]).length), 5], ['Lecture', 'religion', new Map([...compter('lecture'), ...compter('pageCoran', (c) => Number(!!c.lue))].filter(([, n]) => n)), 1], ['Sport', 'sport', compter('activite'), 1],
     ['Habitudes', 'objectifs', compter('pointage', (c) => Number(!!c.fait)), Math.max(1, t.habitude.length)], ['Proches', 'famille', compter('echange'), 1], ['Sommeil', 'corps', compter('mesure', (c) => Number(c.sommeilMin != null)), 1],
   ];
   const vues = lignes.filter(([, , m]) => jours.some((j) => m.get(j)));

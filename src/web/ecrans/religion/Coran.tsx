@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { nomSourate, rang, SOURATES, sourate, VERSETS } from '../../../partage/coran.ts';
-import { ID_REGLAGE_CORAN, objectifsPages, seances, SECONDES_PARCOURUE, suites } from '../../../partage/lecture-coran.ts';
+import { enAttente, ID_REGLAGE_CORAN, objectifsPages, pageReprise, seances, suites } from '../../../partage/lecture-coran.ts';
 import { nomsPage, pageDuVerset, passages, passagesReunis } from '../../../partage/mushaf.ts';
 import { decaler, idFixe, jourDe } from '../../../partage/salat.ts';
 import type { Lecture, PageCoran, ReglageCoran, SignetCoran, Sourate } from '../../../partage/types-fiches.ts';
@@ -9,12 +9,14 @@ import { saisir, useFiches } from '../../etat.ts';
 import { jourLong, useEditeur, Vide } from '../../formulaire.tsx';
 import { Juz } from '../../decor.tsx';
 import { Icone } from '../../icones.tsx';
+import { ConfirmerPages } from './ConfirmerPages.tsx';
 
 export const derniereLecture = (l: { id: string; champs: Lecture }[]) => [...l].sort((a, b) => b.champs.jour.localeCompare(a.champs.jour) || b.champs.creeLe.localeCompare(a.champs.creeLe));
 
 export function LectureCoran() {
   const lectures = derniereLecture(visibles<Lecture>(useFiches('lecture'))), ici = lectures[0]?.champs;
-  const reglage = visibles<ReglageCoran>(useFiches('reglageCoran'))[0], page = reglage?.champs.page ?? null, vues = visibles<PageCoran>(useFiches('pageCoran')).map((p) => p.champs);
+  const reglage = visibles<ReglageCoran>(useFiches('reglageCoran'))[0], vues = visibles<PageCoran>(useFiches('pageCoran')).map((p) => p.champs), page = pageReprise(vues, reglage?.champs);
+  const attente = enAttente(vues, jourDe(new Date())), [confirmer, setConfirmer] = useState(false);
   const signets = visibles<SignetCoran>(useFiches('signetCoran')).sort((a, b) => a.champs.page - b.champs.page);
   const { rendu, ouvrir, supprimer } = useEditeur();
   const [choisie, setChoisie] = useState<number | null>(null);
@@ -29,13 +31,16 @@ export function LectureCoran() {
       <section className="carte profonde lutrin" aria-label="Où vous en êtes">
         <p className="arabe" lang="ar" dir="rtl">{sourate(page ? passages(page)[0]!.sourate : ici?.sourate ?? 1).arabe}</p>
         <div className="section">
-          {page ? <div><p className="discret">Dernière page ouverte</p><p className="chiffre">Page {page}</p><p className="discret">{nomsPage(page)}</p></div>
+          {page ? <div><p className="discret">Dernière page lue, confirmée par vous</p><p className="chiffre">Page {page}</p><p className="discret">{nomsPage(page)}</p></div>
             : ici ? <div><p className="discret">Vous en êtes à</p><p className="chiffre">{sourate(ici.sourate).nom}, verset {ici.verset}</p></div>
-            : <div><p className="chiffre">Lire le Coran</p><p className="discret">Mushaf de Médine, page par page. Siloto retiendra la dernière page ouverte.</p></div>}
+            : <div><p className="chiffre">Lire le Coran</p><p className="discret">Mushaf de Médine, page par page. Siloto retiendra la dernière page que vous confirmez comme lue.</p></div>}
           {ici && <div><Juz part={rang(ici.sourate, ici.verset)} /><p className="discret">Repère noté le {jourLong(ici.jour)} : {sourate(ici.sourate).nom}, verset {ici.verset}. Verset {rang(ici.sourate, ici.verset).toLocaleString('fr-FR')} sur {VERSETS.toLocaleString('fr-FR')}.</p></div>}
           <div className="actions"><a className="bouton principal" href={`#/lire/${page ?? (ici ? pageDuVerset(ici.sourate, ici.verset) : 1)}`}><Icone nom="livre" taille={20} />{page || ici ? 'Reprendre la lecture' : 'Ouvrir le Coran'}</a></div>
         </div>
       </section>
+      {attente && <section className="carte" aria-label="Pages à confirmer"><p>{attente.pages.length > 1 ? `${attente.pages.length} pages parcourues` : 'Une page parcourue'} {attente.jour === jourDe(new Date()) ? "aujourd'hui" : 'hier'} : {suites(attente.pages)}. {attente.pages.length > 1 ? 'Les avez-vous lues' : "L'avez-vous lue"} ?</p>
+        <div className="actions"><button type="button" className="bouton principal" onClick={() => setConfirmer(true)}>Répondre</button></div></section>}
+      {confirmer && attente && <ConfirmerPages pages={attente.pages.map((p) => ({ jour: attente.jour, page: p }))} plusTard={() => setConfirmer(false)} fermer={() => setConfirmer(false)} suite={() => setConfirmer(false)} />}
       <div className="colonnes moities">
         <Objectifs vues={vues} reglage={reglage} modifier={() => ouvrir({
           type: 'reglageCoran', titre: 'Objectifs de lecture', id: ID_REGLAGE_CORAN, sansDate: true, sansSuppression: true, fiche: reglage,
@@ -71,9 +76,9 @@ function Objectifs({ vues, reglage, modifier }: { vues: PageCoran[]; reglage: { 
   return (
     <section className="section" aria-label="Objectifs de lecture"><div className="ligne"><h2>Objectifs</h2><button type="button" className="bouton" onClick={modifier}>{l.some((o) => o.vise) ? 'Modifier' : 'Fixer un objectif'}</button></div>
       <div className="carte">{l.map((o) => (
-        <div key={o.cle} className="objectif-pages"><p><strong>{o.nom}</strong><span>{o.vise ? `${o.fait} sur ${o.vise} page${o.vise > 1 ? 's' : ''}` : o.fait ? `${o.fait} page${o.fait > 1 ? 's' : ''}` : 'Aucune page parcourue'}</span></p>
+        <div key={o.cle} className="objectif-pages"><p><strong>{o.nom}</strong><span>{o.vise ? `${o.fait} sur ${o.vise} page${o.vise > 1 ? 's' : ''}` : o.fait ? `${o.fait} page${o.fait > 1 ? 's' : ''}` : 'Aucune page confirmée'}</span></p>
           {!!o.vise && <progress max={o.vise} value={Math.min(o.fait, o.vise)} aria-label={`${o.nom}, ${o.fait} sur ${o.vise} pages`} />}</div>))}
-        <p className="discret">Pages différentes, restées affichées au moins {SECONDES_PARCOURUE} secondes ou marquées comme lues. Revenir sur une page ne la compte pas deux fois.</p></div></section>
+        <p className="discret">Pages différentes, que vous avez confirmées comme lues. Revenir sur une page ne la compte pas deux fois.</p></div></section>
   );
 }
 

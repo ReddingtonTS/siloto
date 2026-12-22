@@ -48,12 +48,13 @@ export async function saisir(type: TypeFiche, id: string, action: 'modifier' | '
   attente = setTimeout(() => void lancerSynchro(), 400);
 }
 
-/** Change une fiche d'après son contenu enregistré, et non d'après l'écran, qui peut avoir un instant de retard. */
+/** Change une fiche d'après son contenu enregistré, et non d'après l'écran, qui peut avoir un instant de retard. `null` : rien à changer. */
 let tour: Promise<unknown> = Promise.resolve();
-export function changer(type: TypeFiche, id: string, calculer: (actuel: Champs) => Champs) {
+export function changer(type: TypeFiche, id: string, calculer: (actuel: Champs) => Champs | null) {
   const suite = tour.then(async () => {
     const f = (await lireFiches(local, type)).find((x) => x.id === id);
-    await saisir(type, id, 'modifier', calculer(f?.champs ?? {}));
+    const champs = calculer(f?.champs ?? {});
+    if (champs) await saisir(type, id, 'modifier', champs);
   });
   tour = suite.catch(() => {});
   return suite;

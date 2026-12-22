@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from 'react';
 import { nomSourate, SOURATES, sourate } from '../../../partage/coran.ts';
-import { compte, idPage, idSignet, ID_REGLAGE_CORAN, SECONDES_PARCOURUE } from '../../../partage/lecture-coran.ts';
+import { aConfirmer, idPage, idSignet, ID_REGLAGE_CORAN, pageReprise, SECONDES_PARCOURUE } from '../../../partage/lecture-coran.ts';
 import { nomsPage, PAGES, pageDuVerset, passages } from '../../../partage/mushaf.ts';
 import { jourDe } from '../../../partage/salat.ts';
 import { TRADUCTIONS, type Lecture, type PageCoran, type Papier, type ReglageCoran, type SignetCoran } from '../../../partage/types-fiches.ts';
@@ -11,6 +11,7 @@ import { changer, saisir, useFiches } from '../../etat.ts';
 import { jourLong } from '../../formulaire.tsx';
 import { Icone } from '../../icones.tsx';
 import { derniereLecture } from './Coran.tsx';
+import { ConfirmerPages, repondre } from './ConfirmerPages.tsx';
 import { PageMushaf } from './PageMushaf.tsx';
 import '../../style/lecteur.css';
 
@@ -24,22 +25,26 @@ const regler = (r: Partial<ReglageCoran>) => void changer('reglageCoran', ID_REG
 const mo = (o: number) => `${Math.round(o / 1e6)} Mo`;
 
 export default function Lecteur({ adresse }: { adresse: string | undefined }) {
-  const reglages = useFiches('reglageCoran'), lectures = useFiches('lecture');
-  if (!reglages || !lectures) return <div className="lecteur" />;
+  const reglages = useFiches('reglageCoran'), lectures = useFiches('lecture'), pages = useFiches('pageCoran');
+  if (!reglages || !lectures || !pages) return <div className="lecteur" />;
   const r = visibles<ReglageCoran>(reglages)[0]?.champs ?? {}, repere = derniereLecture(visibles<Lecture>(lectures))[0]?.champs;
-  const depart = valide(Number(adresse)) ? Number(adresse) : r.page ?? (repere ? pageDuVerset(repere.sourate, repere.verset) : 1);
-  return <Livre depart={depart} demandee={valide(Number(adresse)) ? Number(adresse) : null} r={r} />;
+  const reprise = pageReprise(visibles<PageCoran>(pages).map((p) => p.champs), r) ?? (repere ? pageDuVerset(repere.sourate, repere.verset) : null);
+  return <Livre depart={valide(Number(adresse)) ? Number(adresse) : reprise ?? 1} reprise={reprise} demandee={valide(Number(adresse)) ? Number(adresse) : null} r={r} />;
 }
 
-function Livre({ depart, demandee, r }: { depart: number; demandee: number | null; r: Partial<ReglageCoran> }) {
-  const [page, setPage] = useState(depart), [boite, setBoite] = useState<'index' | 'reglages' | null>(null);
+function Livre({ depart, reprise, demandee, r }: { depart: number; reprise: number | null; demandee: number | null; r: Partial<ReglageCoran> }) {
+  const [page, setPage] = useState(depart), [boite, setBoite] = useState<'index' | 'reglages' | 'confirmer' | null>(null);
   const papier = r.papier ?? 'ivoire', zoom = r.zoom ?? 100;
   const signets = visibles<SignetCoran>(useFiches('signetCoran')), signet = signets.find((s) => s.champs.page === page);
   const jour = jourDe(new Date()), vues = visibles<PageCoran>(useFiches('pageCoran')), ici = vues.find((v) => v.champs.jour === jour && v.champs.page === page)?.champs;
   const aller = useCallback((n: number) => { if (valide(n)) setPage(n); }, []);
   useEffect(() => { if (demandee) setPage(demandee); }, [demandee]);
   useEffect(() => { history.replaceState(history.state, '', `#/lire/${page}`); }, [page]);
-  useSuivi(page);
+  // Les pages parcourues depuis l'ouverture du lecteur : ce sont elles que l'on propose de confirmer en partant.
+  const [seance, setSeance] = useState<{ jour: string; page: number }[]>([]);
+  useSuivi(page, !boite, useCallback((j: string, p: number) => setSeance((l) => (l.some((x) => x.jour === j && x.page === p) ? l : [...l, { jour: j, page: p }])), []));
+  const restantes = seance.filter((x) => vues.some((v) => v.champs.jour === x.jour && v.champs.page === x.page && aConfirmer(v.champs)));
+  const partir = () => { location.hash = '#/religion/coran'; };
 
   const suivante = page < PAGES ? () => aller(page + 1) : undefined, precedente = page > 1 ? () => aller(page - 1) : undefined;
   useEffect(() => {
@@ -55,7 +60,7 @@ function Livre({ depart, demandee, r }: { depart: number; demandee: number | nul
   return (
     <main className="lecteur" data-papier={papier} style={{ '--zoom': zoom / 100, '--lumiere': (r.luminosite ?? 100) / 100 } as CSSProperties}>
       <header>
-        <a className="rond nu" href="#/religion/coran" aria-label="Quitter le lecteur"><Icone nom="avant" taille={26} /></a>
+        <a className="rond nu" href="#/religion/coran" aria-label="Quitter le lecteur" onClick={(e) => { if (restantes.length) { e.preventDefault(); setBoite('confirmer'); } }}><Icone nom="avant" taille={26} /></a>
         <div><h1>Lecture du Coran</h1><p>{nomsPage(page)}</p></div>
         <button type="button" className="rond nu" aria-pressed={!!signet} aria-label={signet ? `Retirer le signet de la page ${page}` : `Poser un signet à la page ${page}`} onClick={basculerSignet}><Icone nom={signet ? 'signetPose' : 'signet'} taille={26} /></button>
       </header>
@@ -68,41 +73,39 @@ function Livre({ depart, demandee, r }: { depart: number; demandee: number | nul
           <button type="button" className="tourner" disabled={!precedente} onClick={precedente} aria-label="Page précédente"><Icone nom="apres" taille={26} /><small>Précédente</small></button>
           <button type="button" className="rond nu" aria-label="Réglages de lecture" onClick={() => setBoite('reglages')}><Icone nom="roue" taille={26} /></button>
         </div>
-        <button type="button" className="etat-page" aria-pressed={!!ici?.lue} onClick={() => void changer('pageCoran', idPage(jour, page), (x) => ({ ...(x.jour ? {} : { jour, page, creeLe: new Date().toISOString() }), lue: !x.lue }))}>
-          <span>{ici?.lue ? 'Page lue, selon vous' : ici && compte(ici) ? "Page parcourue aujourd'hui" : 'Marquer cette page comme lue'}</span><Icone nom="valide" taille={24} />
+        <button type="button" className="etat-page" aria-pressed={!!ici?.lue} onClick={() => void repondre([{ jour, page }], !ici?.lue)}>
+          <span>{ici?.lue ? 'Page lue, selon vous' : ici?.parcourue ? 'Page parcourue. La marquer comme lue' : 'Marquer cette page comme lue'}</span><Icone nom="valide" taille={24} />
         </button>
       </footer>
-      {boite === 'index' && <Index page={page} signets={signets.map((s) => s.champs)} aller={(n) => { aller(n); setBoite(null); }} fermer={() => setBoite(null)} />}
+      {boite === 'index' && <Index page={page} reprise={reprise} signets={signets.map((s) => s.champs)} aller={(n) => { aller(n); setBoite(null); }} fermer={() => setBoite(null)} />}
       {boite === 'reglages' && <Reglages r={r} fermer={() => setBoite(null)} />}
+      {boite === 'confirmer' && <ConfirmerPages pages={restantes} plusTard={partir} fermer={() => setBoite(null)} suite={partir} />}
     </main>
   );
 }
 
-/** Retient la page ouverte, puis, selon le temps d'affichage réel, la note comme consultée et comme parcourue. */
-function useSuivi(page: number) {
-  const aRetenir = useRef<number | null>(null);
-  useEffect(() => {
-    // Feuilleter vite n'enregistre que la page où l'on s'arrête, mais quitter aussitôt ne perd rien.
-    const retenir = () => { if (aRetenir.current === null) return; regler({ page: aRetenir.current, pageLe: new Date().toISOString() }); aRetenir.current = null; };
-    aRetenir.current = page;
-    const attente = setTimeout(retenir, 350);
-    document.addEventListener('visibilitychange', retenir);
-    return () => { clearTimeout(attente); document.removeEventListener('visibilitychange', retenir); };
-  }, [page]);
-  useEffect(() => () => { if (aRetenir.current !== null) regler({ page: aRetenir.current, pageLe: new Date().toISOString() }); }, []);
+/**
+ * Note la page comme consultée, puis comme parcourue, selon le temps d'affichage réel. Rien ici ne touche à la reprise :
+ * naviguer et chercher restent libres. Le temps s'arrête quand une fenêtre couvre la page.
+ */
+function useSuivi(page: number, visible: boolean, surParcourue: (jour: string, page: number) => void) {
+  const vue = useRef(visible);
+  vue.current = visible;
   useEffect(() => {
     let secondes = 0;
     const t = setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== 'visible' || !vue.current) return;
       secondes++;
       const parcourue = secondes >= SECONDES_PARCOURUE;
       if (secondes !== SECONDES_CONSULTEE && !parcourue) return;
       const jour = jourDe(new Date());
-      void changer('pageCoran', idPage(jour, page), (x) => ({ ...(x.jour ? {} : { jour, page, creeLe: new Date().toISOString() }), ...(parcourue ? { parcourue: true } : {}) }));
+      // Une fiche déjà à jour n'est pas réécrite : elle garderait une date de modification trompeuse dans les copies.
+      void changer('pageCoran', idPage(jour, page), (x) => (x.jour && (!parcourue || x.parcourue) ? null : { ...(x.jour ? {} : { jour, page, creeLe: new Date().toISOString() }), ...(parcourue ? { parcourue: true } : {}) }))
+        .then(() => { if (parcourue) surParcourue(jour, page); });
       if (parcourue) clearInterval(t);
     }, 1000);
     return () => clearInterval(t);
-  }, [page]);
+  }, [page, surParcourue]);
 }
 
 /** Une page à la fois. Les voisines attendent hors de l'écran, prêtes à glisser. */
@@ -151,7 +154,7 @@ function Pages({ page, aller, r }: { page: number; aller: (n: number) => void; r
   );
 }
 
-function Index({ page, signets, aller, fermer }: { page: number; signets: SignetCoran[]; aller: (n: number) => void; fermer: () => void }) {
+function Index({ page, reprise, signets, aller, fermer }: { page: number; reprise: number | null; signets: SignetCoran[]; aller: (n: number) => void; fermer: () => void }) {
   const [partie, setPartie] = useState<'sourates' | 'verset' | 'signets'>('sourates'), [cherche, setCherche] = useState('');
   const [s, setS] = useState(() => passages(page)[0]!.sourate), [erreur, setErreur] = useState('');
   const vues = useMemo(() => { const q = plat(cherche.trim()); return SOURATES.filter((x) => plat(`${x.numero} ${x.nom} ${x.francais}`).includes(q) || x.arabe.includes(cherche.trim())); }, [cherche]);
@@ -159,6 +162,7 @@ function Index({ page, signets, aller, fermer }: { page: number; signets: Signet
   return (
     <Boite titre="Aller à" fermer={fermer}>
       <div className="index-coran">
+        {reprise && reprise !== page && <button type="button" className="bouton" onClick={() => aller(reprise)}>Revenir à ma lecture, page {reprise}</button>}
         <div className="choix" role="group" aria-label="Chercher par">{([['sourates', 'Sourate'], ['verset', 'Verset ou page'], ['signets', 'Signets']] as const).map(([k, n]) => <button type="button" key={k} aria-pressed={partie === k} onClick={() => { setPartie(k); setErreur(''); }}>{n}</button>)}</div>
         {partie === 'sourates' && <><input type="search" aria-label="Rechercher une sourate" placeholder="Nom ou numéro" value={cherche} onChange={(e) => setCherche(e.target.value)} />
           <ul className="liste-sourates">{vues.map((x) => { const p = pageDuVerset(x.numero, 1); return <li key={x.numero}><button type="button" className="fiche" onClick={() => aller(p)}><span className="tuile">{x.numero}</span><span><strong>{x.nom}</strong><span className="discret">{x.francais}, page {p}</span></span><span className="arabe" lang="ar" dir="rtl">{x.arabe}</span></button></li>; })}</ul>

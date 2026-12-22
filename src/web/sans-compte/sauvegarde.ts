@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { TYPES_FICHES, verifierFiche, type TypeFiche } from '../../partage/types-fiches.ts';
+import { TYPES_FICHES, verifierFiche, type Champs, type TypeFiche } from '../../partage/types-fiches.ts';
 import { lireMeta, type BaseLocale } from '../base-locale.ts';
 
 /** Message destiné à la personne. */
@@ -44,6 +44,16 @@ export async function creerCopie(b: BaseLocale, phrase: string): Promise<string>
   return JSON.stringify({ format: 'siloto-copie', version: 1, iterations: ITERATIONS, sel: versBase64(sel), iv: versBase64(iv), donnees: versBase64(new Uint8Array(donnees)) });
 }
 
+/**
+ * Une page du Coran vue le même jour sur deux appareils : la confirmation d'un côté ne doit pas disparaître parce que
+ * la page a seulement été rouverte de l'autre. Entre deux réponses contraires, la plus récente est gardée.
+ */
+function reunirPages(ancienne: Champs, recente: Champs): Champs {
+  const lue = recente.lue ?? ancienne.lue, creeLe = [ancienne.creeLe, recente.creeLe].map(String).sort()[0];
+  return { ...recente, creeLe, ...(ancienne.parcourue || recente.parcourue ? { parcourue: true } : {}), ...(lue === undefined ? {} : { lue }) };
+}
+const memes = (a: Champs, b: Champs) => { const c = Object.keys({ ...a, ...b }); return c.every((k) => a[k] === b[k]); };
+
 /** Réunit la copie et l'appareil. Pour une même fiche, la version modifiée en dernier est gardée. Tout ou rien. */
 export async function reprendreCopie(b: BaseLocale, texte: string, phrase: string) {
   if (texte.length > OCTETS_MAX) throw new ErreurCopie('Ce fichier est trop volumineux pour être une copie de Siloto.');
@@ -72,7 +82,15 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
   await b.transaction('rw', b.fiches, b.meta, b.fichiers, async () => {
     for (const f of contenu.data.fiches) {
       const ici = await b.fiches.get(f.id);
-      if (ici && (ici.modifieLe ?? '') >= f.modifieLe) continue;
+      const garder = !!ici && (ici.modifieLe ?? '') >= f.modifieLe;
+      if (ici && f.type === 'pageCoran' && ici.type === 'pageCoran' && !ici.supprimeLe && !f.supprimeLe) {
+        const champs = garder ? reunirPages(f.champs, ici.champs) : reunirPages(ici.champs, f.champs);
+        if (memes(champs, ici.champs)) continue;
+        remplacees++;
+        await b.fiches.put({ ...ici, champs, modifieLe: garder ? ici.modifieLe! : f.modifieLe });
+        continue;
+      }
+      if (garder) continue;
       if (ici) remplacees++; else ajoutees++;
       await b.fiches.put({ ...f, versions: {}, rev: 0, purgee: false });
     }

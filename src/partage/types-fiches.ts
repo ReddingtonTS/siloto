@@ -169,9 +169,9 @@ const sourate = z.strictObject({ numero: z.number().int().min(1).max(114), etat:
 /** Pages du Mushaf affichées un jour donné : une fiche par page et par jour, donc jamais comptée deux fois. */
 const pageCoran = z.strictObject({
   jour, page: z.number().int().min(1).max(604),
-  /** Restée affichée assez longtemps pour compter dans l'objectif. Siloto ne sait pas si elle a été lue. */
+  /** Restée affichée assez longtemps pour être proposée à la confirmation. Siloto ne sait pas si elle a été lue. */
   parcourue: z.boolean().optional(),
-  /** Indiquée comme lue par la personne, et par elle seule. */
+  /** Réponse de la personne, et d'elle seule : lue, ou pas lue. Absente : pas de réponse. */
   lue: z.boolean().optional(),
   creeLe: cree,
 });
@@ -179,7 +179,7 @@ const signetCoran = z.strictObject({ page: z.number().int().min(1).max(604), cre
 export const PAPIERS = ['ivoire', 'blanc', 'sepia', 'nuit'] as const;
 export const TRADUCTIONS = ['french_rashid', 'french_hameedullah'] as const;
 const pagesVisees = z.number().int().min(1).max(604).nullable().optional();
-/** Réglages du lecteur et dernière page ouverte. */
+/** Réglages du lecteur. `page` et `pageLe` : dernière page confirmée comme lue (dernière page ouverte dans les premières versions, voir `pageReprise`). */
 const reglageCoran = z.strictObject({
   page: z.number().int().min(1).max(604).nullable().optional(), pageLe: cree.nullable().optional(),
   papier: z.enum(PAPIERS).nullable().optional(), zoom: z.number().int().min(100).max(300).nullable().optional(), luminosite: z.number().int().min(40).max(100).nullable().optional(),

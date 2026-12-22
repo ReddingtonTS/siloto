@@ -59,7 +59,13 @@ test('lecteur : tourner, chercher, reprendre, puis suivre le programme', async (
     await expect(feuille(page, 100)).toBeVisible();
   });
 
-  await test.step('réglages et dernière page retrouvés après fermeture', async () => {
+  await test.step('réglages et dernière page confirmée retrouvés après fermeture', async () => {
+    await page.getByRole('button', { name: 'Marquer cette page comme lue' }).click();
+    await expect(page.getByText('Page lue, selon vous')).toBeVisible();
+    // Chercher ailleurs ne déplace pas la lecture.
+    await page.getByRole('button', { name: /^Aller à une sourate/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /Al Kahf/ }).click();
+    await expect(feuille(page, 293)).toBeVisible();
     await page.getByRole('button', { name: 'Réglages de lecture' }).click();
     await page.getByRole('button', { name: 'Nuit' }).click();
     await page.getByRole('button', { name: 'Agrandir' }).click();
@@ -91,16 +97,26 @@ test('lecteur : tourner, chercher, reprendre, puis suivre le programme', async (
     await expect(boite).toHaveCount(0);
     await aller(page, 'Accueil');
     const ligne = page.getByRole('region', { name: 'Programme du jour' }).getByRole('listitem').filter({ hasText: 'Lecture du matin' });
-    await expect(ligne).toContainText('2 pages');
+    await expect(ligne).toContainText('1 sur 2 pages');
     await ligne.getByRole('link').click();
     await expect(feuille(page, 100)).toBeVisible();
-    await expect(page.getByText("Page parcourue aujourd'hui")).toBeVisible({ timeout: 15_000 });
     await page.getByRole('button', { name: 'Page suivante' }).click();
-    await page.getByRole('button', { name: 'Marquer cette page comme lue' }).click();
-    await expect(page.getByText('Page lue, selon vous')).toBeVisible();
+    await expect(page.getByText('Page parcourue.')).toBeVisible({ timeout: 15_000 });
+    const question = page.getByRole('dialog', { name: 'Avez-vous lu cette page ?' }), reprise = page.getByRole('region', { name: 'Où vous en êtes' });
     await page.getByRole('link', { name: 'Quitter le lecteur' }).click();
+    await question.getByRole('button', { name: 'Plus tard' }).click();
+    // Sans réponse, ni la reprise ni l'objectif n'avancent.
+    await expect(reprise).toContainText('Page 100');
+    await expect(page.getByRole('region', { name: 'Objectifs de lecture' })).toContainText('1 page');
+    await aller(page, 'Accueil');
+    await expect(ligne).toContainText('1 sur 2 pages');
+    await page.evaluate(() => { location.hash = '#/religion/coran'; });
+    await page.getByRole('region', { name: 'Pages à confirmer' }).getByRole('button', { name: 'Répondre' }).click();
+    await question.getByRole('button', { name: 'Confirmer la page' }).click();
+    await expect(reprise).toContainText('Page 101');
+    await expect(page.getByRole('region', { name: 'Pages à confirmer' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Historique de lecture' })).toContainText('2 pages parcourues : 100, 101');
-    await expect(page.getByRole('region', { name: 'Historique de lecture' })).toContainText('1 page marquée comme lue : 101');
+    await expect(page.getByRole('region', { name: 'Historique de lecture' })).toContainText('2 pages marquées comme lues : 100, 101');
     await page.getByRole('button', { name: 'Fixer un objectif' }).click();
     await page.getByLabel('Par jour').fill('5');
     await boite.getByRole('button', { name: 'Enregistrer', exact: true }).click();
@@ -130,6 +146,71 @@ test('lecteur : tourner, chercher, reprendre, puis suivre le programme', async (
     expect(autre.problemes).toEqual([]);
   });
 
+  await contexte.close();
+  expect(problemes).toEqual([]);
+});
+
+test('lecteur : une seule question en partant, et rien ne compte sans réponse', async ({ browser }) => {
+  const { page, contexte, problemes } = await commencer(browser);
+  await page.clock.install({ time: new Date('2026-12-22T09:00:00Z') });
+  await page.reload();
+  const reprise = page.getByRole('region', { name: 'Où vous en êtes' }), objectifs = page.getByRole('region', { name: 'Objectifs de lecture' }), historique = page.getByRole('region', { name: 'Historique de lecture' });
+  const quitter = () => page.getByRole('link', { name: 'Quitter le lecteur' }).click(), etat = page.locator('.etat-page');
+  await ouvrirPage(page, 12);
+
+  // Une fenêtre ouverte arrête le temps.
+  await page.getByRole('button', { name: 'Réglages de lecture' }).click();
+  await page.clock.runFor(30_000);
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await expect(etat).toContainText('Marquer cette page');
+  for (const n of [12, 13, 14]) {
+    await expect(feuille(page, n)).toBeVisible();
+    await page.clock.runFor(11_000);
+    await expect(etat).toContainText('Page parcourue.');
+    await page.getByRole('button', { name: 'Page suivante' }).click();
+  }
+  await page.clock.runFor(3_000);
+  await quitter();
+  const question = page.getByRole('dialog', { name: 'Avez-vous lu ces pages ?' });
+  await expect(question).toContainText('3 pages parcourues : 12 à 14');
+  // Fermer la question laisse dans le lecteur.
+  await question.getByRole('button', { name: 'Fermer' }).click();
+  await expect(feuille(page, 15)).toBeVisible();
+  await quitter();
+  await question.getByRole('button', { name: 'Choisir' }).click();
+  await question.getByRole('checkbox', { name: /Page 14/ }).uncheck();
+  await expect(question).toContainText('Vous reprendrez à la page 13');
+  await photo(page, 'c3-confirmer');
+  await question.getByRole('button', { name: 'Confirmer les 2 pages' }).click();
+  await expect(reprise).toContainText('Page 13');
+  await expect(objectifs).toContainText('2 pages');
+  await expect(historique).toContainText('2 pages marquées comme lues : 12, 13');
+  await expect(historique).toContainText('1 page seulement consultée : 15');
+  // La page écartée a eu sa réponse : la question ne revient pas.
+  await expect(page.getByRole('region', { name: 'Pages à confirmer' })).toHaveCount(0);
+
+  // Naviguer, chercher et partir sans confirmer : la position ne bouge pas, même après un rechargement.
+  await ouvrirPage(page, 440);
+  await page.clock.runFor(11_000);
+  await expect(etat).toContainText('Page parcourue.');
+  await page.goBack();
+  await page.reload();
+  await page.evaluate(() => { location.hash = '#/lire'; });
+  await expect(feuille(page, 13)).toBeVisible();
+  // Rouvrir une page déjà lue ne la recompte pas et ne déplace rien.
+  await ouvrirPage(page, 12);
+  await page.clock.runFor(11_000);
+  await quitter();
+  await expect(reprise).toContainText('Page 13');
+  await expect(objectifs).toContainText('2 pages');
+  await expect(page.getByRole('region', { name: 'Pages à confirmer' })).toContainText("Une page parcourue aujourd'hui : 440");
+  // Annuler la dernière confirmation ramène à la précédente.
+  await ouvrirPage(page, 13);
+  await etat.click();
+  await expect(etat).toHaveAttribute('aria-pressed', 'false');
+  await quitter();
+  await expect(reprise).toContainText('Page 12');
+  await expect(objectifs).toContainText('1 page');
   await contexte.close();
   expect(problemes).toEqual([]);
 });

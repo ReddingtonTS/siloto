@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { lireMeta, local } from '../base-locale.ts';
 import { Icone } from '../icones.tsx';
 import { creerCopie, ErreurCopie, remettre, reprendreCopie } from './sauvegarde.ts';
@@ -32,6 +32,14 @@ export function InviteCopie() {
   );
 }
 
+/** Ce que le navigateur a répondu à la demande de protection, faite à chaque ouverture (`useSynchroAutomatique`). */
+function Protection() {
+  const [etat, setEtat] = useState<boolean | null>(null);
+  useEffect(() => { void navigator.storage?.persisted?.().then(setEtat, () => {}); }, []);
+  if (etat === null) return null;
+  return <p className="discret">{etat ? 'Votre navigateur protège les données de Siloto : il ne les effacera pas de lui-même.' : "Votre navigateur n'a pas accordé la protection des données. S'il manque de place, il pourrait les effacer. Installer Siloto sur l'écran d'accueil aide souvent, et une copie reste la sécurité la plus sûre."}</p>;
+}
+
 export function FaireCopie() {
   const c = useCopie();
   const [retour, setRetour] = useState('');
@@ -53,6 +61,7 @@ export function FaireCopie() {
   return (
     <form className="carte" onSubmit={(e) => void envoi(e)}>
       <p>{c?.le ? `Dernière copie : ${jour(c.le)}.` : 'Aucune copie pour le moment.'} Le fichier est chiffré avec votre phrase secrète. <strong>Sans elle, personne ne pourra le rouvrir, pas même vous.</strong></p>
+      <Protection />
       <p className="discret">Vos documents sont compris. Ils gardent en plus la phrase du coffre-fort.</p>
       <label>Phrase secrète<input name="phrase" type="password" required minLength={12} autoComplete="new-password" /></label>
       <label>La même phrase, encore une fois<input name="encore" type="password" required autoComplete="new-password" /></label>

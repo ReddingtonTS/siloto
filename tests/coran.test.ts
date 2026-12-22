@@ -4,7 +4,7 @@ import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import type { Toutes } from '../src/partage/agenda.ts';
 import { rang, SOURATES, VERSETS } from '../src/partage/coran.ts';
-import { idPage, idSignet, objectifsPages, seances, suites } from '../src/partage/lecture-coran.ts';
+import { aConfirmer, enAttente, idPage, idSignet, objectifsPages, pageReprise, seances, suites } from '../src/partage/lecture-coran.ts';
 import { bornes, pageDuRang, pageDuVerset, PAGES, passages, passagesReunis, positionPage, versetDuRang } from '../src/partage/mushaf.ts';
 import { avancement, programme } from '../src/partage/programme.ts';
 import { verifierFiche, type PageCoran } from '../src/partage/types-fiches.ts';
@@ -54,13 +54,13 @@ it('la pagination couvre chaque verset une seule fois', () => {
 });
 
 const J = '2026-12-22', creeLe = '2026-12-22T08:00:00Z';
-const vue = (page: number, jour = J, plus: Partial<PageCoran> = { parcourue: true }): PageCoran => ({ jour, page, creeLe, ...plus });
+const vue = (page: number, jour = J, plus: Partial<PageCoran> = { parcourue: true, lue: true }): PageCoran => ({ jour, page, creeLe, ...plus });
 const mettre = (l: PageCoran[]) => l.map((champs) => ({ id: idPage(champs.jour, champs.page), champs }));
 
 it('distingue consultée, parcourue et lue, sans double compte', () => {
-  const l = [vue(12), vue(13), vue(14, J, {}), vue(15, J, { lue: true }), vue(12, '2026-12-21'), vue(20, '2026-12-01'), vue(12, '2026-12-01')];
+  const l = [vue(12), vue(13), vue(14, J, {}), vue(15, J, { lue: true }), vue(16, J, { parcourue: true }), vue(12, '2026-12-21'), vue(20, '2026-12-01'), vue(12, '2026-12-01')];
   expect(objectifsPages(l, { objectifJour: 5, objectifMois: 100 }, J).map((o) => [o.vise, o.fait])).toEqual([[5, 3], [null, 3], [100, 4]]);
-  expect(seances(l)[0]).toEqual({ jour: J, parcourues: [12, 13, 15], consultees: [14], lues: [15] });
+  expect(seances(l)[0]).toEqual({ jour: J, parcourues: [12, 13, 15, 16], consultees: [14], lues: [12, 13, 15] });
   expect(suites([12, 13, 14, 20, 30, 31])).toBe('12 à 14, 20, 30, 31');
   for (const p of l) expect(verifierFiche('pageCoran', p).ok).toBe(true);
   expect(verifierFiche('pageCoran', vue(605)).ok).toBe(false);
@@ -69,10 +69,31 @@ it('distingue consultée, parcourue et lue, sans double compte', () => {
   expect(idSignet(3)).not.toBe(idPage(J, 3));
 });
 
-it('le programme du jour avance avec les pages parcourues', () => {
+it('reprend à la dernière page confirmée, jamais à une page seulement ouverte', () => {
+  const l = [vue(12), vue(13), vue(300, J, { parcourue: true }), vue(400, J, {})], r = (page: number, pageLe: string) => ({ page, pageLe });
+  expect(pageReprise([vue(300, J, { parcourue: true })], r(300, creeLe))).toBeNull();
+  expect(pageReprise(l, r(12, creeLe))).toBe(12);
+  // Réglage écrit par une première version : la page ouverte n'a pas été confirmée.
+  expect(pageReprise(l, r(300, creeLe))).toBe(13);
+  expect(pageReprise(l, { page: null, pageLe: null })).toBe(13);
+  // Une copie apporte une confirmation d'un jour plus récent que celle retenue ici.
+  expect(pageReprise([vue(12, '2026-12-20'), vue(40)], r(12, '2026-12-20T08:00:00Z'))).toBe(40);
+  // Une page d'hier confirmée ce matin est bien la dernière confirmée.
+  expect(pageReprise([vue(12, '2026-12-21'), vue(9, '2026-12-20')], r(12, creeLe))).toBe(12);
+});
+
+it('ne propose à la confirmation que les pages parcourues sans réponse, aujourd’hui ou hier', () => {
+  const sans = { parcourue: true };
+  expect([sans, { parcourue: true, lue: false }, { parcourue: true, lue: true }, {}].map((x) => aConfirmer(vue(1, J, x)))).toEqual([true, false, false, false]);
+  expect(enAttente([vue(16, J, sans), vue(12, J, sans), vue(13, J, {}), vue(3, '2026-12-21', sans)], J)).toEqual({ jour: J, pages: [12, 16] });
+  expect(enAttente([vue(3, '2026-12-21', sans)], J)).toEqual({ jour: '2026-12-21', pages: [3] });
+  expect(enAttente([vue(3, '2026-12-20', sans)], J)).toBeNull();
+});
+
+it('le programme du jour avance avec les pages confirmées', () => {
   const ev = (id: string, quantite: number | null, unite: 'pages' | 'versets' | null = 'pages') => ({ id, champs: { titre: id, jour: J, genre: 'coran', repetition: 'jamais', quantite, unite, creeLe } });
   const lire = (t: Toutes) => programme(t, J).map((p) => [p.id, avancement(p), p.etat, p.page]);
-  expect(lire({ evenement: [ev('a', 5)], pageCoran: mettre([vue(9, J, {}), vue(9, '2026-12-21')]) })).toEqual([['a', '5 pages', 'aFaire', 'lire']]);
+  expect(lire({ evenement: [ev('a', 5)], pageCoran: mettre([vue(9, J, {}), vue(10, J, { parcourue: true }), vue(9, '2026-12-21')]) })).toEqual([['a', '5 pages', 'aFaire', 'lire']]);
   expect(lire({ evenement: [ev('a', 5)], pageCoran: mettre([vue(3), vue(4), vue(5)]) })).toEqual([['a', '3 sur 5 pages', 'enCours', 'lire']]);
   expect(lire({ evenement: [ev('a', 2), ev('b', 2)], pageCoran: mettre([vue(3), vue(4), vue(5)]) }).map((x) => x[1])).toEqual(['2 sur 2 pages', '1 sur 2 pages']);
   expect(lire({ evenement: [ev('a', 20, 'versets')], pageCoran: mettre([vue(1), vue(2)]) })[0]![1]).toBe('12 sur 20 versets');

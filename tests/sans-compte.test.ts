@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, expect, it } from 'vitest';
+import { idPage } from '../src/partage/lecture-coran.ts';
 import { BaseLocale, lireFiches } from '../src/web/base-locale.ts';
 import { ecrire, purger } from '../src/web/sans-compte/fiches.ts';
 import { creerCopie, reprendreCopie, tableau } from '../src/web/sans-compte/sauvegarde.ts';
@@ -74,3 +75,23 @@ it('protège le tableau contre les formules', async () => {
   await creer(tel, '=1+1');
   expect(await tableau(tel, 'idee')).toContain(`"'=1+1"`);
 });
+
+it('une page confirmée ne redevient pas « seulement ouverte » après une reprise', async () => {
+  const jour = '2026-12-22', page = 12, id = idPage(jour, page), noter = (b: BaseLocale, champs: object, h: number) => ecrire(b, 'pageCoran', id, 'modifier', { jour, page, creeLe, ...champs }, a(h));
+  const lire = async (b: BaseLocale) => (await lireFiches(b, 'pageCoran'))[0]!.champs;
+  await noter(tel, { parcourue: true, lue: true }, 9);
+  await noter(pc, {}, 11);
+  const duTel = await creerCopie(tel, phrase), duPc = await creerCopie(pc, phrase);
+  // Dans les deux sens, la confirmation reste, et une seconde reprise ne change plus rien.
+  expect(await reprendreCopie(pc, duTel, phrase)).toEqual({ ajoutees: 0, remplacees: 1 });
+  expect(await lire(pc)).toEqual({ jour, page, creeLe, parcourue: true, lue: true });
+  expect(await reprendreCopie(pc, duTel, phrase)).toEqual({ ajoutees: 0, remplacees: 0 });
+  await reprendreCopie(tel, duPc, phrase);
+  expect(await lire(tel)).toEqual({ jour, page, creeLe, parcourue: true, lue: true });
+  // Une confirmation retirée ensuite reste retirée.
+  await noter(pc, { lue: false }, 12);
+  await reprendreCopie(pc, duTel, phrase);
+  expect((await lire(pc)).lue).toBe(false);
+  await reprendreCopie(tel, await creerCopie(pc, phrase), phrase);
+  expect((await lire(tel)).lue).toBe(false);
+}, 20_000);

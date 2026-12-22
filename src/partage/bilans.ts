@@ -1,7 +1,7 @@
 import { de, joursEntre, type Toutes } from './agenda.ts';
 import { nomSourate, rang } from './coran.ts';
 import { decalerMois } from './finances.ts';
-import { pagesCoran, parcourues } from './lecture-coran.ts';
+import { confirmees, pagesCoran } from './lecture-coran.ts';
 import { aLaMosquee, decaler, jourDe } from './salat.ts';
 import { PRIERES, type Activite, type Avancee, type Bilan, type Echange, type Etape, type Habitude, type Idee, type Jeune, type Lecture, type Mesure, type Mouvement, type Objectif, type Pointage, type Priere } from './types-fiches.ts';
 
@@ -47,8 +47,8 @@ export function calculer(t: Toutes, debut: string, fin: string, aujourdhui: stri
     habitudes: de<Habitude>(t, 'habitude').map((h) => ({ nom: h.champs.nom, fois: pointages.filter((p) => p.champs.habitudeId === h.id).length })).filter((h) => h.fois),
     jeunes: dedans(de<Jeune>(t, 'jeune')).filter((j) => j.champs.genre).length,
     coran: lectures.length ? { repere: `${nomSourate(lectures.at(-1)!.sourate)}, verset ${lectures.at(-1)!.verset}`, rang: rang(lectures.at(-1)!.sourate, lectures.at(-1)!.verset), nombre: lectures.length } : null,
-    /** Pages différentes parcourues dans le lecteur. `null` : aucune. */
-    pagesCoran: parcourues(pagesCoran(t), debut, fin).size || null,
+    /** Pages différentes confirmées comme lues. `null` : aucune. */
+    pagesCoran: confirmees(pagesCoran(t), debut, fin).size || null,
     echanges: dedans(de<Echange>(t, 'echange')).length,
     idees: de<Idee>(t, 'idee').filter((i) => { const j = jourDe(new Date(i.champs.creeLe)); return j >= debut && j <= fin; }).length,
   };
