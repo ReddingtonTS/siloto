@@ -140,7 +140,7 @@ function Lecteur({ e, lecteur, numero, recitateur, dispo, planifier }: { e: Etat
   const passage = position.apres || (plan.fois === 1 && position.tour === 1) ? '' : plan.fois === 0 ? `, passage ${position.tour}` : `, passage ${position.tour} sur ${plan.fois}`;
   const ou = e.minutage !== 'pret' ? 'Sourate entière' : `${entiere ? 'Sourate entière' : seul ? `Verset ${plan.de} seul` : `Versets ${plan.de} à ${plan.a}`}${e.phase === 'arret' ? '' : ` • verset ${position.verset}${passage}`}`;
   const mot = !dispo ? `${recitateur.nom} : cette sourate n'est pas disponible chez la source. Choisissez un autre récitateur.`
-    : e.message || (e.minutage === 'absent' ? "Aucun minutage fiable n'est disponible pour cet enregistrement. Seule la sourate entière peut être écoutée, sans suivi des versets."
+    : e.message || (e.minutage === 'absent' ? "Aucun minutage fiable n'est disponible pour cet enregistrement. Seule la sourate entière peut être écoutée, sans suivi des versets. Un autre récitateur peut le permettre."
       : e.minutage === 'injoignable' ? "Les minutages n'ont pas pu être chargés. Seule la sourate entière peut être écoutée pour l'instant." : '');
   return (
     <section className="lecteur-memo" aria-label="Lecteur audio">
@@ -149,7 +149,7 @@ function Lecteur({ e, lecteur, numero, recitateur, dispo, planifier }: { e: Etat
       <p>Sourate {numero} • {n(s.versets, 'verset')} • {s.francais}</p>
       <p className="nom-memo">{recitateur.nom}</p>
       <p className="ou-memo">{ou}</p>
-      <div className="barre-memo"><input type="range" aria-label="Position de lecture" min={0} max={Math.max(1, Math.floor(e.duree ?? 1))} step={1} value={Math.min(Math.floor(e.temps), Math.floor(e.duree ?? 1))} disabled={!dispo || e.duree === null} aria-valuetext={`${minutes(e.temps)}${e.duree === null ? '' : ` sur ${minutes(e.duree)}`}`} style={{ '--part': `${e.duree ? Math.min(100, (e.temps / e.duree) * 100) : 0}%` } as React.CSSProperties} onChange={(x) => lecteur.deplacer(Number(x.target.value))} />
+      <div className="barre-memo"><input type="range" aria-label="Position de lecture" min={0} max={e.duree ?? 1} step={0.1} value={e.temps} disabled={!dispo || e.duree === null} aria-valuetext={`${minutes(e.temps)}${e.duree === null ? '' : ` sur ${minutes(e.duree)}`}`} style={{ '--part': `${e.duree ? Math.min(100, (e.temps / e.duree) * 100) : 0}%` } as React.CSSProperties} onChange={(x) => lecteur.deplacer(Number(x.target.value))} />
         <span>{minutes(e.temps)}</span><span>{e.duree === null ? '–:––' : minutes(e.duree)}</span></div>
       <div className="commandes-memo">
         <button type="button" aria-pressed={plan.mode === 'verset'} aria-label={plan.mode === 'verset' ? 'Répétition de chaque verset. Passer à toute la plage' : 'Répétition de toute la plage. Passer à chaque verset'} title={plan.mode === 'verset' ? 'Répète chaque verset' : 'Répète toute la plage'} onClick={() => planifier({ mode: plan.mode === 'verset' ? 'plage' : 'verset' })}><Icone nom="repeter" taille={21} />{plan.mode === 'verset' && <small aria-hidden="true">1</small>}</button>

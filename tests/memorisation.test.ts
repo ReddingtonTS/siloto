@@ -46,6 +46,8 @@ it('n’accepte que des minutages complets et cohérents', () => {
   expect(lireMinutage(l([[0, 0, 6029], [1, 6029, 9534], [2, 9534, 12656]]), 2)).toEqual([[6029, 9534], [9534, 12656]]);
   expect(lireMinutage(l([[1, 0, 10], [2, 12, 20]]), 2)).toEqual([[0, 10], [12, 20]]);
   expect(lireMinutage(l([[1, 0, 10]]), 2)).toBeNull();
+  // Dernier verset absent : signe d'une version dépassée des minutages de la source.
+  expect(lireMinutage(l([[0, 0, 5], [1, 5, 10]]), 2)).toBeNull();
   expect(lireMinutage(l([[1, 0, 10], [3, 10, 20]]), 2)).toBeNull();
   expect(lireMinutage(l([[1, 0, 1000], [2, 500, 2000]]), 2)).toBeNull();
   expect(lireMinutage(l([[1, 10, 10]]), 1)).toBeNull();

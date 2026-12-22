@@ -24,7 +24,19 @@ Quran Foundation : Al-Husary et Al-Minshawi sont au catalogue, pas Al-Hudhaify. 
 
 ## Minutages
 
-Ils viennent de la source, pour l'enregistrement lu. `lireMinutage` les refuse s'il manque un verset, s'ils se chevauchent ou si l'ordre est faux. Le lecteur les refuse aussi s'ils dépassent la durée du fichier, ou si la source ne permet pas de se déplacer dans l'enregistrement. Rien n'est estimé : sans minutage, seule la sourate entière se lit, et la page le dit.
+Ils viennent de la source, pour l'enregistrement lu. `lireMinutage` les refuse s'il manque un verset, s'ils se chevauchent ou si l'ordre est faux. Le lecteur les refuse aussi s'ils dépassent la durée du fichier, ou si la source ne permet pas de se déplacer dans l'enregistrement. Sans minutage, seule la sourate entière se lit, et la page le dit.
+
+### Contrôle du 22 décembre 2026
+
+Les enregistrements ont été comparés à leurs minutages : une limite de verset doit tomber dans une pause (son sous −30 dB pendant au moins 0,12 seconde). Aucun fichier audio n'a été gardé.
+
+- Al-Husary : presque toutes les limites tombent dans une pause. Il en reste quatre isolées, à moins d'une seconde, dans les sourates 21, 31 et 40, et une à 5 secondes, avant le verset 152 de la sourate 37.
+- Al-Minshawi : l'enregistrement a un bruit de fond, donc les pauses y ont aussi été cherchées sous −25 et −20 dB pour les 15 sourates en écart. Une seule limite reste sans pause : le même verset 152 de la sourate 37. Comme les deux récitateurs sont concernés au même endroit, l'explication probable est que les versets 151 et 152 y sont récités d'un seul souffle.
+- Al-Hudhaify : 113 sourates sans aucun écart au-delà de 0,35 seconde. La sourate 9 est la seule où les minutages sont faux, et il y manque le dernier verset : `lireMinutage` la refuse, elle se lit en entier seulement. Si la source la corrige, elle fonctionnera sans changement de code.
+
+Attention en refaisant ce contrôle : la source a corrigé les minutages d'Al-Hudhaify, mais son cache garde des copies jusqu'à 24 heures. Sans en-tête `Origin`, une ancienne version était encore servie, décalée et sans dernier verset pour 106 sourates. Il faut demander comme un navigateur, avec `-H 'Origin: https://example.org'`. Exiger chaque verset protège aussi l'application d'une telle copie.
+
+Ce contrôle est mécanique. Il ne remplace pas une écoute humaine de chaque sourate.
 
 ## Lecteur
 
