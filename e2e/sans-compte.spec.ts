@@ -145,6 +145,7 @@ test('salat et sport, hors ligne', async ({ browser }) => {
     await expect(statut('Fajr')).toHaveText('Accomplie');
     await mosquee('Fajr').click();
     await mosquee('Isha').click();
+    await expect(mosquee('Isha')).toHaveAttribute('aria-pressed', 'true');
     await page.reload();
     await expect(mosquee('Fajr')).toHaveAttribute('aria-pressed', 'true');
     await expect(mosquee('Isha')).toHaveAttribute('aria-pressed', 'true');
@@ -161,8 +162,10 @@ test('salat et sport, hors ligne', async ({ browser }) => {
     };
     await auMois('1 prière');
     await mosquee('Asr').click();
+    await expect(mosquee('Asr')).toHaveAttribute('aria-pressed', 'true');
     await auMois('2 prières');
     await mosquee('Asr').click();
+    await expect(mosquee('Asr')).toHaveAttribute('aria-pressed', 'false');
     await auMois('1 prière');
   });
 
