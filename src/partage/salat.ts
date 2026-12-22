@@ -1,5 +1,5 @@
 import { CalculationMethod, CalculationParameters, Coordinates, HighLatitudeRule, Madhab, PrayerTimes } from 'adhan';
-import { PRIERES, type NomPriere, type ReglagePriere } from './types-fiches.ts';
+import { PRIERES, type NomPriere, type Priere, type ReglagePriere } from './types-fiches.ts';
 
 /**
  * Horaires calculés par la bibliothèque adhan (Batoul Apps, licence MIT).
@@ -41,6 +41,13 @@ export function prochaine(r: ReglagePriere, maintenant: Date): { nom: NomPriere;
   }
   throw new Error('Horaires indisponibles');
 }
+
+export type EtatPriere = 'faite' | 'rattrapee' | 'aVenir' | 'aNoter';
+/** Ce qui est noté l'emporte. Une heure passée, ou inconnue, sans rien de noté n'est jamais une prière manquée : elle reste simplement à noter. */
+export const etatPriere = (note: Priere[NomPriere], le: Date | undefined, maintenant: Date): EtatPriere => note ?? (le && le > maintenant ? 'aVenir' : 'aNoter');
+
+/** Prières accomplies un jour donné, faites ou rattrapées. `null` si rien n'est noté : ce n'est pas zéro. */
+export const accomplies = (p: Priere | undefined): number | null => PRIERES.filter((n) => p?.[n]).length || null;
 
 /** Jour civil de l'appareil, au format AAAA-MM-JJ. */
 export function jourDe(d: Date): string {

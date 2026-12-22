@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { dateHegirienne, decaler, horaires, prochaine } from '../src/partage/salat.ts';
+import { accomplies, etatPriere, dateHegirienne, decaler, horaires, prochaine } from '../src/partage/salat.ts';
 import type { ReglagePriere } from '../src/partage/types-fiches.ts';
 import { resumer } from '../src/web/gpx.ts';
 
@@ -28,6 +28,17 @@ it('applique les ajustements, et passe au lendemain après isha', () => {
   expect(minutes(horaires(plus, '2026-12-22').maghrib) - minutes(horaires(sy, '2026-12-22').maghrib)).toBe(3);
   expect(prochaine(sy, new Date('2026-12-22T21:00:00Z'))).toMatchObject({ nom: 'fajr' });
   expect(prochaine(sy, new Date('2026-12-22T12:00:00Z'))).toMatchObject({ nom: 'asr' });
+});
+
+it("ne transforme jamais une prière non renseignée en prière manquée", () => {
+  const le = new Date('2026-12-22T12:00:00Z'), avant = new Date('2026-12-22T11:00:00Z'), apres = new Date('2026-12-22T13:00:00Z');
+  expect([etatPriere(undefined, le, avant), etatPriere(null, le, apres), etatPriere(undefined, undefined, avant)]).toEqual(['aVenir', 'aNoter', 'aNoter']);
+  expect([etatPriere('faite', le, avant), etatPriere('rattrapee', le, apres)]).toEqual(['faite', 'rattrapee']);
+  const jour = '2026-12-21';
+  expect(accomplies({ jour, fajr: 'faite', dhuhr: 'rattrapee', asr: null })).toBe(2);
+  expect(accomplies({ jour, fajr: 'faite', dhuhr: 'faite', asr: 'faite', maghrib: 'faite', isha: 'faite' })).toBe(5);
+  // Rien de noté, ou tout effacé : inconnu, et non zéro.
+  expect([accomplies(undefined), accomplies({ jour, fajr: null })]).toEqual([null, null]);
 });
 
 it('gère les changements de mois et la date hégirienne', () => {

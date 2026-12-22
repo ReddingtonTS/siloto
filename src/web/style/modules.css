@@ -2,11 +2,9 @@
 .legende { display: flex; flex-wrap: wrap; gap: 6px 18px; } .legende > span { display: inline-flex; align-items: center; gap: 7px; } .legende i { width: 16px; height: 16px; border-radius: 6px; flex: none; }
 .jour-bloc { flex: none !important; width: 48px; height: 52px; border-radius: 14px; display: grid; align-content: center; justify-items: center; background: var(--m-doux); color: var(--m); font-size: 12.5px; line-height: 1.15; font-weight: 580; } .jour-bloc strong { font: 720 20px/1 var(--titre) !important; display: block !important; } .jour-bloc.passe { background: var(--alerte-doux); color: var(--alerte); }
 
-/* Salat : le ciel du jour, puis cinq rendez-vous */
-.ciel-salat { display: grid; gap: 14px; } .ciel-salat .chiffre { margin: 6px 0; color: #fff; } .ciel-salat .chiffre span { color: var(--m-eclat); white-space: nowrap; } .ciel-salat strong { color: #fff; }
+/* Salat : le détail d'un jour ; la page est dans salat.css */
 .prieres { display: grid; border-radius: var(--r-3); background: var(--carte); box-shadow: var(--reflet), var(--ombre-1); padding: 6px; } .prieres li { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; padding: 12px 12px 12px 18px; border-radius: 17px; position: relative; } .prieres li > div:first-child { display: grid; } .prieres strong { font: 660 17px/1.25 var(--titre); } .heure { font: 720 26px/1.1 var(--titre); letter-spacing: -.03em; color: var(--m); font-variant-numeric: tabular-nums; }
-.prieres li::before { content: ''; position: absolute; left: 4px; top: 16px; bottom: 16px; width: 4px; border-radius: 2px; background: var(--trait); } .prieres .notee::before { background: var(--m); } .prieres .prochaine { background: var(--m-doux); } .prieres .prochaine::before { background: var(--ble); } .prieres .prochaine .choix button[aria-pressed='false'] { background: var(--carte); }
-.semaine { display: grid; gap: 4px; padding: 14px; border-radius: var(--r-3); background: var(--carte); box-shadow: var(--reflet), var(--ombre-1); } .semaine > div { display: grid; grid-template-columns: 1.25fr repeat(5, 1fr); align-items: center; text-align: center; font-size: 13px; min-height: 36px; } .semaine > div:first-child { font-size: 12px; color: var(--discret); min-height: 24px; } .semaine > div > :first-child { text-align: left; } .semaine i { display: block; height: 28px; margin: 0 2px; border-radius: 9px; }
+.prieres li::before { content: ''; position: absolute; left: 4px; top: 16px; bottom: 16px; width: 4px; border-radius: 2px; background: var(--trait); } .prieres .notee::before { background: var(--m); }
 i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gradient(135deg, var(--m) 0 4px, var(--m-doux) 4px 8px); } i.inconnu { background: transparent; box-shadow: inset 0 0 0 1.5px var(--trait); }
 
 /* Religion : lutrin, mosaïque, chapelet */
@@ -72,7 +70,7 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 
 @media (max-width: 420px) { .themes strong { font-size: 13.5px; } .themes strong, .themes small { padding: 0 1px; } .prieres .choix button { padding: 0 11px; } .rapport dl > div { grid-template-columns: 1fr; } .rapport .discret { grid-column: 1; } }
 @media (min-width: 720px) {
-  .ciel-salat, .effort { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: end; gap: 34px; } .ciel-salat .chiffre { font-size: clamp(44px, 5.4vw, 68px); }
+  .effort { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: end; gap: 34px; }
   .lutrin { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); padding: 34px 38px; gap: 34px; } .agenda { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } .mois:not(.serre) button { min-height: 62px; } .suite { display: grid; grid-template-columns: 1fr 1fr; column-gap: 34px; } .suite > li:nth-child(2) { border-top: 0 !important; }
   .journal { gap: 12px; } .journal > div { grid-template-columns: 190px minmax(0, 1fr); gap: 16px; } .journal h3 { padding-top: 26px; }
   .outils { grid-template-columns: minmax(0, 1fr) auto; } .onglets { gap: 9px; } .apercu-theme { height: 116px; }

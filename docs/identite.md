@@ -30,13 +30,21 @@ L'accueil porte trois choses, dans cet ordre : le jour, les prières, le program
 - La cloche n'a de point que s'il y a vraiment quelque chose à lire.
 - Téléphone et tablette : barre du bas (`BARRE`) et menu général depuis l'en-tête. Grand écran : le menu général reste ouvert à gauche et remplace la barre.
 
+## Salat
+
+Trois parties : la prochaine prière, les cinq du jour, puis les trois derniers jours en petit (`salat.css`).
+
+- Une pastille par prière : « À venir », « Faite », ou « Noter » quand l'heure est passée ou inconnue. Un appui suffit, un second efface. Jamais « À faire » ni « Manquée ».
+- Une mini-carte dit la date et le nombre de prières accomplies, faites ou rattrapées. Un jour sans note dit « Non renseigné », jamais 0/5.
+- L'historique s'ouvre en lecture. « Corriger » y donne aussi « Rattrapée », sans rien proposer de lui-même.
+
 ## Une teinte par espace
 
 La couleur dit où l'on est. L'attribut `data-m` la pose sur une page, une carte ou une ligne, y compris hors de l'espace : une échéance de finances reste olive dans le calendrier.
 
 | Espace | `--m` en clair | `--m` en sombre | Présentation |
 | --- | --- | --- | --- |
-| Salat | `#2b4a7f` | `#9dbcf0` | Le ciel du jour, la course du soleil, cinq rendez-vous |
+| Salat | `#2b4a7f` | `#9dbcf0` | Page en sapin et or, comme l'accueil ; la teinte bleue reste celle de Salat ailleurs |
 | Religion | `#11635a` | `#79cdb8` | Émeraude, étoiles à huit branches, calligraphie des noms, mosaïque des sourates |
 | Finances | `#46651c` | `#b9d480` | Un registre : le disponible d'abord, puis l'échéancier et le journal |
 | Sport | `#ac430f` | `#ffa473` | Très grands chiffres, effort par semaine |

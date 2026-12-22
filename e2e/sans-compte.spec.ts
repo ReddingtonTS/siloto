@@ -110,24 +110,44 @@ test('salat et sport, hors ligne', async ({ browser }) => {
     await boite.getByLabel('Méthode de calcul').selectOption({ label: '15°, utilisé par certaines mosquées' });
     await photo(page, '5-reglage-salat');
     await boite.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(page.getByLabel('Prochaine prière')).toContainText('Ma position');
+    await expect(page.getByLabel('Prochaine prière')).toContainText(/Dans \d/);
+    await expect(page.getByRole('button', { name: 'Régler les horaires' })).toContainText('Ma position');
   });
 
   await test.step('noter, corriger, retrouver après réouverture', async () => {
-    const fajr = page.getByRole('listitem', { name: 'Fajr' });
-    await fajr.getByRole('button', { name: 'Faite' }).click();
-    await page.getByRole('listitem', { name: 'Dhuhr' }).getByRole('button', { name: 'Rattrapée' }).click();
+    const statut = (nom: string) => page.getByRole('listitem', { name: nom, exact: true }).getByRole('button');
+    await statut('Fajr').click();
     // Deux appuis dans le même instant, avant tout nouvel affichage : le second doit bien effacer le premier.
-    await page.getByRole('listitem', { name: 'Asr' }).getByRole('button', { name: 'Faite' }).evaluate((b: HTMLElement) => { b.click(); b.click(); });
-    await page.getByRole('listitem', { name: 'Maghrib' }).getByRole('button', { name: 'Faite' }).click();
-    await expect(page.getByRole('listitem', { name: 'Maghrib' }).getByRole('button', { name: 'Faite' })).toHaveAttribute('aria-pressed', 'true');
+    await statut('Asr').evaluate((b: HTMLElement) => { b.click(); b.click(); });
+    await statut('Maghrib').click();
+    await expect(statut('Maghrib')).toHaveText('Faite');
     await page.reload();
-    await expect(fajr.getByRole('button', { name: 'Faite' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('listitem', { name: 'Asr' }).getByRole('button', { name: 'Faite' })).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByRole('img', { name: 'Rattrapée' })).toHaveCount(1);
-    await page.getByRole('button', { name: 'Jour précédent' }).click();
-    await expect(fajr.getByRole('button', { name: 'Faite' })).toHaveAttribute('aria-pressed', 'false');
-    await page.getByRole('button', { name: 'Jour suivant' }).click();
+    await expect(statut('Fajr')).toHaveText('Faite');
+    await expect(statut('Fajr')).toHaveAttribute('aria-pressed', 'true');
+    await expect(statut('Asr')).toHaveText(/À venir|Noter/);
+    await statut('Maghrib').click();
+    await expect(statut('Maghrib')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByText(/à faire|manquée/i)).toHaveCount(0);
+  });
+
+  await test.step('derniers jours : lire d\'abord, corriger si besoin', async () => {
+    const jours = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Non renseigné' });
+    await expect(jours).toHaveCount(3);
+    await jours.first().getByRole('button').click();
+    const boite = page.getByRole('dialog'), dhuhr = boite.getByRole('listitem', { name: 'Dhuhr' });
+    await expect(boite.getByText('Non renseignée')).toHaveCount(5);
+    await expect(dhuhr.getByRole('button')).toHaveCount(0);
+    await boite.getByRole('button', { name: 'Corriger' }).click();
+    await dhuhr.getByRole('button', { name: 'Rattrapée' }).click();
+    await boite.getByRole('listitem', { name: 'Fajr' }).getByRole('button', { name: 'Faite' }).click();
+    await boite.getByRole('button', { name: 'Terminer' }).click();
+    await expect(dhuhr).toContainText('Rattrapée');
+    await boite.getByRole('button', { name: 'Tous les jours' }).click();
+    await expect(boite.getByRole('listitem')).toHaveCount(7);
+    await expect(boite.getByRole('button', { name: '2 sur 5' })).toHaveCount(1);
+    await expect(boite.getByRole('button', { name: /^Aujourd'hui.*1 sur 5/ })).toHaveCount(1);
+    await boite.getByRole('button', { name: 'Fermer' }).click();
+    await expect(page.getByRole('main').getByRole('button', { name: '2 sur 5' })).toHaveCount(1);
     await photo(page, '6-salat');
   });
 
