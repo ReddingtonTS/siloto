@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Fragment, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { ErreurReseau, lire } from './api.ts';
 import { lireMeta, local } from './base-locale.ts';
 import { Accueil } from './ecrans/Accueil.tsx';
+import { Ensemble } from './ecrans/Ensemble.tsx';
 import { Finances } from './ecrans/Finances.tsx';
 import { Bilans } from './ecrans/Bilans.tsx';
 import { Calendrier } from './ecrans/Calendrier.tsx';
@@ -23,7 +24,7 @@ import { ReglagesSansCompte } from './sans-compte/ReglagesSansCompte.tsx';
 import { Logo, Motif } from './decor.tsx';
 import { Bascule } from './ecrans/Apparence.tsx';
 import { Icone } from './icones.tsx';
-import { MENU, moduleDe } from './modules.ts';
+import { BARRE, MENU, moduleDe } from './modules.ts';
 
 type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'ouvert';
 
@@ -64,14 +65,15 @@ export function Application() {
 
 const surAdresse = (f: () => void) => (addEventListener('hashchange', f), () => removeEventListener('hashchange', f));
 
+/** Ce qui n'est pas déjà dans la barre du bas. */
 function Plus() {
-  const groupes = [...new Set(MENU.filter((m) => m.second).map((m) => m.groupe))];
+  const autres = MENU.filter((m) => !BARRE.some(([p]) => p === m.page));
   return (
     <main className="page">
       <h1>Tous vos espaces</h1>
-      {groupes.map((g) => (
-        <section className="section" key={g}><h2>{g || 'Votre application'}</h2>
-          <div className="espaces">{MENU.filter((m) => m.second && m.groupe === g).map((m) => (
+      {[...new Set(autres.map((m) => m.groupe))].map((g) => (
+        <section className="section" key={g}><h2>{g || 'Au quotidien'}</h2>
+          <div className="espaces">{autres.filter((m) => m.groupe === g).map((m) => (
             <a key={m.page} className="espace" data-m={m.teinte} href={`#/${m.page}`} aria-label={m.nom}><Motif teinte={m.teinte} /><span className="tuile"><Icone nom={m.icone} taille={22} /></span><span><strong>{m.nom}</strong><small>{m.mot}</small></span></a>
           ))}</div></section>
       ))}
@@ -80,21 +82,22 @@ function Plus() {
 }
 
 function Navigation({ page }: { page: string }) {
-  let groupe = '';
   return (
-    <nav className="barre" aria-label="Navigation principale">
-      <div className="enseigne"><Logo taille={40} /><span>Siloto</span></div>
-      {MENU.flatMap((m) => {
-        const titre = m.groupe && m.groupe !== groupe ? <p className="groupe" key={m.groupe}>{groupe = m.groupe}</p> : null;
-        return [titre, (
-          <a key={m.page} href={`#/${m.page}`} data-m={m.teinte} title={m.nom} className={m.page === 'noter' ? 'ajouter' : m.second && 'second'} aria-current={page === m.page ? 'page' : undefined} aria-label={m.nom}>
-            <Icone nom={m.icone} taille={m.page === 'noter' ? 24 : 21} /><span>{m.nom}</span>
-          </a>
-        )];
-      })}
-      <a href="#/plus" className="plus" data-m="siloto" aria-current={page === 'plus' || MENU.some((m) => m.second && m.page === page) ? 'page' : undefined}><Icone nom="menu" taille={21} /><span>Plus</span></a>
-      <div className="pied"><Bascule /></div>
-    </nav>
+    <>
+      <nav className="barre" aria-label="Navigation principale">{BARRE.map(([p, nom, icone]) => (
+        <a key={p} href={`#/${p}`} aria-current={page === p.split('/')[0] ? 'page' : undefined}><Icone nom={icone} taille={25} /><span>{nom}</span></a>
+      ))}</nav>
+      <nav className="volet" aria-label="Menu général">
+        <div className="enseigne"><Logo taille={40} /><span>Siloto</span></div>
+        {MENU.map((m, i) => (
+          <Fragment key={m.page}>
+            {m.groupe && m.groupe !== MENU[i - 1]?.groupe && <p className="groupe">{m.groupe}</p>}
+            <a href={`#/${m.page}`} className={m.page === 'noter' ? 'ajouter' : undefined} aria-current={page === m.page ? 'page' : undefined}><Icone nom={m.icone} taille={21} /><span>{m.nom}</span></a>
+          </Fragment>
+        ))}
+        <div className="pied"><Bascule /></div>
+      </nav>
+    </>
   );
 }
 
@@ -119,6 +122,7 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
       case 'documents': return SANS_COMPTE ? <Documents key={detail} parentId={detail} /> : <Accueil nom={nom} />;
       case 'idees': return <Idees />;
       case 'bilans': return <Bilans />;
+      case 'ensemble': return <Ensemble />;
       case 'recherche': return <Recherche />;
       case 'plus': return <Plus />;
       case 'noter': return <Noter />;
@@ -128,6 +132,7 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
   };
   return (
     <div className="cadre" data-m={moduleDe(page).teinte}>
+      {MENU.some((m) => m.page && m.page === page) || page === 'plus' ? <div className="tete"><a className="bouton-menu" href="#/plus" aria-label="Menu"><Icone nom="tiroir" taille={26} /></a><a className="enseigne" href="#/" aria-label="Siloto"><Logo taille={28} /><span>Siloto</span></a></div> : null}
       {ecran()}
       <Navigation page={page} />
     </div>

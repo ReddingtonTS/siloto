@@ -71,7 +71,7 @@ test('finances : du solde au disponible', async ({ browser }) => {
   await expect(dispo).toContainText('200,00 €');
   await expect(page.getByRole('article', { name: 'Voyage' })).toContainText('55,30 €');
   await photo(page, 'finances');
-  await aller(page, 'Accueil');
+  await aller(page, "Vue d'ensemble");
   await expect(page.getByRole('main').getByRole('region', { name: 'Finances' })).toContainText('200,00 €');
   expect(problemes).toEqual([]);
 });

@@ -127,13 +127,20 @@ const court = z.string().max(200).nullable().optional();
 const titre = z.string().trim().min(1).max(200);
 const reference = z.uuid().nullable().optional();
 
+export const UNITES = ['km', 'minutes', 'heures', 'séances', 'répétitions', 'pages', 'versets', 'sourates', 'fois'] as const;
+
 // Famille et foyer
 const proche = z.strictObject({ nom: titre, lien: court, frequenceJours: z.number().int().min(1).max(730).nullable().optional(), anniversaire: jourLibre, note: long, creeLe: cree });
 const echange = z.strictObject({ procheId: z.uuid(), jour, genre: z.enum(['appel', 'message', 'visite', 'autre']), note: long, creeLe: cree });
 const evenement = z.strictObject({
-  titre, jour, heure: z.iso.time({ precision: -1 }).nullable().optional(), genre: z.enum(['personnel', 'rendezVous', 'famille', 'couple', 'foyer', 'sport']),
-  repetition: z.enum(['jamais', 'semaine', 'mois', 'an']), lieu: court, note: long, rappelMinutes: z.number().int().min(0).max(40320).nullable().optional(), creeLe: cree,
+  titre, jour, heure: z.iso.time({ precision: -1 }).nullable().optional(), genre: z.enum(['personnel', 'rendezVous', 'famille', 'couple', 'foyer', 'sport', 'coran', 'priere']),
+  repetition: z.enum(['jamais', 'jour', 'semaine', 'mois', 'an']), lieu: court, note: long, rappelMinutes: z.number().int().min(0).max(40320).nullable().optional(), creeLe: cree,
+  /** Ce qui est visé ce jour-là, dans l'unité choisie. Absent : l'activité est faite ou ne l'est pas. */
+  quantite: z.number().positive().max(100_000).nullable().optional(), unite: z.enum(UNITES).nullable().optional(),
+  sport: z.enum(SPORTS).nullable().optional(), objectifId: reference,
 });
+/** Avancée d'une activité prévue, un jour donné. Le sport et la lecture n'en ont pas : ils se déduisent de ce qui est noté dans leur espace. */
+const suivi = z.strictObject({ evenementId: z.uuid(), jour, quantite: z.number().min(0).max(100_000).nullable().optional(), fait: z.boolean().optional() });
 const tache = z.strictObject({ titre, faite: z.boolean().optional(), jour: jourLibre, creeLe: cree });
 
 // Projets et objectifs
@@ -184,7 +191,7 @@ const reglageAccueil = z.strictObject({
 });
 
 export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
-  proche, echange, evenement, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, jeune, dhikr, dhikrJour, carte, document, bilan, reglageAccueil,
+  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, jeune, dhikr, dhikrJour, carte, document, bilan, reglageAccueil,
 } as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
@@ -204,6 +211,8 @@ export type Coffre = z.infer<typeof coffre>;
 export type Proche = z.infer<typeof proche>;
 export type Echange = z.infer<typeof echange>;
 export type Evenement = z.infer<typeof evenement>;
+export type Suivi = z.infer<typeof suivi>;
+export type Unite = (typeof UNITES)[number];
 export type Tache = z.infer<typeof tache>;
 export type Projet = z.infer<typeof projet>;
 export type Etape = z.infer<typeof etape>;

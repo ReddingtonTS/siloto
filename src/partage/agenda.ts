@@ -1,6 +1,6 @@
 import { echeances } from './finances.ts';
 import { decaler } from './salat.ts';
-import type { Champs, DocumentFiche, Etape, Evenement, Mouvement, Objectif, Proche, Projet, Recurrent, Tache, TypeFiche } from './types-fiches.ts';
+import type { Champs, DocumentFiche, Etape, Evenement, Mouvement, Objectif, Proche, Projet, Recurrent, Tache, TypeFiche, Unite } from './types-fiches.ts';
 
 export interface Ligne { id: string; type: TypeFiche; titre: string; detail: string; jour: string; heure: string | null; page: string }
 export type Toutes = Partial<Record<TypeFiche, { id: string; champs: Champs }[]>>;
@@ -14,12 +14,15 @@ const dernierDuMois = (a: number, m: number) => new Date(Date.UTC(a, m, 0)).getU
 export function tombe(e: Pick<Evenement, 'jour' | 'repetition'>, jour: string): boolean {
   if (jour < e.jour) return false;
   if (e.repetition === 'jamais') return jour === e.jour;
+  if (e.repetition === 'jour') return true;
   if (e.repetition === 'semaine') return joursEntre(e.jour, jour) % 7 === 0;
   const [a, m, j] = jour.split('-').map(Number) as [number, number, number], [, em, ej] = e.jour.split('-').map(Number) as [number, number, number];
   return (e.repetition === 'mois' || m === em) && j === Math.min(ej, dernierDuMois(a, m));
 }
 
-export const NOMS_EVENEMENT: Record<Evenement['genre'], string> = { personnel: 'Personnel', rendezVous: 'Rendez-vous', famille: 'Moment en famille', couple: 'Moment en couple', foyer: 'Foyer', sport: 'Sport prévu' };
+export const NOMS_EVENEMENT: Record<Evenement['genre'], string> = { personnel: 'Personnel', rendezVous: 'Rendez-vous', famille: 'Moment en famille', couple: 'Moment en couple', foyer: 'Foyer', sport: 'Sport prévu', coran: 'Lecture du Coran', priere: 'Prière à la mosquée' };
+const SINGULIERS: Partial<Record<Unite, string>> = { minutes: 'minute', heures: 'heure', séances: 'séance', répétitions: 'répétition', pages: 'page', versets: 'verset', sourates: 'sourate' };
+export const quantite = (n: number, unite: Unite | null | undefined) => [n.toLocaleString('fr-FR'), unite && n < 2 ? SINGULIERS[unite] ?? unite : unite].filter(Boolean).join(' ');
 
 /** Tout ce qui concerne une période, bornes comprises, quel que soit le module d'origine. */
 export function agenda(t: Toutes, debut: string, fin: string): Ligne[] {
@@ -28,7 +31,7 @@ export function agenda(t: Toutes, debut: string, fin: string): Ligne[] {
     if (jour && jour >= debut && jour <= fin) lignes.push({ id, type, titre, detail, jour, heure, page });
   };
   for (let j = debut; j <= fin; j = decaler(j, 1)) {
-    for (const e of de<Evenement>(t, 'evenement')) if (tombe(e.champs, j)) poser('evenement', e.id, e.champs.titre, [NOMS_EVENEMENT[e.champs.genre], e.champs.lieu].filter(Boolean).join(', '), j, 'calendrier', e.champs.heure ?? null);
+    for (const e of de<Evenement>(t, 'evenement')) if (tombe(e.champs, j)) poser('evenement', e.id, e.champs.titre, [NOMS_EVENEMENT[e.champs.genre] === e.champs.titre ? '' : NOMS_EVENEMENT[e.champs.genre], e.champs.quantite == null ? '' : quantite(e.champs.quantite, e.champs.unite), e.champs.lieu].filter(Boolean).join(', '), j, 'calendrier', e.champs.heure ?? null);
     for (const p of de<Proche>(t, 'proche')) if (p.champs.anniversaire && tombe({ jour: p.champs.anniversaire, repetition: 'an' }, j)) poser('proche', p.id, `Anniversaire de ${p.champs.nom}`, 'Famille', j, 'famille');
   }
   for (let m = debut.slice(0, 7); m <= fin.slice(0, 7); m = decaler(`${m}-28`, 5).slice(0, 7)) {
@@ -47,7 +50,7 @@ const echapper = (t: string) => t.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '
 /** Fichier d'agenda standard (RFC 5545), pour que le téléphone envoie lui-même le rappel. */
 export function versIcs(id: string, e: Evenement, maintenant: Date): string {
   const j = e.jour.replaceAll('-', ''), h = e.heure?.replace(':', '');
-  const regle = { jamais: null, semaine: 'WEEKLY', mois: 'MONTHLY', an: 'YEARLY' }[e.repetition];
+  const regle = { jamais: null, jour: 'DAILY', semaine: 'WEEKLY', mois: 'MONTHLY', an: 'YEARLY' }[e.repetition];
   const lignes = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Siloto//FR', 'BEGIN:VEVENT', `UID:${id}@siloto`, `DTSTAMP:${maintenant.toISOString().replace(/[-:]|\.\d+/g, '')}`,
     h ? `DTSTART:${j}T${h}00` : `DTSTART;VALUE=DATE:${j}`, h ? 'DURATION:PT1H' : 'DURATION:P1D', ...(regle ? [`RRULE:FREQ=${regle}`] : []),

@@ -105,8 +105,7 @@ test('famille, projets, objectifs, calendrier, recherche et accueil', async ({ b
     await region(page, 'Jour choisi').getByRole('button', { name: 'Pique-nique' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Supprimer' }).click();
     await expect(page.getByText('Élément supprimé')).toBeVisible();
-    await aller(page, 'Accueil');
-    await page.getByRole('link', { name: 'Rechercher' }).click();
+    await aller(page, 'Recherche');
     await page.getByLabel('Rechercher partout').fill('potager');
     await expect(page.getByRole('list', { name: 'Résultats' }).getByRole('listitem')).toHaveCount(4);
     await photo(page, 'b5-recherche');
@@ -117,11 +116,11 @@ test('famille, projets, objectifs, calendrier, recherche et accueil', async ({ b
   });
 
   await test.step('accueil à sa façon', async () => {
-    await aller(page, 'Accueil');
+    await aller(page, "Vue d'ensemble");
     await expect(page.getByRole('region', { name: "Aujourd'hui et bientôt" })).toContainText('Pique-nique');
     await expect(page.getByRole('link', { name: 'Potager Prochaine étape : Arroser' })).toBeVisible();
     await photo(page, 'b6-accueil');
-    await page.getByRole('button', { name: "Personnaliser l'accueil" }).click();
+    await page.getByRole('button', { name: "Personnaliser cette vue" }).click();
     await page.getByRole('checkbox', { name: 'Finances' }).uncheck();
     for (let i = 0; i < 11; i++) await page.getByRole('button', { name: 'Monter Idées' }).click();
     await photo(page, 'b7-personnaliser');
@@ -276,7 +275,7 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
   });
 
   await test.step('aucun débordement, de 360 à 1440 pixels', async () => {
-    const pages = ['', 'plus', 'salat', 'sport', 'finances', 'calendrier', 'religion', 'religion/memorisation', 'religion/adhkar', 'religion/jeunes', 'religion/revisions', 'religion/dons', 'famille', 'projets', 'objectifs', 'corps', 'documents', 'idees', 'bilans', 'recherche', 'noter', 'reglages'];
+    const pages = ['', 'plus', 'ensemble', 'salat', 'sport', 'finances', 'calendrier', 'religion', 'religion/memorisation', 'religion/adhkar', 'religion/jeunes', 'religion/revisions', 'religion/dons', 'famille', 'projets', 'objectifs', 'corps', 'documents', 'idees', 'bilans', 'recherche', 'noter', 'reglages'];
     for (const width of [360, 820, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const p of pages) {

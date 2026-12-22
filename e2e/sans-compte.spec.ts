@@ -35,8 +35,10 @@ test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement
     await tel.page.reload();
     await expect(tel.page.getByRole('article')).toHaveCount(1);
     await aller(tel.page, 'Accueil');
-    await expect(tel.page.getByRole('heading', { name: 'Garder une copie' })).toBeVisible();
     await photo(tel.page, '2-accueil');
+    await tel.page.getByRole('button', { name: 'Notifications, 1 à lire' }).click();
+    await expect(tel.page.getByRole('heading', { name: 'Garder une copie' })).toBeVisible();
+    await tel.page.getByRole('button', { name: 'Fermer' }).click();
   });
 
   await test.step('copie chiffrée', async () => {
@@ -49,6 +51,7 @@ test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement
     await expect(tel.page.getByText('Copie créée.')).toBeVisible();
     await photo(tel.page, '3-reglages');
     await aller(tel.page, 'Accueil');
+    await expect(tel.page.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
     await expect(tel.page.getByText('Enregistré sur cet appareil')).toBeVisible();
   });
 
@@ -61,6 +64,7 @@ test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement
     await pc.page.getByLabel('Phrase secrète de la copie').fill(phrase);
     await pc.page.getByRole('button', { name: 'Reprendre cette copie' }).click();
     await expect(pc.page.getByRole('heading', { name: /^Bon(jour|soir) Camille$/ })).toBeVisible();
+    await aller(pc.page, "Vue d'ensemble");
     await expect(idee(pc.page, 'Installer des étagères')).toBeVisible();
     await photo(pc.page, '4-ordinateur');
   });
@@ -68,7 +72,7 @@ test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement
   await test.step('aucun débordement, de 360 à 1440 pixels', async () => {
     for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1440, 900]] as const) {
       await pc.page.setViewportSize({ width, height });
-      for (const lien of ['Accueil', 'Salat', 'Sport', 'Finances', 'Calendrier', 'Bilans', 'Idées', 'Noter vite', 'Réglages']) {
+      for (const lien of ['Accueil', 'Salat', 'Sport', 'Finances', 'Planning', 'Bilans', 'Idées', 'Noter vite', 'Réglages']) {
         await aller(pc.page, lien);
         expect(await pc.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lien} ${width}`).toBe(true);
       }
@@ -175,7 +179,7 @@ test('salat et sport, hors ligne', async ({ browser }) => {
     await page.getByRole('button', { name: 'Annuler' }).click();
     await expect(foot).toHaveCount(1);
     await photo(page, '8-sport');
-    await aller(page, 'Accueil');
+    await aller(page, "Vue d'ensemble");
     await expect(page.getByText('22,2 km ce mois-ci')).toBeVisible();
     await photo(page, '9-accueil');
     await page.setViewportSize({ width: 1440, height: 900 });

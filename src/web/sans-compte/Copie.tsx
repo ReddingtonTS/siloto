@@ -14,15 +14,18 @@ function useCopie() {
   }, []);
 }
 
-/** Sur l'accueil : invite seulement quand il y a du nouveau et que la dernière copie a plus de deux semaines. */
-export function InviteCopie() {
+/** Vrai seulement quand il y a du nouveau et que la dernière copie a plus de deux semaines. */
+export function useCopieConseillee() {
   const c = useCopie();
-  if (!c) return null;
-  const ancienne = !c.le || Date.now() - Date.parse(c.le) > 14 * 86_400_000;
-  if (!c.nouveautes || !ancienne) return <p className="etat"><Icone nom="coche" taille={18} />Enregistré sur cet appareil</p>;
+  return !!c?.nouveautes && (!c.le || Date.now() - Date.parse(c.le) > 14 * 86_400_000);
+}
+export const EtatAppareil = () => <p className="etat"><Icone nom="coche" taille={18} />Enregistré sur cet appareil</p>;
+
+export function InviteCopie() {
+  if (!useCopieConseillee()) return null;
   return (
     <section className="carte">
-      <h2>Garder une copie</h2>
+      <h3>Garder une copie</h3>
       <p>Vos données sont seulement sur cet appareil. Une copie dans un fichier vous protège en cas de perte ou de panne.</p>
       <div><a className="bouton" href="#/reglages">Faire une copie</a></div>
     </section>

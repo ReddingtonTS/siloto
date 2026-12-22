@@ -7,7 +7,7 @@ import { verrouiller } from './coffre.ts';
 import { FaireCopie, ReprendreCopie } from './Copie.tsx';
 import { remettre, tableau } from './sauvegarde.ts';
 
-const TABLEAUX: [TypeFiche, string][] = [['idee', 'Idées'], ['activite', 'Activités'], ['entretien', 'Entretiens'], ['priere', 'Prières'], ['mouvement', 'Finances'], ['mesure', 'Corps'], ['evenement', 'Calendrier'], ['projet', 'Projets'], ['objectif', 'Objectifs'], ['proche', 'Proches'], ['document', 'Documents']];
+const TABLEAUX: [TypeFiche, string][] = [['idee', 'Idées'], ['activite', 'Activités'], ['entretien', 'Entretiens'], ['priere', 'Prières'], ['mouvement', 'Finances'], ['mesure', 'Corps'], ['evenement', 'Planning'], ['projet', 'Projets'], ['objectif', 'Objectifs'], ['proche', 'Proches'], ['document', 'Documents']];
 
 export function ReglagesSansCompte({ efface }: { efface: () => void }) {
   const [confirmer, setConfirmer] = useState(false);

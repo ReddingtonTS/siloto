@@ -2,7 +2,7 @@
 
 L'idée de départ : un silo vu en coupe, les strates d'une vie rangées au même endroit. Elle donne la palette des espaces et l'icône d'installation.
 
-L'accueil et le menu suivent une maquette validée le 22 décembre 2026 : un chemin entre les collines, un soleil bas, la silhouette d'une mosquée et un dôme doré pour logo.
+L'accueil et le menu suivent la maquette 2, validée le 22 décembre 2026 : un chemin entre les collines, un soleil bas, la silhouette d'une mosquée et un dôme doré pour logo.
 
 Les valeurs sont dans `src/web/style/jetons.css`. Aucun autre fichier ne devrait introduire une nouvelle couleur d'interface.
 
@@ -20,13 +20,15 @@ Les valeurs sont dans `src/web/style/jetons.css`. Aucun autre fichier ne devrait
 | Attention | `--alerte` | `#97400f` | `#ffb581` |
 | Accents | `--ble`, `--argile` | `#e5ab43`, `#d2643f` | `#efbd61`, `#ef8a63` |
 
-## Accueil et menu
+## Accueil et navigation
 
-- Sapin profond et or dans les deux thèmes : `--scene`, `--scene-2`, `--scene-bas`, `--or`, `--creme`, `--sauge`, `--liseret`. En clair, la scène est un peu plus lumineuse et repose sur la brume ; en sombre, le sapin va jusqu'au bas de la page.
-- Icônes en contour, trait de 1,6, toujours or, sans fond ni relief.
-- Cartes : sapin, liseré discret. Sur l'accueil, la teinte des espaces s'efface devant l'or ; elle revient dès qu'on entre dans un espace.
-- Le paysage suit le moment de la journée et se cale sous le logo. Il ne passe jamais sous la date.
-- Les tuiles mènent toutes à un espace qui existe. Aucun élément n'annonce une fonction absente.
+L'accueil porte trois choses, dans cet ordre : le jour, les prières, le programme. Aucun raccourci ni bloc ne s'y ajoute. Les blocs personnalisables vivent dans « Vue d'ensemble ».
+
+- Sapin profond et or dans les deux thèmes, un peu plus lumineux en clair : `--scene`, `--scene-2`, `--scene-bas`, `--or`, `--creme`, `--sauge`, `--liseret`.
+- Icônes en contour, trait de 1,6, toujours or, sans fond ni relief. Cartes translucides (`.verriere`), liseré discret.
+- Le paysage suit le moment de la journée. Il est calé sous les dates : le soleil n'est jamais sous un texte ni sous une carte.
+- La cloche n'a de point que s'il y a vraiment quelque chose à lire.
+- Téléphone et tablette : barre du bas (`BARRE`) et menu général depuis l'en-tête. Grand écran : le menu général reste ouvert à gauche et remplace la barre.
 
 ## Une teinte par espace
 

@@ -4,7 +4,7 @@ import { local, viderAppareil, type Conflit } from '../base-locale.ts';
 import { lancerSynchro, useConflits, useEnAttente } from '../etat.ts';
 import { resoudre } from '../synchro.ts';
 import { Entete } from '../decor.tsx';
-import { EtatSynchro } from './Accueil.tsx';
+import { EtatSynchro } from './Notifications.tsx';
 import { Theme } from './Apparence.tsx';
 import { CodesSecours } from './Seuil.tsx';
 

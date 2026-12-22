@@ -43,11 +43,21 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 - `src/web/formulaire.tsx` fabrique les formulaires simples à partir d'une liste de champs.
 - Les fiches uniques par jour (jeûne, mesure, pointage, compteur) ont un identifiant tiré de la date. Elles se vident, elles ne se suppriment pas.
 
+## Programme du jour
+
+`src/partage/programme.ts` réunit ce qui est prévu un jour donné : événements ponctuels ou répétés, habitudes quotidiennes, tâches, étapes, paiements et dates. Rien n'y est ajouté d'office.
+
+- Un événement peut porter une quantité, une unité, un sport et un objectif lié. Ces champs sont facultatifs : les événements plus anciens restent valables.
+- Sport (km, minutes, heures, séances) et lecture (versets, pages) : l'avancée se déduit des activités et des repères déjà notés. Elle n'est jamais enregistrée une seconde fois.
+- Une activité ne remplit qu'une séance prévue. Une lecture se mesure entre deux repères ; sans repère d'avant, la quantité lue reste inconnue.
+- Le reste se note à la main dans une fiche `suivi`, une par événement et par jour. Habitudes, tâches et étapes gardent leur propre coche.
+- L'objectif lié est affiché, jamais modifié.
+
 ## Interface
 
 - `src/web/style` : jetons, éléments, ossature, composants, accueil, puis ce qui n'appartient qu'à un espace. Voir `docs/identite.md`.
 - `src/web/modules.ts` : la liste des espaces, leur icône et leur teinte. `src/web/decor.tsx` : logo, paysage, en-têtes et états vides. `src/web/graphiques.tsx` : tous les graphiques, sans bibliothèque.
-- L'accueil enregistre dans `reglageAccueil` les blocs, leur place et les accès rapides. `connus` garde la liste des blocs qui existaient au moment du choix : un bloc ajouté plus tard apparaît, un bloc retiré reste retiré.
+- « Vue d'ensemble » enregistre dans `reglageAccueil` les blocs, leur place et les accès rapides. `connus` garde la liste des blocs qui existaient au moment du choix : un bloc ajouté plus tard apparaît, un bloc retiré reste retiré.
 
 ## Religion
 

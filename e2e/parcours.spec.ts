@@ -90,6 +90,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
     await pc.page.getByRole('button', { name: 'Utiliser un code de secours' }).click();
     await pc.page.getByLabel('Code de secours').fill(codes[0]!.toLowerCase());
     await pc.page.getByRole('button', { name: 'Ouvrir Siloto' }).click();
+    await aller(pc.page, "Vue d'ensemble");
     await expect(pc.page.getByRole('article').filter({ hasText: 'Installer des étagères' })).toBeVisible();
     await aller(pc.page, 'Réglages');
     await pc.page.getByRole('button', { name: "Ajouter une clé d'accès" }).click();
@@ -104,6 +105,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
     await actualiser(pc.page);
     await couper(tel.contexte, false);
     await aller(tel.page, 'Accueil');
+    await tel.page.getByRole('button', { name: 'Notifications, 1 à lire' }).click();
     await tel.page.getByRole('link', { name: 'Choisir la bonne version' }).click();
     await expect(tel.page.getByText('Étagères en pin')).toBeVisible();
     await expect(tel.page.getByText('Étagères en chêne')).toBeVisible();
@@ -166,6 +168,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
     await tel.page.getByRole('button', { name: 'Ouvrir Siloto' }).click();
     await aller(tel.page, 'Accueil');
     await expect(tel.page.getByText('Tout est synchronisé')).toBeVisible();
+    await aller(tel.page, "Vue d'ensemble");
     for (const t of ['Étagères en pin', 'malle', 'Écrite pendant la panne']) await expect(tel.page.getByRole('article').filter({ hasText: t })).toBeVisible();
     await photo(tel.page, '8-accueil');
   });

@@ -27,30 +27,48 @@ export function momentDe(maintenant: Date, reglage?: ReglagePriere): Moment {
   return h < 6 || h >= 22 ? 'nuit' : h < 9 ? 'aube' : h < 18 ? 'jour' : 'soir';
 }
 
-const ETOILES = [[70, 60], [240, 30], [420, 96], [600, 44], [780, 84], [905, 26], [1040, 62], [1180, 34], [1330, 88], [1450, 30], [1590, 70], [1880, 40], [1950, 104]] as const;
+const ETOILES = [[900, 40], [1010, 96], [1120, 24], [1230, 70], [1330, 18], [1420, 88], [1500, 40], [1590, 12], [1900, 60], [1960, 20], [2080, 84], [600, 60], [300, 30], [40, 80]] as const;
+// Les lignes de crête débordent largement du cadre : le paysage reste entier quelle que soit la largeur de l'écran.
+const CRETES = {
+  loin: 'M-1500 176c420-40 760 16 1180-14 260-18 420-52 700-40s420 58 700 34 380-62 620-34 520 30 1500 20',
+  milieu: 'M-1500 210c300 50 700-60 1100-40 160 8 280 30 400 20 150-60 260-52 400-10s230 26 360-14 220-34 330 4 190 40 300 20 150-24 260 6 200-34 350-22c200 10 500 60 1200 20',
+  pres: 'M-1500 250c400-50 900 10 1500-24 190-34 330-20 520 6s320-34 480-28 260 44 420 36 180-32 330-32 160 14 250 10c300 24 700 20 1200 0',
+};
+const pied = (d: string) => `${d}V620H-1500z`;
+const cypres = (x: number, y: number, h: number) => `M${x} ${y}c${-h * 0.17} ${-h * 0.2} ${-h * 0.13} ${-h * 0.62} 0 ${-h} ${h * 0.13} ${h * 0.38} ${h * 0.17} ${h * 0.8} 0 ${h}z`;
 /** Paysage de l'accueil : un chemin entre les collines, vers la silhouette d'une mosquée devant le soleil. Le ciel suit le moment ; rien ici n'est une donnée. */
 export function Paysage({ moment = 'jour' }: { moment?: Moment }) {
   return (
     <svg className="paysage" data-moment={moment} aria-hidden="true" viewBox="0 0 2000 620" preserveAspectRatio="xMaxYMin slice">
       <defs>
-        <radialGradient id="halo"><stop offset="0" className="halo" stopOpacity=".95" /><stop offset=".34" className="halo" stopOpacity=".5" /><stop offset="1" className="halo" stopOpacity="0" /></radialGradient>
-        <linearGradient id="relief-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="r1" /><stop offset="1" className="r2" /></linearGradient>
-        <linearGradient id="relief-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="r2" /><stop offset="1" className="r3" /></linearGradient>
-        <linearGradient id="fondu" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
-        <linearGradient id="sentier" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f3cd74" stopOpacity=".85" /><stop offset=".4" stopColor="#c9b368" stopOpacity=".5" /><stop offset="1" stopColor="#7fa06a" stopOpacity="0" /></linearGradient>
-        <mask id="estompe"><rect width="2000" height="620" fill="url(#fondu)" /></mask>
+        <radialGradient id="halo"><stop offset="0" className="halo" stopOpacity=".9" /><stop offset=".3" className="halo" stopOpacity=".5" /><stop offset=".62" className="halo" stopOpacity=".14" /><stop offset="1" className="halo" stopOpacity="0" /></radialGradient>
+        <linearGradient id="disque" x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="astre-a" /><stop offset="1" className="astre-b" /></linearGradient>
+        <linearGradient id="relief-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="r1" /><stop offset=".5" className="r2" /></linearGradient>
+        <linearGradient id="relief-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" className="r2" /><stop offset=".6" className="r3" /></linearGradient>
+        <linearGradient id="fondu" x1="0" y1="0" x2="0" y2="1"><stop offset=".4" stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <linearGradient id="sentier" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f6d27c" stopOpacity=".95" /><stop offset=".3" stopColor="#c8b166" stopOpacity=".55" /><stop offset="1" stopColor="#7fa06a" stopOpacity="0" /></linearGradient>
+        <mask id="estompe" maskUnits="userSpaceOnUse" x="-1500" y="0" width="5000" height="620"><rect x="-1500" width="5000" height="620" fill="url(#fondu)" /></mask>
       </defs>
-      {moment === 'nuit' && <g className="etoiles">{ETOILES.map(([x, y], i) => <circle key={x} cx={x} cy={y} r={i % 3 ? 1.300 : 2} />)}</g>}
-      <g className="astre"><ellipse cx="1690" cy="178" rx="330" ry="215" fill="url(#halo)" /><circle cx="1690" cy="180" r="70" /></g>
+      {moment === 'nuit' && <g className="etoiles">{ETOILES.map(([x, y], i) => <circle key={x} cx={x} cy={y} r={i % 3 ? 1.4 : 2.2} />)}</g>}
+      <ellipse cx="1690" cy="172" rx="400" ry="225" fill="url(#halo)" />
       <g mask="url(#estompe)">
-        <path fill="url(#relief-a)" d="M0 190c150-60 260-52 400-10s230 26 360-14 220-34 330 4 190 40 300 20 150-24 260 6 200-34 350-22v446H0z" opacity=".8" />
-        <path fill="url(#relief-b)" d="M0 226c190-34 330-20 520 6s320-34 480-28 260 44 420 36 180-32 330-32 160 14 250 10v402H0z" />
+        <path d={pied(CRETES.loin)} fill="url(#relief-a)" opacity=".42" />
+        <path d={pied(CRETES.milieu)} fill="url(#relief-a)" opacity=".86" /><path d={CRETES.milieu} className="crete" />
       </g>
-      <g className="mosquee">
-        <path d="M1722 212v-9h6v-8c0-9 12-12 14-19 2 7 14 10 14 19v8h3c-1-26 27-30 32-46 5 16 33 20 32 46h14v-83h-4v-6h4v-17h-3v-5h3c0-8 5-11 7.500-20 2.500 9 7.500 12 7.500 20h3v5h-3v17h4v6h-4v92z" />
-        <path d="M1791 158v-10M1742 177v-8M1844.500 74V60" className="fleche" />
+      <circle cx="1690" cy="180" r="70" fill="url(#disque)" />
+      <g mask="url(#estompe)">
+        <path d={pied(CRETES.pres)} fill="url(#relief-b)" />
       </g>
+      <path d={CRETES.pres} className="crete vive" />
+      <path className="courbes" d="M1130 262c120-10 210 14 330 8M1040 290c150-14 260 22 420 8M1850 246c70 10 180 4 330-4M1880 272c90 12 200 4 340-6M700 262c110 18 220 14 320-6" />
       <path fill="url(#sentier)" d="M1716 212c44 4 78 9 74 22-6 20-150 22-214 48-60 25 8 40 22 66 18 36-120 52-226 100-70 32-130 90-160 172h170c4-70 40-122 110-156 96-46 208-70 190-118-10-28-70-36-20-58 60-26 170-28 176-56 3-16-50-20-122-20z" />
+      <g className="mosquee">
+        <path d={[cypres(1700, 214, 34), cypres(1712, 215, 24), cypres(1884, 214, 40), cypres(1900, 215, 28)].join('')} />
+        <path d="M1718 214v-11h7v-9c0-9 11-12 14-19 3 7 14 10 14 19v9h4c-3-26 27-31 34-48 7 17 37 22 34 48h9v-82h-4v-6h4v-15h-3v-5h3c0-9 6-12 8.500-20 2.500 8 8.500 11 8.500 20h3v5h-3v15h4v6h-4v93z" />
+        <path d="M1791 156v-9M1739 176v-7M1842.500 76V67" className="fleche" />
+        <path d="M1794.600 138.400a4.600 4.600 0 1 0 .1 7.200 5.200 5.200 0 0 1-.1-7.200zM1741.700 162.200a3.500 3.500 0 1 0 .1 5.400 4 4 0 0 1-.1-5.400zM1845.700 58.900a4 4 0 1 0 .1 6.200 4.600 4.600 0 0 1-.1-6.200z" />
+        <path className="lueurs" d="M1787.500 212v-13a3.500 3.500 0 0 1 7 0v13zM1772 212v-9a2.500 2.500 0 0 1 5 0v9zM1805 212v-9a2.500 2.500 0 0 1 5 0v9zM1841 113v-7a1.500 1.500 0 0 1 3 0v7z" />
+      </g>
     </svg>
   );
 }
