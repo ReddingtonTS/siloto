@@ -127,8 +127,10 @@ test('salat et sport, hors ligne', async ({ browser }) => {
     const fajr = page.getByRole('listitem', { name: 'Fajr' });
     await fajr.getByRole('button', { name: 'Faite' }).click();
     await page.getByRole('listitem', { name: 'Dhuhr' }).getByRole('button', { name: 'Rattrapée' }).click();
-    await page.getByRole('listitem', { name: 'Asr' }).getByRole('button', { name: 'Faite' }).click();
-    await page.getByRole('listitem', { name: 'Asr' }).getByRole('button', { name: 'Faite' }).click();
+    // Deux appuis dans le même instant, avant tout nouvel affichage : le second doit bien effacer le premier.
+    await page.getByRole('listitem', { name: 'Asr' }).getByRole('button', { name: 'Faite' }).evaluate((b: HTMLElement) => { b.click(); b.click(); });
+    await page.getByRole('listitem', { name: 'Maghrib' }).getByRole('button', { name: 'Faite' }).click();
+    await expect(page.getByRole('listitem', { name: 'Maghrib' }).getByRole('button', { name: 'Faite' })).toHaveAttribute('aria-pressed', 'true');
     await page.reload();
     await expect(fajr.getByRole('button', { name: 'Faite' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('listitem', { name: 'Asr' }).getByRole('button', { name: 'Faite' })).toHaveAttribute('aria-pressed', 'false');

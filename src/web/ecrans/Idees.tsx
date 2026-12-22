@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { JOURS_CORBEILLE } from '../../partage/protocole.ts';
 import type { Idee } from '../../partage/types-fiches.ts';
 import type { Fiche } from '../base-locale.ts';
-import { saisir, useFiches } from '../etat.ts';
+import { changer, saisir, useFiches } from '../etat.ts';
 import { Icone } from '../icones.tsx';
 
 export const trier = (f: Fiche[]) =>
@@ -109,7 +109,7 @@ function Detail({ fiche, fermer, effacer }: { fiche: Fiche; fermer: () => void; 
     <dialog ref={boite} onClose={fermer} aria-label="Détail de l'idée">
       <form onSubmit={(e) => void envoi(e)}>
         <div className="ligne"><h2>Idée</h2>
-          {!fiche.supprimee && <button type="button" className="rond" aria-pressed={!!idee.epinglee} aria-label={idee.epinglee ? 'Ne plus épingler' : 'Épingler'} onClick={() => void saisir('idee', fiche.id, 'modifier', { epinglee: !idee.epinglee })}><Icone nom="epingle" /></button>}
+          {!fiche.supprimee && <button type="button" className="rond" aria-pressed={!!idee.epinglee} aria-label={idee.epinglee ? 'Ne plus épingler' : 'Épingler'} onClick={() => void changer('idee', fiche.id, (actuel) => ({ epinglee: !actuel.epinglee }))}><Icone nom="epingle" /></button>}
           <button type="button" className="rond" aria-label="Fermer" onClick={fermer}><Icone nom="fermer" /></button>
         </div>
         <label>Idée<textarea required maxLength={5000} rows={3} value={texte} onChange={(e) => setTexte(e.target.value)} readOnly={fiche.supprimee} /></label>

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { dateDe, dateHegirienne, decaler, horaires, ID_REGLAGE, idJour, jourDe, prochaine } from '../../partage/salat.ts';
 import { PRIERES, type NomPriere, type Priere, type ReglagePriere } from '../../partage/types-fiches.ts';
 import { Boite, useMaintenant } from '../composants.tsx';
-import { saisir, useFiches } from '../etat.ts';
+import { changer, saisir, useFiches } from '../etat.ts';
 import { Icone } from '../icones.tsx';
 
 export const NOMS: Record<NomPriere, string> = { fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha' };
@@ -31,7 +31,7 @@ export function Salat() {
   const suivi = parJour.get(idJour(jour));
   const h = reglage && horaires(reglage, jour);
   const p = reglage && prochaine(reglage, maintenant);
-  const noter = (nom: NomPriere, v: 'faite' | 'rattrapee') => void saisir('priere', idJour(jour), 'modifier', { jour, [nom]: suivi?.[nom] === v ? null : v });
+  const noter = (nom: NomPriere, v: 'faite' | 'rattrapee') => void changer('priere', idJour(jour), (actuel) => ({ jour, [nom]: actuel[nom] === v ? null : v }));
 
   return (
     <main className="page">
