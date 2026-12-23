@@ -78,3 +78,9 @@ export function classer(index: IndexOuvrage): Theme[] {
   };
   return REGLES.map(appliquer).filter((t) => t.seances.length);
 }
+
+/** Thèmes et sous-thèmes que désignent ces mots, avec les mêmes règles. */
+export function themesDes(mots: string[]): string[] {
+  const l = mots.map(plat), suivre = (r: Regle): string[] => { const sous = (r.sous ?? []).flatMap(suivre); return sous.length || l.some((m) => r.mots.test(m)) ? [r.nom, ...sous] : []; };
+  return REGLES.flatMap(suivre);
+}

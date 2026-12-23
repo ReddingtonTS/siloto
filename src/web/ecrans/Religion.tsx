@@ -1,4 +1,5 @@
 import { Entete } from '../decor.tsx';
+import { SANS_COMPTE } from '../etat.ts';
 import { Icone, type NomIcone } from '../icones.tsx';
 import { LectureCoran } from './religion/Coran.tsx';
 import { Cours } from './religion/Cours.tsx';
@@ -14,7 +15,7 @@ export function Religion({ partie }: { partie: string | undefined }) {
   const [ici, , Ecran] = PARTIES.find(([k]) => k === partie) ?? PARTIES[0]!;
   if (ici === 'jeunes') return <main className="page religion page-jeunes"><EnteteJeunes><Onglets ici={ici} /></EnteteJeunes><Jeunes /></main>;
   return (
-    <main className={`page religion${ici === 'memorisation' ? ' page-memo' : ici === 'cours' ? ' page-cours' : ''}`}>
+    <main className={`page religion${ici === 'memorisation' ? ' page-memo' : ici === 'cours' ? ' page-cours' : ici === 'revisions' && SANS_COMPTE ? ' page-cours page-revisions' : ''}`}>
       <Entete plein={ici !== 'memorisation'} teinte="religion" icone="livre" titre="Religion" mot="Un temps pour lire, réciter et apprendre">
         <Onglets ici={ici} />
         {ici === 'memorisation' && <Coupole />}

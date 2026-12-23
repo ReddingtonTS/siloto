@@ -26,7 +26,7 @@ Ouvrir http://localhost:5173 et saisir le code d'installation affiché dans le t
 
 | Commande | Ce qu'elle vérifie |
 | --- | --- |
-| `npm test` | Synchronisation, conflits, corbeille, accès, export, calculs des modules, documents conservés, livre de cours |
+| `npm test` | Synchronisation, conflits, corbeille, accès, export, calculs des modules, documents conservés, livre de cours, révisions |
 | `npm run test:sauvegarde` | Sauvegarde chiffrée puis restauration à l'identique |
 | `npm run build && npm run test:e2e` | Parcours complet dans Chromium, hors ligne et restauration compris |
 | `npm run build:sans-compte && npm run test:e2e:sans-compte` | Version sans compte : tous les modules, hors ligne, copie, reprise, aucune donnée envoyée |

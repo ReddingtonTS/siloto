@@ -9,6 +9,7 @@ import { Calendrier } from './ecrans/Calendrier.tsx';
 import { Famille } from './ecrans/Famille.tsx';
 import { Projets } from './ecrans/Projets.tsx';
 import { Recherche } from './ecrans/Recherche.tsx';
+import { RetourRevision } from './ecrans/revisions/retour.tsx';
 import { Religion } from './ecrans/Religion.tsx';
 import { Memorisation } from './ecrans/religion/Memorisation.tsx';
 import { Reglages } from './ecrans/Reglages.tsx';
@@ -22,10 +23,11 @@ import { ReglagesSansCompte } from './sans-compte/ReglagesSansCompte.tsx';
 import { Logo, Motif } from './decor.tsx';
 import { Bascule } from './ecrans/Apparence.tsx';
 import { Icone } from './icones.tsx';
-import { adresseActuelle, BARRE, livreOuvert, MENU, moduleDe, sourateOuverte } from './modules.ts';
+import { adresseActuelle, BARRE, livreOuvert, MENU, moduleDe, revisionOuverte, sourateOuverte } from './modules.ts';
 
 // Chargé à part : le lecteur et ses empreintes n'alourdissent pas l'ouverture de Siloto.
 const Lecteur = lazy(() => import('./ecrans/religion/Lecteur.tsx'));
+const SessionRevision = lazy(() => import('./ecrans/revisions/SessionRevision.tsx'));
 const LecteurCours = lazy(() => import('./ecrans/cours/LecteurCours.tsx'));
 
 type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'ouvert';
@@ -105,11 +107,11 @@ function Navigation({ page }: { page: string }) {
 
 function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => void; efface: () => void }) {
   useSynchroAutomatique(deconnecte);
-  const adresse = useSyncExternalStore(surAdresse, () => adresseActuelle(location.hash.replace(/^#\/?/, ''))), [page = '', detail] = adresse.split('/'), seance = sourateOuverte(adresse), dons = adresse === 'finances/dons', livre = SANS_COMPTE ? livreOuvert(adresse) : null;
+  const adresse = useSyncExternalStore(surAdresse, () => adresseActuelle(location.hash.replace(/^#\/?/, ''))), [page = '', detail] = adresse.split('/'), seance = sourateOuverte(adresse), dons = adresse === 'finances/dons', livre = SANS_COMPTE ? livreOuvert(adresse) : null, revision = SANS_COMPTE ? revisionOuverte(adresse) : null;
   useEffect(() => {
     // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.
     scrollTo(0, 0);
-  }, [page, seance, dons]);
+  }, [page, seance, dons, revision]);
   const ecran = () => {
     switch (page) {
       case 'salat': return <Salat />;
@@ -127,7 +129,8 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
     }
   };
   if (page === 'lire') return <div className="cadre" data-m="religion"><Suspense fallback={null}><Lecteur adresse={detail} /></Suspense></div>;
-  if (livre) return <div className="cadre livre-ouvert" data-m="religion"><Suspense fallback={null}><LecteurCours key={livre.cle} cle={livre.cle} page={livre.page} haut={livre.haut} /></Suspense></div>;
+  if (livre) return <div className="cadre livre-ouvert" data-m="religion"><Suspense fallback={null}><LecteurCours key={livre.cle} cle={livre.cle} page={livre.page} haut={livre.haut} /></Suspense><RetourRevision /></div>;
+  if (revision) return <div className="cadre session-ouverte" data-m="religion"><Suspense fallback={null}><SessionRevision key={revision} id={revision} /></Suspense></div>;
   if (seance) return <div className="cadre immersif" data-m="religion"><Memorisation /></div>;
   return (
     <div className="cadre" data-m={moduleDe(page).teinte}>

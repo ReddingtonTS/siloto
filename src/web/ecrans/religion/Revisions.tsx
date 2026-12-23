@@ -3,7 +3,8 @@ import { boiteSuivante, INTERVALLES, questionnaire, type Question } from '../../
 import { decaler, jourDe } from '../../../partage/salat.ts';
 import type { Carte, Cours } from '../../../partage/types-fiches.ts';
 import { Boite, visibles, type F } from '../../composants.tsx';
-import { saisir, useFiches } from '../../etat.ts';
+import { SANS_COMPTE, saisir, useFiches } from '../../etat.ts';
+import { AccueilRevisions } from '../revisions/AccueilRevisions.tsx';
 import { jourLong, Titre, useEditeur, Vide, type Champ } from '../../formulaire.tsx';
 
 const MATIERES = [['tajwid', 'Tajwid'], ['sciences', 'Sciences islamiques'], ['coran', 'Coran'], ['arabe', 'Arabe'], ['autre', 'Autre']] as const;
@@ -15,7 +16,9 @@ export const champsCarte = (cours: F<Cours>[], depuis?: F<Cours>): Champ[] => [
   { cle: 'source', nom: 'Source', genre: 'texte', requis: true, aide: 'Livre et page, cours ou lien. La source est nécessaire.', defaut: depuis?.champs.source ?? null },
 ];
 
-export function Revisions() {
+export const Revisions = () => <>{SANS_COMPTE && <AccueilRevisions />}<MesCartes /></>;
+
+function MesCartes() {
   const cours = visibles<Cours>(useFiches('cours')).sort((a, b) => a.champs.titre.localeCompare(b.champs.titre, 'fr', { numeric: true })), CHAMPS = champsCarte(cours), [choisi, setChoisi] = useState('');
   const toutes = visibles<Carte>(useFiches('carte')).sort((a, b) => a.champs.prochaine.localeCompare(b.champs.prochaine));
   const lies = cours.filter((c) => toutes.some((x) => x.champs.coursId === c.id)), filtre = lies.some((c) => c.id === choisi) ? choisi : '', cartes = filtre ? toutes.filter((c) => c.champs.coursId === filtre) : toutes;

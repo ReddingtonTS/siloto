@@ -1,20 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { imprimerLivre, lire, poserLivre } from './livre-invente.ts';
 import { commencer } from './sans-compte.ts';
-
-/** Livre inventé, imprimé par le navigateur avec la mise en page du vrai, qui est personnel et reste hors du dépôt. */
-const seance = (n: number, titre: string, sous: string, terme: string) => `<h1>Chapitre ${n}. Séance ${n} — ${titre}</h1><p>Cours du ${n} janvier 2026 (déduite)</p><h2>Récapitulatif</h2><p>1. ${sous}</p><p class="s">- Un point inventé pour l'essai.</p><h2>Définitions</h2><table><tr><td>${terme}</td><td>Explication inventée de ce terme.</td></tr></table>`;
-const HTML = `<style>@page{size:A4;margin:16mm 21mm}body{font:10.6pt sans-serif;margin:0}h1{font-size:16.2pt;break-before:page}h2{font-size:11.9pt}p{margin:24px 0 0}.s{margin:0}td{font-size:9.9pt;width:120px}td+td{width:300px}</style>
-${seance(1, 'La prière', 'Les horaires', 'Salat')}${seance(2, 'Le wudu', 'Les étapes', 'Wudu')}<div style="height:1500px"></div>${seance(3, 'Le jeûne', 'Le mois', 'Sawm')}`;
-
-const lire = (page: Page, table: string) => page.evaluate((t) => new Promise<unknown[]>((ok) => { const o = indexedDB.open('siloto'); o.onsuccess = () => { const r = o.result.transaction(t).objectStore(t).getAll(); r.onsuccess = () => { o.result.close(); ok(r.result as unknown[]); }; }; }), table);
 
 test('livre de cours : refus, lecture, sommaire, thèmes, recherche, reprise, original et hors ligne', async ({ browser }) => {
   const { contexte, page, problemes } = await commencer(browser);
-  const fabrique = await (await browser.newContext()).newPage();
-  await fabrique.setContent(HTML);
-  const pdf = await fabrique.pdf({ preferCSSPageSize: true }), sha = createHash('sha256').update(pdf).digest('hex');
+  const pdf = await imprimerLivre(browser), sha = createHash('sha256').update(pdf).digest('hex');
 
   // Un PDF inconnu est refusé, et rien n'est enregistré.
   await page.goto('./#/religion/cours');
@@ -23,10 +15,7 @@ test('livre de cours : refus, lecture, sommaire, thèmes, recherche, reprise, or
   expect(await lire(page, 'ouvrages')).toEqual([]);
 
   // Le livre inventé, posé sans index, comme après une copie reprise.
-  await page.evaluate(([b64, empreinte]) => new Promise<void>((ok) => {
-    const o = indexedDB.open('siloto');
-    o.onsuccess = () => { const t = o.result.transaction('ouvrages', 'readwrite'); t.objectStore('ouvrages').put({ cle: 'essai', titre: 'Livre inventé', nomFichier: 'essai.pdf', empreinte, octets: Uint8Array.from(atob(b64!), (c) => c.charCodeAt(0)).buffer, ajouteLe: '2026-01-01T00:00:00.000Z' }); t.oncomplete = () => { o.result.close(); ok(); }; };
-  }), [pdf.toString('base64'), sha]);
+  await poserLivre(page, pdf);
   await page.reload();
   const livre = page.getByRole('region', { name: 'Livre de cours' });
   await expect(livre.getByRole('button', { name: /Contenu de la séance/ })).toHaveCount(3);

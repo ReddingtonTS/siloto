@@ -16,7 +16,8 @@ const CATALOGUE: { cle: string; empreinte: string; pages: number; seances: numbe
   // Signalé à la demande de la personne. Les deux passages restent tels quels et aucun n'est préféré.
   divergences: [{ sur: 'le volume des deux qullahs', seances: [21, 25], terme: /\bqulla/, indication: /\blitres?\b|\d l\b/ }],
 }];
-export const divergencesDe = (cle: string, index: IndexOuvrage): Divergence[] => divergences(index, CATALOGUE.find((o) => o.cle === cle)?.divergences ?? []);
+export const reglesDe = (cle: string): RegleDivergence[] => CATALOGUE.find((o) => o.cle === cle)?.divergences ?? [];
+export const divergencesDe = (cle: string, index: IndexOuvrage): Divergence[] => divergences(index, reglesDe(cle));
 
 /** Message destiné à la personne. */
 export class ErreurOuvrage extends Error {}
@@ -37,7 +38,8 @@ export async function importer(fichier: File) {
   if (!attendu) throw new ErreurOuvrage("Ce fichier n'est pas identique au livre attendu : son empreinte numérique est différente. Rien n'a été enregistré. Choisissez le PDF d'origine, sans l'avoir réenregistré ni modifié.");
   const { index, titre } = await lireIndex(octets);
   if (index.formats.length !== attendu.pages || index.seances.length !== attendu.seances) throw new ErreurOuvrage(`La lecture du livre est incomplète : ${index.seances.length} séances trouvées sur ${attendu.seances}. Rien n'a été enregistré.`);
-  await local.ouvrages.put({ cle: attendu.cle, titre: titre || fichier.name.replace(/\.pdf$/i, ''), nomFichier: fichier.name.slice(0, 300), empreinte: e, octets, ajouteLe: new Date().toISOString(), index });
+  const carnet = (await local.ouvrages.get(attendu.cle))?.carnet;
+  await local.ouvrages.put({ ...(carnet ? { carnet } : {}), cle: attendu.cle, titre: titre || fichier.name.replace(/\.pdf$/i, ''), nomFichier: fichier.name.slice(0, 300), empreinte: e, octets, ajouteLe: new Date().toISOString(), index });
 }
 
 export type OuvragePret = OuvrageLocal & { index: IndexOuvrage };

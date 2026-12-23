@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
 import type { IndexOuvrage } from '../partage/ouvrage.ts';
+import type { Carnet } from '../partage/revisions.ts';
 import type { FicheServeur, Operation } from '../partage/protocole.ts';
 import type { Champs, TypeFiche } from '../partage/types-fiches.ts';
 
@@ -35,7 +36,7 @@ export type FicheLocale = FicheServeur & { modifieLe?: string };
 export interface FichierChiffre { id: string; sel: Uint8Array<ArrayBuffer>; iterations: number; iv: Uint8Array<ArrayBuffer>; donnees: ArrayBuffer }
 
 /** Un livre importé : ses octets d'origine, jamais modifiés, et l'index qui en est tiré. L'index peut toujours être refait à partir des octets. */
-export interface OuvrageLocal { cle: string; titre: string; nomFichier: string; /** SHA-256 des octets. */ empreinte: string; octets: ArrayBuffer; ajouteLe: string; index?: IndexOuvrage }
+export interface OuvrageLocal { cle: string; titre: string; nomFichier: string; /** SHA-256 des octets. */ empreinte: string; octets: ArrayBuffer; ajouteLe: string; index?: IndexOuvrage; /** Questions de révision, importées à part. */ carnet?: Carnet & { ajouteLe: string } }
 
 export class BaseLocale extends Dexie {
   fiches!: EntityTable<FicheLocale, 'id'>;

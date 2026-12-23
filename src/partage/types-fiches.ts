@@ -243,8 +243,25 @@ const reglageAccueil = z.strictObject({
 /** Où la lecture d'un ouvrage s'est arrêtée. `haut` : hauteur dans la page, de 0 à 1. */
 const lectureOuvrage = z.strictObject({ ouvrage: z.string().regex(/^[a-z0-9-]{1,60}$/), page: z.number().int().min(1).max(5_000), haut: z.number().min(0).max(1), luLe: cree });
 
+/** Révisions d'un ouvrage. Les questions n'en font pas partie : elles viennent du livre ou du carnet gardé avec lui (`revisions.ts`). */
+export const GENRES_QUESTION = ['qcm', 'courte', 'ouverte', 'definition', 'comparaison', 'reflexion', 'synthese'] as const;
+export const MODES_REVISION = ['tout', 'seance', 'theme', 'definitions', 'ratees', 'travaillees', 'cote', 'reprise'] as const;
+export const RESULTATS = ['reussie', 'partielle', 'aRevoir'] as const;
+const cleOuvrage = z.string().regex(/^[a-z0-9-]{1,60}$/), cleQuestion = z.string().min(1).max(120), niveauQuestion = z.number().int().min(1).max(3);
+/** `cible` : numéro de séance ou nom de thème. `place` : question affichée. Sans `finieLe`, la session peut être reprise. */
+const sessionRevision = z.strictObject({
+  ouvrage: cleOuvrage, mode: z.enum(MODES_REVISION), cible: z.string().max(200).nullable().optional(), niveau: niveauQuestion.nullable().optional(),
+  questions: z.array(cleQuestion).min(1).max(1_000), place: z.number().int().min(0).max(1_000), finieLe: cree.nullable().optional(), creeLe: cree,
+});
+/** Une réponse donnée. L'énoncé est gardé : l'historique reste lisible si le carnet change. `reponse` vide : « Je ne sais pas ». `resultat` vide : correction vue, pas encore évaluée. */
+const reponseRevision = z.strictObject({
+  sessionId: z.uuid(), ouvrage: cleOuvrage, question: cleQuestion, enonce: z.string().max(2_000), genre: z.enum(GENRES_QUESTION), niveau: niveauQuestion, notions: z.array(z.string().max(200)).max(20), seances: z.array(z.number().int().min(1)).max(50),
+  reponse: z.string().max(10_000).nullable(), choix: z.array(z.number().int().min(0).max(20)).max(20).nullable().optional(), resultat: z.enum(RESULTATS).nullable(), creeLe: cree,
+});
+const questionDeCote = z.strictObject({ ouvrage: cleOuvrage, question: cleQuestion, creeLe: cree });
+
 export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
-  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, rappelJeune, dhikr, dhikrJour, cours, lectureOuvrage, carte, document, bilan, reglageAccueil,
+  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, rappelJeune, dhikr, dhikrJour, cours, lectureOuvrage, sessionRevision, reponseRevision, questionDeCote, carte, document, bilan, reglageAccueil,
 } as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
@@ -291,6 +308,11 @@ export type Dhikr = z.infer<typeof dhikr>;
 export type DhikrJour = z.infer<typeof dhikrJour>;
 export type Cours = z.infer<typeof cours>;
 export type LectureOuvrage = z.infer<typeof lectureOuvrage>;
+export type SessionRevision = z.infer<typeof sessionRevision>;
+export type ReponseRevision = z.infer<typeof reponseRevision>;
+export type QuestionDeCote = z.infer<typeof questionDeCote>;
+export type Resultat = (typeof RESULTATS)[number];
+export type ModeRevision = (typeof MODES_REVISION)[number];
 export type Carte = z.infer<typeof carte>;
 export type DocumentFiche = z.infer<typeof document>;
 export type Bilan = z.infer<typeof bilan>;

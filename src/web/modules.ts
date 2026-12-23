@@ -44,3 +44,6 @@ export function livreOuvert(adresse: string): { cle: string; page?: number; haut
   const m = /^#?\/?religion\/cours\/([a-z0-9-]{1,60})(?:\/(\d{1,4})(?:\/(\d{1,4}))?)?$/.exec(adresse);
   return m && { cle: m[1]!, ...(m[2] ? { page: Number(m[2]), haut: Math.min(1, Number(m[3] ?? 0) / 1000) } : {}) };
 }
+
+/** Session de révision ouverte, sans aucun menu : « religion/revisions/session/identifiant ». */
+export const revisionOuverte = (adresse: string) => /^#?\/?religion\/revisions\/session\/([0-9a-f-]{36})$/.exec(adresse)?.[1] ?? null;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TYPES_FICHES, verifierFiche, type Champs, type TypeFiche } from '../../partage/types-fiches.ts';
+import { schemaCarnet } from '../../partage/revisions.ts';
 import { VERSION_INDEX, type IndexOuvrage } from '../../partage/ouvrage.ts';
 import { lireMeta, type BaseLocale } from '../base-locale.ts';
 
@@ -18,6 +19,8 @@ const schemaIndex: z.ZodType<IndexOuvrage> = z.object({
   textes: z.array(z.array(z.object({ t: z.string(), haut: z.number() }))),
 });
 
+const schemaCarnetGarde = schemaCarnet.extend({ ajouteLe: z.iso.datetime() });
+
 const schemaContenu = z.object({
   nom: z.string().max(80),
   fiches: z.array(z.object({
@@ -27,7 +30,7 @@ const schemaContenu = z.object({
   /** Déjà chiffrés avec la phrase du coffre-fort. Absents des premières copies. */
   fichiers: z.array(z.object({ id: z.uuid(), iterations: z.number().int().min(100_000).max(5_000_000), sel: z.base64(), iv: z.base64(), donnees: z.base64() })).max(10_000).optional(),
   /** Livres importés, avec leur empreinte et leur index. Absents des premières copies. */
-  ouvrages: z.array(z.object({ cle: z.string().regex(/^[a-z0-9-]{1,60}$/), titre: z.string().max(300), nomFichier: z.string().max(300), empreinte: z.string().regex(/^[0-9a-f]{64}$/), ajouteLe: z.iso.datetime(), donnees: z.base64(), index: z.unknown().optional() })).max(100).optional(),
+  ouvrages: z.array(z.object({ cle: z.string().regex(/^[a-z0-9-]{1,60}$/), titre: z.string().max(300), nomFichier: z.string().max(300), empreinte: z.string().regex(/^[0-9a-f]{64}$/), ajouteLe: z.iso.datetime(), donnees: z.base64(), index: z.unknown().optional(), carnet: z.unknown().optional() })).max(100).optional(),
 });
 const schemaEnveloppe = z.object({
   format: z.literal('siloto-copie'), version: z.literal(1),
@@ -53,7 +56,7 @@ export const empreinte = async (o: BufferSource) => [...new Uint8Array(await cry
 export async function creerCopie(b: BaseLocale, phrase: string): Promise<string> {
   const fiches = (await b.fiches.toArray()).map(({ id, type, champs, supprimeLe, modifieLe }) => ({ id, type, champs, supprimeLe, modifieLe }));
   const fichiers = (await b.fichiers.toArray()).map((f) => ({ id: f.id, iterations: f.iterations, sel: versBase64(f.sel), iv: versBase64(f.iv), donnees: versBase64(new Uint8Array(f.donnees)) }));
-  const ouvrages = (await b.ouvrages.toArray()).map((o) => ({ cle: o.cle, titre: o.titre, nomFichier: o.nomFichier, empreinte: o.empreinte, ajouteLe: o.ajouteLe, donnees: versBase64(new Uint8Array(o.octets)), index: o.index }));
+  const ouvrages = (await b.ouvrages.toArray()).map((o) => ({ cle: o.cle, titre: o.titre, nomFichier: o.nomFichier, empreinte: o.empreinte, ajouteLe: o.ajouteLe, donnees: versBase64(new Uint8Array(o.octets)), index: o.index, carnet: o.carnet }));
   const contenu = new TextEncoder().encode(JSON.stringify({ nom: (await lireMeta<string>(b, 'nom')) ?? '', fiches, fichiers, ouvrages }));
   const sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const donnees = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cle(phrase, sel, ITERATIONS), contenu);
@@ -94,9 +97,10 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
   const presents = new Set(await b.fichiers.toCollection().primaryKeys());
   const fichiers = (contenu.data.fichiers ?? []).filter((f) => ids.has(f.id) && !presents.has(f.id))
     .map((f) => ({ id: f.id, iterations: f.iterations, sel: depuisBase64(f.sel), iv: depuisBase64(f.iv), donnees: depuisBase64(f.donnees).buffer }));
-  // Un livre déjà présent sur l'appareil n'est jamais remplacé.
+  // Un livre déjà présent sur l'appareil n'est jamais remplacé. Il reçoit seulement le carnet de questions qui lui manque, ou une édition plus récente.
   const livres = new Set(await b.ouvrages.toCollection().primaryKeys());
-  const ouvrages = (contenu.data.ouvrages ?? []).filter((o) => !livres.has(o.cle)).map(({ donnees, index, ...o }) => { const i = schemaIndex.safeParse(index); return { ...o, octets: depuisBase64(donnees).buffer, ...(i.success ? { index: i.data } : {}) }; });
+  const carnets = (contenu.data.ouvrages ?? []).flatMap((o) => { const c = schemaCarnetGarde.safeParse(o.carnet); return c.success && c.data.empreinte === o.empreinte ? [{ cle: o.cle, carnet: c.data }] : []; });
+  const ouvrages = (contenu.data.ouvrages ?? []).filter((o) => !livres.has(o.cle)).map(({ donnees, index, carnet: _, ...o }) => { const i = schemaIndex.safeParse(index); return { ...o, octets: depuisBase64(donnees).buffer, ...(i.success ? { index: i.data } : {}) }; });
   for (const o of ouvrages) if ((await empreinte(o.octets)) !== o.empreinte) throw new ErreurCopie("Un livre de cette copie n'est pas identique à son original. Rien n'a été modifié.");
   let ajoutees = 0, remplacees = 0;
   await b.transaction('rw', b.fiches, b.meta, b.fichiers, b.ouvrages, async () => {
@@ -116,6 +120,7 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
     }
     await b.fichiers.bulkPut(fichiers);
     await b.ouvrages.bulkPut(ouvrages);
+    for (const { cle, carnet } of carnets) { const o = await b.ouvrages.get(cle); if (o?.empreinte === carnet.empreinte && (o.carnet?.edition ?? 0) < carnet.edition) await b.ouvrages.update(cle, { carnet }); }
     if (!(await b.meta.get('nom'))) await b.meta.put({ cle: 'nom', valeur: contenu.data.nom });
   });
   return { ajoutees, remplacees };

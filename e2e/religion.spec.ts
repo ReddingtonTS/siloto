@@ -99,7 +99,7 @@ test('cinq rubriques, dons dans Finances, et rien de perdu', async ({ browser })
   await expect(cartes.getByRole('article')).toContainText('Nouvelle question');
 
   // Supprimer le cours garde sa question.
-  await page.getByRole('link', { name: 'Mes cours' }).click();
+  await page.getByRole('link', { name: 'Mes cours', exact: true }).click();
   await page.getByRole('region', { name: 'Mes fiches de cours' }).getByRole('button', { name: /Mon premier cours/ }).click();
   await boite.getByRole('button', { name: 'Modifier' }).click();
   await boite.getByRole('button', { name: 'Supprimer' }).click();

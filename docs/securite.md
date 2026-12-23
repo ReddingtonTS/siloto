@@ -36,6 +36,7 @@
 - Son empreinte est contrôlée à l'import, à l'ouverture, au téléchargement et à la reprise d'une copie.
 - Il part chiffré, avec son index, dans les copies de sauvegarde. « Effacer Siloto de cet appareil » l'efface aussi.
 - Seule son empreinte est publique. Elle ne permet pas de retrouver le contenu.
+- Le carnet de questions cite le livre : il suit les mêmes règles, hors du dépôt et du site. Les réponses de révision restent sur l'appareil, comme les autres fiches.
 
 ## Documents conservés, dans la version sans compte
 

@@ -10,7 +10,7 @@ const message = (e: unknown) => (e instanceof ErreurCopie ? e.message : 'Une err
 function useCopie() {
   return useLiveQuery(async () => {
     const le = await lireMeta<string>(local, 'copieLe');
-    return { le, nouveautes: (await local.fiches.filter((f) => !le || (f.modifieLe ?? '') > le).count()) + (await local.ouvrages.filter((o) => !le || o.ajouteLe > le).count()) };
+    return { le, nouveautes: (await local.fiches.filter((f) => !le || (f.modifieLe ?? '') > le).count()) + (await local.ouvrages.filter((o) => !le || o.ajouteLe > le || (o.carnet?.ajouteLe ?? '') > le).count()) };
   }, []);
 }
 
