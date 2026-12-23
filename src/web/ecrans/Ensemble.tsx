@@ -37,8 +37,10 @@ const TAILLE_DEPART: Record<Bloc, Taille> = { jour: 'grand', habitudes: 'petit',
 const NOMS_TAILLE: Record<Taille, string> = { petit: 'Compact', moyen: 'Moyen', grand: 'Large' };
 const RAPIDES: Record<Raccourci, [string, string, NomIcone]> = {
   idee: ['Une idée', 'noter', 'idee'], depense: ['Une dépense', 'finances/depense', 'finances'], activite: ['Une activité', 'sport/ajouter', 'course'], evenement: ['Un événement', 'calendrier/nouveau', 'calendrier'], lecture: ['Ma lecture', 'religion/coran', 'livre'],
-  adhkar: ['Adhkar', 'religion/adhkar', 'salat'], mesure: ['Une mesure', 'corps', 'corps'], echange: ['Un échange', 'famille', 'proches'], document: ['Un document', 'documents', 'papier'], bilan: ['Un bilan', 'bilans', 'barres'],
+  adhkar: ['Adhkar', 'religion/coran', 'salat'], mesure: ['Une mesure', 'corps', 'corps'], echange: ['Un échange', 'famille', 'proches'], document: ['Un document', 'documents', 'papier'], bilan: ['Un bilan', 'bilans', 'barres'],
 };
+/** La rubrique Adhkar est retirée : son raccourci reste dans un ancien réglage, sans être montré. */
+const propose = (r: Raccourci) => r !== 'adhkar' && (SANS_COMPTE || r !== 'document');
 const RAPIDES_DEPART: Raccourci[] = ['depense', 'activite', 'evenement', 'lecture', 'idee'];
 const teinteRapide = (r: Raccourci): Teinte => (r === 'idee' ? 'idees' : moduleDe(RAPIDES[r][1]).teinte);
 const initiale = (j: string) => dateDe(j).toLocaleDateString('fr-FR', { weekday: 'narrow' });
@@ -257,7 +259,7 @@ export function Ensemble() {
   const aujourdhui = jourDe(maintenant), choix = t && de<ReglageAccueil>(t, 'reglageAccueil')[0]?.champs;
   const connus = choix?.connus ?? PREMIERS_BLOCS;
   const blocs: Bloc[] = choix ? [...choix.blocs, ...BLOCS.filter((b) => !connus.includes(b))] : [...BLOCS];
-  const taille = (b: Bloc) => choix?.tailles?.[b] ?? TAILLE_DEPART[b], rapides = (choix?.raccourcis ?? RAPIDES_DEPART).filter((r) => SANS_COMPTE || r !== 'document');
+  const taille = (b: Bloc) => choix?.tailles?.[b] ?? TAILLE_DEPART[b], rapides = (choix?.raccourcis ?? RAPIDES_DEPART).filter(propose);
   const pleins = t ? blocs.filter((b) => rempli(b, { t, reglage })) : [], vides = t ? blocs.filter((b) => !pleins.includes(b)) : [];
   const large = ranger(pleins, taille, 12, { petit: 4, moyen: 6, grand: 8 }), moyen = ranger(pleins, taille, 2, { petit: 1, moyen: 1, grand: 2 });
   return (
@@ -296,7 +298,7 @@ function Personnaliser({ blocs, taille, rapides, fermer }: { blocs: Bloc[]; tail
     <Boite titre="Personnaliser cette vue" fermer={fermer}>
       <div className="section">
         <h3>Accès rapides</h3>
-        <div className="choix" role="group" aria-label="Accès rapides affichés">{RACCOURCIS.filter((r) => SANS_COMPTE || r !== 'document').map((r) => <button key={r} type="button" data-m={teinteRapide(r)} aria-pressed={courts.includes(r)} onClick={() => setCourts((c) => (c.includes(r) ? c.filter((x) => x !== r) : [...c, r]))}>{RAPIDES[r][0]}</button>)}</div>
+        <div className="choix" role="group" aria-label="Accès rapides affichés">{RACCOURCIS.filter(propose).map((r) => <button key={r} type="button" data-m={teinteRapide(r)} aria-pressed={courts.includes(r)} onClick={() => setCourts((c) => (c.includes(r) ? c.filter((x) => x !== r) : [...c, r]))}>{RAPIDES[r][0]}</button>)}</div>
         <h3>Blocs</h3>
         <p className="discret">Choisissez ce qui s'affiche, l'ordre et la place. Un bloc plus large montre plus de détails.</p>
         <ul className="ordre">{ordre.map((b, i) => <li key={b} data-m={moduleDe(PAGES[b]).teinte} className={vus.has(b) ? undefined : 'retire'}>

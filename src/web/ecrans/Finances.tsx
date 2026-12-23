@@ -7,7 +7,7 @@ import { saisir, useFiches } from '../etat.ts';
 import { Entete } from '../decor.tsx';
 import { Courbe, Repartition } from '../graphiques.tsx';
 import { Icone, type NomIcone } from '../icones.tsx';
-import { nomDon } from './religion/Dons.tsx';
+import { nomDon } from './finances/Dons.tsx';
 
 const SENS: Record<Mouvement['sens'], string> = { depense: 'Dépense', revenu: 'Revenu', epargne: 'Mise de côté', retrait: "Retrait d'épargne", remboursement: 'Remboursement' };
 const GENRES: Record<Recurrent['genre'], string> = { charge: 'Charge fixe', abonnement: 'Abonnement', facture: 'Facture', revenu: 'Revenu attendu' };
@@ -155,6 +155,11 @@ export function Finances({ saisieRapide }: { saisieRapide: boolean }) {
             </article>
           );
         })}</div>
+      </section>
+
+      <section className="section" aria-label="Dons et zakat">
+        <h2>Dons et zakat</h2>
+        <div className="carte"><a className="fiche" href="#/finances/dons"><span className="tuile"><Icone nom="don" /></span><span><strong>Vos dons et le calcul de la zakat</strong><span className="discret">Un don compte aussi comme une dépense</span></span><Icone nom="apres" /></a></div>
       </section>
 
       <section className="section" aria-label="Historique">

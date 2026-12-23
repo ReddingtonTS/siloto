@@ -111,6 +111,15 @@ it("un réglage d'accueil de la première version reste valable", () => {
   expect(SCHEMAS.reglageAccueil.parse({ blocs: ['semaine'], connus: ['semaine'], tailles: { semaine: 'grand' }, raccourcis: ['depense'] })).toMatchObject({ tailles: { semaine: 'grand' } });
 });
 
+it("les cartes d'avant « Mes cours », les invocations et l'ancien raccourci restent valables", () => {
+  const carte = { matiere: 'tajwid', question: 'q', reponse: 'r', source: 's', boite: 0, prochaine: '2026-01-01', creeLe };
+  expect(SCHEMAS.carte.safeParse(carte).success).toBe(true);
+  expect(SCHEMAS.carte.safeParse({ ...carte, coursId: '00000000-0000-4000-8000-000000000001' }).success).toBe(true);
+  expect(SCHEMAS.dhikr.safeParse({ nom: 'x', compte: 3, source: 's', creeLe }).success).toBe(true);
+  expect(SCHEMAS.reglageAccueil.safeParse({ blocs: [], raccourcis: ['adhkar'] }).success).toBe(true);
+  expect(SCHEMAS.cours.safeParse({ titre: 'x', creeLe }).success).toBe(false);
+});
+
 it('lecture : les parties entamées suivent le dernier verset noté', () => {
   const debut = avanceeJuz(rang(1, 7)), fin = avanceeJuz(rang(114, 6));
   expect(debut).toHaveLength(30);

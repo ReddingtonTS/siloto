@@ -210,10 +210,13 @@ const jeune = z.strictObject({ jour, genre: z.enum(['ramadan', 'rattrapage', 'vo
 /** Suggestions facultatives, le soir. Sans réglage, aucune n'est active ; sans heure, c'est 22 h. */
 const heureRappel = z.iso.time({ precision: -1 }).nullable().optional();
 const reglageJeune = z.strictObject({ dimanche: z.boolean().optional(), mercredi: z.boolean().optional(), dimancheHeure: heureRappel, mercrediHeure: heureRappel, pause: z.boolean().optional() });
+/** La rubrique Adhkar est retirée. Les invocations ajoutées et les comptes restent conservés, dans les copies aussi. */
 const dhikr = z.strictObject({ nom: titre, texte: long, compte: z.number().int().min(1).max(10_000), source: titre, creeLe: cree });
 const dhikrJour = z.strictObject({ dhikr: z.string().min(1).max(60), jour, compte: z.number().int().min(0).max(100_000) });
+/** Un cours de la bibliothèque personnelle, avec ses propres notes. La source est obligatoire. */
+const cours = z.strictObject({ titre, texte: long, source: titre, lien: lienWeb.nullable().optional(), creeLe: cree });
 /** Carte de révision écrite par la personne. La source est obligatoire. */
-const carte = z.strictObject({ matiere: z.enum(['tajwid', 'sciences', 'coran', 'arabe', 'autre']), question: z.string().trim().min(1).max(2000), reponse: z.string().trim().min(1).max(5000), source: titre, boite: z.number().int().min(0).max(5), prochaine: jour, creeLe: cree });
+const carte = z.strictObject({ matiere: z.enum(['tajwid', 'sciences', 'coran', 'arabe', 'autre']), question: z.string().trim().min(1).max(2000), reponse: z.string().trim().min(1).max(5000), source: titre, /** Cours lié, facultatif : les cartes d'avant « Mes cours » restent valables. */ coursId: reference, boite: z.number().int().min(0).max(5), prochaine: jour, creeLe: cree });
 
 /** Le fichier lui-même est chiffré à part. Ces informations restent lisibles, pour les rappels et la recherche. */
 const document = z.strictObject({
@@ -227,6 +230,7 @@ export const BLOCS = ['jour', 'habitudes', 'salat', 'finances', 'coran', 'sport'
 /** Blocs de la première version : un réglage enregistré alors ne parle que d'eux. */
 export const PREMIERS_BLOCS: readonly (typeof BLOCS)[number][] = ['jour', 'salat', 'finances', 'sport', 'habitudes', 'objectifs', 'projets', 'proches', 'coran', 'idees'];
 export const TAILLES = ['petit', 'moyen', 'grand'] as const;
+/** `adhkar` n'est plus proposé, mais reste lisible dans un réglage déjà enregistré. */
 export const RACCOURCIS = ['idee', 'depense', 'activite', 'evenement', 'lecture', 'adhkar', 'mesure', 'echange', 'document', 'bilan'] as const;
 const reglageAccueil = z.strictObject({
   blocs: z.array(z.enum(BLOCS)).max(BLOCS.length),
@@ -237,7 +241,7 @@ const reglageAccueil = z.strictObject({
 });
 
 export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
-  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, dhikr, dhikrJour, carte, document, bilan, reglageAccueil,
+  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, dhikr, dhikrJour, cours, carte, document, bilan, reglageAccueil,
 } as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
@@ -281,6 +285,7 @@ export type Jeune = z.infer<typeof jeune>;
 export type ReglageJeune = z.infer<typeof reglageJeune>;
 export type Dhikr = z.infer<typeof dhikr>;
 export type DhikrJour = z.infer<typeof dhikrJour>;
+export type Cours = z.infer<typeof cours>;
 export type Carte = z.infer<typeof carte>;
 export type DocumentFiche = z.infer<typeof document>;
 export type Bilan = z.infer<typeof bilan>;

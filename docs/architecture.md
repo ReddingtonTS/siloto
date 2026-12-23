@@ -72,7 +72,14 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 
 ## Religion
 
-Les repères sur les sourates viennent de `quran-meta` (licence MIT). Le texte du Coran vient des pages officielles du Complexe du Roi Fahd, rangées à part du code : provenance, contrôles et progression sont décrits dans `docs/coran.md`. L'écoute et le suivi par verset : `docs/memorisation.md`. Chaque invocation proposée, la zakat et le quiz portent leur source. Une invocation ou une carte ajoutée par la personne ne peut pas être enregistrée sans source.
+Les repères sur les sourates viennent de `quran-meta` (licence MIT). Le texte du Coran vient des pages officielles du Complexe du Roi Fahd, rangées à part du code : provenance, contrôles et progression sont décrits dans `docs/coran.md`. L'écoute et le suivi par verset : `docs/memorisation.md`. La zakat et le quiz portent leur source.
+
+- Cinq rubriques : Lecture, Mémorisation, Jeûnes, Mes cours, Révisions. Un cours (`cours`) a un titre, des notes, une source et un lien. Une carte peut lui être liée par `coursId`, facultatif.
+- Adhkar est retirée. Les fiches `dhikr` et `dhikrJour` restent valables et conservées : base, copies, recherche et tableau « Invocations ». Rien ne les efface.
+- Dons et zakat vit dans `src/web/ecrans/finances/Dons.tsx`, à l'adresse `finances/dons`. Seule la place a changé : un don reste un mouvement avec un champ `don`, sans conversion ni copie. Le calcul de la zakat n'enregistre rien.
+- `adresseActuelle` (`src/web/modules.ts`) mène les anciennes adresses au bon endroit.
+
+ Un cours ou une carte ajoutés par la personne ne peuvent pas être enregistrés sans source.
 
 ## Version sans compte
 

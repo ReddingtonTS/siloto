@@ -32,6 +32,10 @@ export const BARRE: [page: string, nom: string, icone: NomIcone][] = [['', 'Accu
 /** Teinte d'un module à partir de son adresse, par exemple « religion/coran ». */
 export const moduleDe = (page: string) => MENU.find((m) => m.page === page.split('/')[0]) ?? MENU[0]!;
 
+/** Rubriques déplacées ou retirées : un ancien lien, un favori ou une page restée ouverte mène au bon endroit. */
+const ANCIENNES: Record<string, string> = { 'religion/dons': 'finances/dons', 'religion/adhkar': 'religion/coran' };
+export const adresseActuelle = (adresse: string) => ANCIENNES[adresse] ?? adresse;
+
 /** Sourate ouverte dans l'espace de mémorisation, qui s'affiche sans aucun menu. 0 : aucune. */
 export function sourateOuverte(adresse: string): number {
   const n = Number(/^#?\/?religion\/memorisation\/(\d{1,3})$/.exec(adresse)?.[1] ?? 0);

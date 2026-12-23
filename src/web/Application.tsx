@@ -4,6 +4,7 @@ import { lireMeta, local } from './base-locale.ts';
 import { Accueil } from './ecrans/Accueil.tsx';
 import { Ensemble } from './ecrans/Ensemble.tsx';
 import { Finances } from './ecrans/Finances.tsx';
+import { DonsEtZakat } from './ecrans/finances/Dons.tsx';
 import { Bilans } from './ecrans/Bilans.tsx';
 import { Calendrier } from './ecrans/Calendrier.tsx';
 import { Corps } from './ecrans/Corps.tsx';
@@ -26,7 +27,7 @@ import { ReglagesSansCompte } from './sans-compte/ReglagesSansCompte.tsx';
 import { Logo, Motif } from './decor.tsx';
 import { Bascule } from './ecrans/Apparence.tsx';
 import { Icone } from './icones.tsx';
-import { BARRE, MENU, moduleDe, sourateOuverte } from './modules.ts';
+import { adresseActuelle, BARRE, MENU, moduleDe, sourateOuverte } from './modules.ts';
 
 // Chargé à part : le lecteur et ses empreintes n'alourdissent pas l'ouverture de Siloto.
 const Lecteur = lazy(() => import('./ecrans/religion/Lecteur.tsx'));
@@ -108,17 +109,17 @@ function Navigation({ page }: { page: string }) {
 
 function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => void; efface: () => void }) {
   useSynchroAutomatique(deconnecte);
-  const adresse = useSyncExternalStore(surAdresse, () => location.hash.replace(/^#\/?/, '')), [page = '', detail] = adresse.split('/'), seance = sourateOuverte(adresse);
+  const adresse = useSyncExternalStore(surAdresse, () => adresseActuelle(location.hash.replace(/^#\/?/, ''))), [page = '', detail] = adresse.split('/'), seance = sourateOuverte(adresse), dons = adresse === 'finances/dons';
   useEffect(() => {
     // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.
     scrollTo(0, 0);
-  }, [page, seance]);
+  }, [page, seance, dons]);
   const ecran = () => {
     switch (page) {
       case 'salat': return <Salat />;
       case 'sport': return <Sport key={detail} ajouter={detail === 'ajouter'} />;
       case 'corps': return <Corps />;
-      case 'finances': return <Finances key={detail} saisieRapide={detail === 'depense'} />;
+      case 'finances': return dons ? <DonsEtZakat /> : <Finances key={detail} saisieRapide={detail === 'depense'} />;
       case 'calendrier': return <Calendrier ouverture={detail === 'moment' ? 'famille' : detail === 'nouveau' ? 'personnel' : undefined} />;
       case 'religion': return <Religion partie={detail} />;
       case 'famille': return <Famille />;

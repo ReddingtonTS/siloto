@@ -165,21 +165,7 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
     await expect(region(page, 'À réviser')).toHaveCount(0);
   });
 
-  await test.step('adhkar et jeûnes', async () => {
-    await partie('Adhkar');
-    const dhikr = page.getByRole('article', { name: 'Subḥāna Llāh', exact: true });
-    await dhikr.getByRole('button', { name: 'Compter' }).evaluate((b: HTMLElement) => { for (let i = 0; i < 35; i++) b.click(); });
-    await expect(dhikr).toContainText("1 fois au complet aujourd'hui");
-    await expect(dhikr.getByRole('button', { name: 'Compter' })).toContainText('2');
-    await region(page, 'Vos invocations').getByRole('button', { name: 'Ajouter' }).click();
-    await boite(page).getByLabel('Invocation').fill('La mienne');
-    await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
-    // Sans source, le formulaire ne part pas.
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await boite(page).getByLabel('Source').fill('Mon livre, page 12');
-    await enregistrer(page);
-    await expect(page.getByRole('article', { name: 'La mienne' })).toContainText('Mon livre, page 12');
-    await photo(page, 'b9-adhkar');
+  await test.step('jeûnes', async () => {
     await partie('Jeûnes');
     await page.getByRole('button', { name: 'Enregistrer un jeûne' }).click();
     await enregistrer(page);
@@ -212,7 +198,8 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
   });
 
   await test.step('dons et zakat', async () => {
-    await partie('Dons et zakat');
+    await aller(page, 'Finances');
+    await page.getByRole('link', { name: /Vos dons et le calcul de la zakat/ }).click();
     await page.getByRole('button', { name: 'Ajouter un don' }).click();
     await boite(page).getByLabel('Montant en euros').fill('20');
     await enregistrer(page);
@@ -279,7 +266,7 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
   });
 
   await test.step('aucun débordement, de 360 à 1440 pixels', async () => {
-    const pages = ['', 'plus', 'ensemble', 'salat', 'sport', 'finances', 'calendrier', 'religion', 'religion/memorisation', 'religion/memorisation/104', 'religion/adhkar', 'religion/jeunes', 'religion/revisions', 'religion/dons', 'famille', 'projets', 'objectifs', 'corps', 'documents', 'idees', 'bilans', 'recherche', 'noter', 'reglages'];
+    const pages = ['', 'plus', 'ensemble', 'salat', 'sport', 'finances', 'calendrier', 'religion', 'religion/memorisation', 'religion/memorisation/104', 'religion/jeunes', 'religion/cours', 'religion/revisions', 'finances/dons', 'famille', 'projets', 'objectifs', 'corps', 'documents', 'idees', 'bilans', 'recherche', 'noter', 'reglages'];
     for (const width of [360, 820, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const p of pages) {
@@ -287,7 +274,7 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
         await page.getByRole('main').waitFor();
         await page.waitForTimeout(60);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${p} ${width}`).toBe(true);
-        if (width === 1440 && ['', 'bilans', 'religion/adhkar', 'calendrier'].includes(p)) await photo(page, `b16-${p.replace('/', '-') || 'accueil'}-ordi`);
+        if (width === 1440 && ['', 'bilans', 'religion/cours', 'calendrier'].includes(p)) await photo(page, `b16-${p.replace('/', '-') || 'accueil'}-ordi`);
       }
     }
   });

@@ -1,20 +1,25 @@
 import { useState } from 'react';
 import { boiteSuivante, INTERVALLES, questionnaire, type Question } from '../../../partage/coran.ts';
 import { decaler, jourDe } from '../../../partage/salat.ts';
-import type { Carte } from '../../../partage/types-fiches.ts';
-import { Boite, visibles } from '../../composants.tsx';
+import type { Carte, Cours } from '../../../partage/types-fiches.ts';
+import { Boite, visibles, type F } from '../../composants.tsx';
 import { saisir, useFiches } from '../../etat.ts';
 import { jourLong, Titre, useEditeur, Vide, type Champ } from '../../formulaire.tsx';
 
 const MATIERES = [['tajwid', 'Tajwid'], ['sciences', 'Sciences islamiques'], ['coran', 'Coran'], ['arabe', 'Arabe'], ['autre', 'Autre']] as const;
 const nomMatiere = (m: Carte['matiere']) => MATIERES.find(([k]) => k === m)![1];
-const CHAMPS: Champ[] = [
-  { cle: 'matiere', nom: 'Matière', genre: 'choix', choix: MATIERES, requis: true }, { cle: 'question', nom: 'Question', genre: 'long', requis: true, max: 2000 }, { cle: 'reponse', nom: 'Réponse', genre: 'long', requis: true, max: 5000 },
-  { cle: 'source', nom: 'Source', genre: 'texte', requis: true, aide: 'Livre et page, cours ou lien. La source est nécessaire.' },
+/** `depuis` : le cours d'où part une nouvelle question. Un cours supprimé n'emporte pas ses questions. */
+export const champsCarte = (cours: F<Cours>[], depuis?: F<Cours>): Champ[] => [
+  ...(cours.length ? [{ cle: 'coursId', nom: 'Cours', genre: 'choix', choix: cours.map((c) => [c.id, c.champs.titre] as const), defaut: depuis?.id ?? null } as Champ] : []),
+  { cle: 'matiere', nom: 'Matière', genre: 'choix', choix: MATIERES, requis: true, ...(depuis ? { defaut: 'sciences' } : {}) }, { cle: 'question', nom: 'Question', genre: 'long', requis: true, max: 2000 }, { cle: 'reponse', nom: 'Réponse', genre: 'long', requis: true, max: 5000 },
+  { cle: 'source', nom: 'Source', genre: 'texte', requis: true, aide: 'Livre et page, cours ou lien. La source est nécessaire.', defaut: depuis?.champs.source ?? null },
 ];
 
 export function Revisions() {
-  const cartes = visibles<Carte>(useFiches('carte')).sort((a, b) => a.champs.prochaine.localeCompare(b.champs.prochaine));
+  const cours = visibles<Cours>(useFiches('cours')).sort((a, b) => a.champs.titre.localeCompare(b.champs.titre, 'fr', { numeric: true })), CHAMPS = champsCarte(cours), [choisi, setChoisi] = useState('');
+  const toutes = visibles<Carte>(useFiches('carte')).sort((a, b) => a.champs.prochaine.localeCompare(b.champs.prochaine));
+  const lies = cours.filter((c) => toutes.some((x) => x.champs.coursId === c.id)), filtre = lies.some((c) => c.id === choisi) ? choisi : '', cartes = filtre ? toutes.filter((c) => c.champs.coursId === filtre) : toutes;
+  const nomCours = (c: Carte) => cours.find((x) => x.id === c.coursId)?.champs.titre;
   const aujourdhui = jourDe(new Date()), dues = cartes.filter((c) => c.champs.prochaine <= aujourdhui);
   const { rendu, ouvrir } = useEditeur();
   const [revision, setRevision] = useState(false), [quiz, setQuiz] = useState<Question[] | null>(null);
@@ -28,16 +33,17 @@ export function Revisions() {
   };
   return (
     <>
-      <section className="carte teinte quiz" aria-label="Quiz des sourates"><h2>Quiz des sourates</h2><p>Dix questions sur les noms, les numéros, le nombre de versets et le lieu de révélation.</p><div><button type="button" className="bouton principal" onClick={() => setQuiz(questionnaire(10))}>Commencer le quiz</button></div>
-        <p className="discret">Source : <a href="https://tanzil.net/docs/quran_metadata" target="_blank" rel="noopener noreferrer">repères de Tanzil</a>, lecture Hafs. Pour certaines sourates, les avis diffèrent sur le lieu de révélation.</p></section>
       <section className="section" aria-label="Vos cartes">
         <Titre nom="Vos cartes de révision" action="Ajouter">{() => ouvrir({ type: 'carte', titre: 'Nouvelle carte', champs: CHAMPS, fixe: { boite: 0, prochaine: aujourdhui } })}</Titre>
+        {lies.length > 0 && <div className="filtres" role="group" aria-label="Cours">{[['', 'Toutes'] as const, ...lies.map((c) => [c.id, c.champs.titre] as const)].map(([id, n]) => <button type="button" key={id} className="bouton" aria-pressed={id === filtre} onClick={() => setChoisi(id)}>{n}</button>)}</div>}
         {!cartes.length ? <Vide>Écrivez une question, sa réponse et sa source. Siloto vous la reposera de plus en plus tard, à mesure que vous la retenez.</Vide>
           : <div className="carte"><p>{dues.length ? `${dues.length} carte${dues.length > 1 ? 's' : ''} à revoir aujourd'hui.` : `Rien à revoir aujourd'hui. Prochaine carte le ${jourLong(cartes[0]!.champs.prochaine)}.`}</p>{dues.length > 0 && <div><button type="button" className="bouton principal" onClick={() => { setMontree(false); setRevision(true); }}>Réviser</button></div>}</div>}
-        <div className="grille">{cartes.map((c) => <article className="carte fiche-revision" key={c.id} data-boite={c.champs.boite}><button type="button" className="fiche" onClick={() => ouvrir({ type: 'carte', titre: 'Carte', champs: CHAMPS, fiche: c })}><span><strong>{c.champs.question}</strong><span className="discret"><i className="boites" aria-hidden="true">{INTERVALLES.map((_, i) => <b key={i} className={i <= c.champs.boite ? 'ok' : undefined} />)}</i>{nomMatiere(c.champs.matiere)}, prochaine révision le {jourLong(c.champs.prochaine)}</span></span></button></article>)}</div>
+        <div className="grille">{cartes.map((c) => <article className="carte fiche-revision" key={c.id} data-boite={c.champs.boite}><button type="button" className="fiche" onClick={() => ouvrir({ type: 'carte', titre: 'Carte', champs: CHAMPS, fiche: c })}><span><strong>{c.champs.question}</strong><span className="discret"><i className="boites" aria-hidden="true">{INTERVALLES.map((_, i) => <b key={i} className={i <= c.champs.boite ? 'ok' : undefined} />)}</i>{nomCours(c.champs) ?? nomMatiere(c.champs.matiere)}, prochaine révision le {jourLong(c.champs.prochaine)}</span></span></button></article>)}</div>
       </section>
+      <section className="carte teinte quiz" aria-label="Quiz des sourates"><h2>Quiz des sourates</h2><p>Dix questions sur les noms, les numéros, le nombre de versets et le lieu de révélation.</p><div><button type="button" className="bouton principal" onClick={() => setQuiz(questionnaire(10))}>Commencer le quiz</button></div>
+        <p className="discret">Source : <a href="https://tanzil.net/docs/quran_metadata" target="_blank" rel="noopener noreferrer">repères de Tanzil</a>, lecture Hafs. Pour certaines sourates, les avis diffèrent sur le lieu de révélation.</p></section>
       {revision && <Boite titre="Révision" fermer={() => setRevision(false)}><div className="section">{!ici ? <><p>C'est terminé pour aujourd'hui.</p><button type="button" className="bouton principal" onClick={() => setRevision(false)}>Fermer</button></> : <>
-        <p className="discret">{nomMatiere(ici.champs.matiere)}</p><p className="question">{ici.champs.question}</p>
+        <p className="discret">{nomCours(ici.champs) ?? nomMatiere(ici.champs.matiere)}</p><p className="question">{ici.champs.question}</p>
         {montree ? <><p className="reponse">{ici.champs.reponse}</p><p className="discret">Source : {ici.champs.source}</p><div className="actions"><button type="button" className="bouton" onClick={() => repondre(false)}>À revoir</button><button type="button" className="bouton principal" onClick={() => repondre(true)}>Je savais</button></div></>
           : <button type="button" className="bouton principal" onClick={() => setMontree(true)}>Voir la réponse</button>}
       </>}</div></Boite>}

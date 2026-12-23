@@ -4,13 +4,24 @@ import type { Mouvement } from '../../../partage/types-fiches.ts';
 import { NISAB, SOURCE_ZAKAT, zakat } from '../../../partage/zakat.ts';
 import { ErreurSaisie, euros, nombre, visibles } from '../../composants.tsx';
 import { useFiches } from '../../etat.ts';
+import { Entete } from '../../decor.tsx';
 import { Icone } from '../../icones.tsx';
 import { jourLong, Titre, useEditeur, Vide, type Champ } from '../../formulaire.tsx';
 
 export const GENRES_DON = [['sadaqa', 'Sadaqa'], ['zakat', 'Zakat'], ['autre', 'Autre don']] as const;
 export const nomDon = (d: Mouvement['don']) => GENRES_DON.find(([k]) => k === d)?.[1];
 
-export function Dons() {
+/** Page à part, sans lien avec les calculs de l'écran Finances : la refonte pourra la placer où elle voudra. */
+export function DonsEtZakat() {
+  return (
+    <main className="page page-dons">
+      <Entete teinte="finances" icone="don" titre="Dons et zakat" mot="Vos dons et une estimation de la zakat" actions={<a className="bouton" href="#/finances"><Icone nom="avant" />Finances</a>} />
+      <Dons />
+    </main>
+  );
+}
+
+function Dons() {
   const dons = visibles<Mouvement>(useFiches('mouvement')).filter((m) => m.champs.don).sort((a, b) => b.champs.jour.localeCompare(a.champs.jour) || b.champs.creeLe.localeCompare(a.champs.creeLe));
   const { rendu, ouvrir } = useEditeur();
   const aujourdhui = jourDe(new Date()), annee = aujourdhui.slice(0, 4), siens = dons.filter((d) => d.champs.jour.startsWith(annee));
