@@ -260,8 +260,18 @@ const reponseRevision = z.strictObject({
 });
 const questionDeCote = z.strictObject({ ouvrage: cleOuvrage, question: cleQuestion, creeLe: cree });
 
+export const CATEGORIES_LIVRE = ['hadith', 'sira', 'prophetes', 'autre'] as const;
+/**
+ * Un ouvrage de « Ma bibliothèque ». Le PDF n'est pas dans la fiche : il reste à part, sur l'appareil, et `empreinte` le reconnaît.
+ * La position de lecture est une fiche `lectureOuvrage`.
+ */
+const livre = z.strictObject({
+  titre, auteur: titre, categorie: z.enum(CATEGORIES_LIVRE), traducteur: court, redacteur: court, reviseur: court, editeur: court, edition: court, note: long,
+  pages: z.number().int().min(1).max(5_000), octets: z.number().int().positive(), nomFichier: z.string().min(1).max(300), empreinte: z.string().regex(/^[0-9a-f]{64}$/), creeLe: cree,
+});
+
 export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
-  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, rappelJeune, dhikr, dhikrJour, cours, lectureOuvrage, sessionRevision, reponseRevision, questionDeCote, carte, document, bilan, reglageAccueil,
+  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, rappelJeune, dhikr, dhikrJour, cours, livre, lectureOuvrage, sessionRevision, reponseRevision, questionDeCote, carte, document, bilan, reglageAccueil,
 } as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
@@ -307,6 +317,8 @@ export type ReglageJeune = z.infer<typeof reglageJeune>;
 export type Dhikr = z.infer<typeof dhikr>;
 export type DhikrJour = z.infer<typeof dhikrJour>;
 export type Cours = z.infer<typeof cours>;
+export type Livre = z.infer<typeof livre>;
+export type CategorieLivre = (typeof CATEGORIES_LIVRE)[number];
 export type LectureOuvrage = z.infer<typeof lectureOuvrage>;
 export type SessionRevision = z.infer<typeof sessionRevision>;
 export type ReponseRevision = z.infer<typeof reponseRevision>;

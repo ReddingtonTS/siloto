@@ -6,8 +6,8 @@ import type { PageLue } from '../../../partage/ouvrage.ts';
 GlobalWorkerOptions.workerSrc = travailleur;
 export { TextLayer, type PDFDocumentProxy };
 
-/** pdf.js garde pour lui les octets qu'on lui donne : il reçoit une copie, l'original reste intact. */
-export const ouvrirPdf = (octets: ArrayBuffer) => getDocument({ data: new Uint8Array(octets.slice(0)), useWasm: false, useWorkerFetch: false, verbosity: 0 }).promise;
+/** pdf.js garde pour lui les octets qu'on lui donne : il reçoit une copie, l'original reste intact. `decodeurs` : adresse des décodeurs d'images de pages numérisées (JBIG2, JPEG 2000). */
+export const ouvrirPdf = (octets: ArrayBuffer, decodeurs?: string) => getDocument({ data: new Uint8Array(octets.slice(0)), useWasm: false, useWorkerFetch: false, verbosity: 0, ...(decodeurs ? { wasmUrl: decodeurs } : {}) }).promise;
 
 export async function lirePages(pdf: PDFDocumentProxy): Promise<PageLue[]> {
   const r: PageLue[] = [];

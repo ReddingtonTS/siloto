@@ -38,6 +38,13 @@
 - Seule son empreinte est publique. Elle ne permet pas de retrouver le contenu.
 - Le carnet de questions cite le livre : il suit les mêmes règles, hors du dépôt et du site. Les réponses de révision restent sur l'appareil, comme les autres fiches.
 
+## Ma bibliothèque, dans la version sans compte
+
+- Les PDF restent sur l'appareil, jamais envoyés, ni dans le dépôt ni sur le site. L'empreinte est contrôlée à l'ouverture, au téléchargement et à la reprise d'une copie.
+- Ils sont lisibles par qui ouvre Siloto sur cet appareil. Dans une copie, ils sont chiffrés avec le reste.
+- Un livre retiré garde son PDF 30 jours dans la corbeille, puis le PDF est effacé.
+- Un PDF protégé par un mot de passe est refusé. Siloto ne retire aucune protection. La personne n'ajoute que des ouvrages qu'elle a le droit de conserver.
+
 ## Documents conservés, dans la version sans compte
 
 La rubrique Documents est retirée : aucun fichier ne s'ajoute plus. Ceux déjà rangés s'ouvrent et s'enregistrent depuis l'archive, au bas des Réglages. Le texte de l'archive n'est pas chiffré : l'écran le dit. Il ne contient pas les fichiers.

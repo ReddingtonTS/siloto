@@ -45,6 +45,9 @@ export function livreOuvert(adresse: string): { cle: string; page?: number; haut
   return m && { cle: m[1]!, ...(m[2] ? { page: Number(m[2]), haut: Math.min(1, Number(m[3] ?? 0) / 1000) } : {}) };
 }
 
+/** Ouvrage de « Ma bibliothèque » ouvert dans le lecteur, plein écran : « religion/bibliotheque/identifiant ». */
+export const ouvrageOuvert = (adresse: string) => /^#?\/?religion\/bibliotheque\/([0-9a-f-]{36})$/.exec(adresse)?.[1] ?? null;
+
 /** Session de révision, sans aucun menu : « religion/revisions/session/identifiant » pour répondre, « …/historique/identifiant/place » pour consulter. */
 export function revisionOuverte(adresse: string) {
   const [, genre, id, place] = /^#?\/?religion\/revisions\/(session|historique)\/([0-9a-f-]{36})(?:\/(\d{1,4}))?$/.exec(adresse) ?? [];

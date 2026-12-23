@@ -17,8 +17,8 @@ export async function ecrire(b: BaseLocale, type: TypeFiche, id: string, action:
 
 export async function purger(b: BaseLocale, le = new Date()) {
   const limite = new Date(le.getTime() - JOURS_CORBEILLE * 86_400_000).toISOString();
-  await b.transaction('rw', b.fiches, b.fichiers, async () => {
+  await b.transaction('rw', b.fiches, b.fichiers, b.livres, b.apercus, async () => {
     const ids = await b.fiches.filter((f) => !!f.supprimeLe && f.supprimeLe < limite).primaryKeys();
-    await Promise.all([b.fiches.bulkDelete(ids), b.fichiers.bulkDelete(ids)]);
+    await Promise.all([b.fiches.bulkDelete(ids), b.fichiers.bulkDelete(ids), b.livres.bulkDelete(ids), b.apercus.bulkDelete(ids)]);
   });
 }

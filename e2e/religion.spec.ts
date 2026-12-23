@@ -20,7 +20,7 @@ const lireBase = (page: Page) => page.evaluate(() => new Promise<{ id: string; c
   o.onsuccess = () => { const r = o.result.transaction('fiches').objectStore('fiches').getAll(); r.onsuccess = () => { o.result.close(); fini(r.result); }; };
 }));
 
-test('cinq rubriques, dons dans Finances, et rien de perdu', async ({ browser }) => {
+test('six rubriques, dons dans Finances, et rien de perdu', async ({ browser }) => {
   const { contexte, page, problemes } = await commencer(browser);
   await expect(page.getByRole('main')).toBeVisible();
   await page.evaluate(({ l, le }) => new Promise<void>((fini, rate) => {
@@ -44,13 +44,13 @@ test('cinq rubriques, dons dans Finances, et rien de perdu', async ({ browser })
   await expect(page.getByRole('heading', { name: 'Dons et zakat', level: 1 })).toBeVisible();
   await page.goto('./#/religion/adhkar');
   const parties = page.getByRole('group', { name: 'Parties de Religion' }).getByRole('link');
-  await expect(parties).toHaveText(['Lecture', 'Mémorisation', 'Jeûnes', 'Mes cours', 'Révisions']);
+  await expect(parties).toHaveText(['Lecture', 'Mémorisation', 'Jeûnes', 'Mes cours', 'Révisions', 'Ma bibliothèque']);
   await expect(parties.first()).toHaveAttribute('aria-current', 'page');
 
   // Adhkar : aucun accès ni lien nulle part. Ses anciennes fiches se récupèrent seulement par l'archive des Réglages.
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const p of ['', 'plus', 'religion/coran', 'religion/memorisation', 'religion/jeunes', 'religion/cours', 'religion/revisions', 'calendrier', 'bilans', 'recherche', 'reglages']) {
+    for (const p of ['', 'plus', 'religion/coran', 'religion/memorisation', 'religion/jeunes', 'religion/cours', 'religion/revisions', 'religion/bibliotheque', 'calendrier', 'bilans', 'recherche', 'reglages']) {
       await page.goto(`./#/${p}`);
       await page.getByRole('main').waitFor();
       await page.waitForTimeout(80);

@@ -9,6 +9,8 @@ export class ErreurCopie extends Error {}
 
 const ITERATIONS = 600_000;
 const OCTETS_MAX = 150_000_000;
+/** Place que tous les livres d'un appareil peuvent prendre. Au-delà, une copie chiffrée ne pourrait plus les contenir : un livre y occupe près du double. */
+export const LIVRES_MAX = 75_000_000;
 
 const lieu = { page: z.number().int().min(1), haut: z.number() }, nomme = z.array(z.object({ nom: z.string(), ...lieu })), definitions = z.array(z.object({ terme: z.string(), texte: z.string(), ...lieu }));
 /** Index d'un livre. S'il est ancien ou illisible, il est laissé de côté et refait à partir du livre. */
@@ -31,6 +33,8 @@ const schemaContenu = z.object({
   fichiers: z.array(z.object({ id: z.uuid(), iterations: z.number().int().min(100_000).max(5_000_000), sel: z.base64(), iv: z.base64(), donnees: z.base64() })).max(10_000).optional(),
   /** Livres importés, avec leur empreinte et leur index. Absents des premières copies. */
   ouvrages: z.array(z.object({ cle: z.string().regex(/^[a-z0-9-]{1,60}$/), titre: z.string().max(300), nomFichier: z.string().max(300), empreinte: z.string().regex(/^[0-9a-f]{64}$/), ajouteLe: z.iso.datetime(), donnees: z.base64(), index: z.unknown().optional(), carnet: z.unknown().optional() })).max(100).optional(),
+  /** PDF de « Ma bibliothèque ». Absents des premières copies. */
+  livres: z.array(z.object({ id: z.uuid(), empreinte: z.string().regex(/^[0-9a-f]{64}$/), donnees: z.base64() })).max(1_000).optional(),
 });
 const schemaEnveloppe = z.object({
   format: z.literal('siloto-copie'), version: z.literal(1),
@@ -57,10 +61,13 @@ export async function creerCopie(b: BaseLocale, phrase: string): Promise<string>
   const fiches = (await b.fiches.toArray()).map(({ id, type, champs, supprimeLe, modifieLe }) => ({ id, type, champs, supprimeLe, modifieLe }));
   const fichiers = (await b.fichiers.toArray()).map((f) => ({ id: f.id, iterations: f.iterations, sel: versBase64(f.sel), iv: versBase64(f.iv), donnees: versBase64(new Uint8Array(f.donnees)) }));
   const ouvrages = (await b.ouvrages.toArray()).map((o) => ({ cle: o.cle, titre: o.titre, nomFichier: o.nomFichier, empreinte: o.empreinte, ajouteLe: o.ajouteLe, donnees: versBase64(new Uint8Array(o.octets)), index: o.index, carnet: o.carnet }));
-  const contenu = new TextEncoder().encode(JSON.stringify({ nom: (await lireMeta<string>(b, 'nom')) ?? '', fiches, fichiers, ouvrages }));
+  const livres = (await b.livres.toArray()).map((l) => ({ id: l.id, empreinte: l.empreinte, donnees: versBase64(new Uint8Array(l.octets)) }));
+  const contenu = new TextEncoder().encode(JSON.stringify({ nom: (await lireMeta<string>(b, 'nom')) ?? '', fiches, fichiers, ouvrages, livres }));
   const sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const donnees = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cle(phrase, sel, ITERATIONS), contenu);
-  return JSON.stringify({ format: 'siloto-copie', version: 1, iterations: ITERATIONS, sel: versBase64(sel), iv: versBase64(iv), donnees: versBase64(new Uint8Array(donnees)) });
+  const copie = JSON.stringify({ format: 'siloto-copie', version: 1, iterations: ITERATIONS, sel: versBase64(sel), iv: versBase64(iv), donnees: versBase64(new Uint8Array(donnees)) });
+  if (copie.length > OCTETS_MAX) throw new ErreurCopie('Vos livres et vos fichiers sont trop volumineux pour une seule copie. Téléchargez puis retirez un livre, et recommencez.');
+  return copie;
 }
 
 /**
@@ -102,8 +109,12 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
   const carnets = (contenu.data.ouvrages ?? []).flatMap((o) => { const c = schemaCarnetGarde.safeParse(o.carnet); return c.success && c.data.empreinte === o.empreinte ? [{ cle: o.cle, carnet: c.data }] : []; });
   const ouvrages = (contenu.data.ouvrages ?? []).filter((o) => !livres.has(o.cle)).map(({ donnees, index, carnet: _, ...o }) => { const i = schemaIndex.safeParse(index); return { ...o, octets: depuisBase64(donnees).buffer, ...(i.success ? { index: i.data } : {}) }; });
   for (const o of ouvrages) if ((await empreinte(o.octets)) !== o.empreinte) throw new ErreurCopie("Un livre de cette copie n'est pas identique à son original. Rien n'a été modifié.");
+  // De même pour « Ma bibliothèque » : un PDF absent est ajouté, un PDF déjà là reste en place.
+  const enPlace = new Set(await b.livres.toCollection().primaryKeys());
+  const livresBiblio = (contenu.data.livres ?? []).filter((l) => ids.has(l.id) && !enPlace.has(l.id)).map((l) => ({ id: l.id, empreinte: l.empreinte, octets: depuisBase64(l.donnees).buffer }));
+  for (const l of livresBiblio) if ((await empreinte(l.octets)) !== l.empreinte) throw new ErreurCopie("Un livre de cette copie n'est pas identique à son original. Rien n'a été modifié.");
   let ajoutees = 0, remplacees = 0;
-  await b.transaction('rw', b.fiches, b.meta, b.fichiers, b.ouvrages, async () => {
+  await b.transaction('rw', [b.fiches, b.meta, b.fichiers, b.ouvrages, b.livres], async () => {
     for (const f of contenu.data.fiches) {
       const ici = await b.fiches.get(f.id);
       const garder = !!ici && (ici.modifieLe ?? '') >= f.modifieLe;
@@ -120,6 +131,7 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
     }
     await b.fichiers.bulkPut(fichiers);
     await b.ouvrages.bulkPut(ouvrages);
+    await b.livres.bulkPut(livresBiblio);
     for (const { cle, carnet } of carnets) { const o = await b.ouvrages.get(cle); if (o?.empreinte === carnet.empreinte && (o.carnet?.edition ?? 0) < carnet.edition) await b.ouvrages.update(cle, { carnet }); }
     if (!(await b.meta.get('nom'))) await b.meta.put({ cle: 'nom', valeur: contenu.data.nom });
   });

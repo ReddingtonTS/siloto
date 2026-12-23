@@ -149,7 +149,7 @@ function Pages({ ouvrage, idReprise, depart, demande }: { ouvrage: OuvragePret; 
 }
 
 /** Une page, dessinée par pdf.js à partir du PDF d'origine. Une couche de texte invisible la rend sélectionnable et lisible par un lecteur d'écran. */
-const Page = memo(function Page({ pdf, n, largeur, hauteur, decalage }: { pdf: PDFDocumentProxy; n: number; largeur: number; hauteur: number; decalage: number }) {
+export const Page = memo(function Page({ pdf, n, largeur, hauteur, decalage }: { pdf: PDFDocumentProxy; n: number; largeur: number; hauteur: number; decalage: number }) {
   const toile = useRef<HTMLCanvasElement>(null), texte = useRef<HTMLDivElement>(null), [rate, setRate] = useState(false);
   useEffect(() => {
     let fini = false, arreter = () => {};

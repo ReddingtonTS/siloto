@@ -28,6 +28,7 @@ const QUOI: Partial<Record<TypeFiche, Lecture>> = {
   lecture: ['Religion', 'religion/coran', (c) => `Lecture, ${nomSourate(Number(c.sourate))}`, []],
   dhikr: ['Ancienne rubrique Adhkar', 'reglages', (c) => t(c.nom), ['texte', 'source']],
   cours: ['Religion', 'religion/cours', (c) => t(c.titre), ['texte', 'source']],
+  livre: ['Religion', 'religion/bibliotheque', (c) => t(c.titre), ['auteur', 'traducteur', 'redacteur', 'reviseur', 'editeur', 'note']],
   carte: ['Religion', 'religion/revisions', (c) => t(c.question), ['reponse', 'source']],
   document: ['Ancienne rubrique Documents', 'reglages', (c) => t(c.nom), ['note', 'fichierNom']],
   bilan: ['Bilans', 'bilans', () => 'Bilan', ['texte']],

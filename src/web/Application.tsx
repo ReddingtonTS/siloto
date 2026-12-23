@@ -23,12 +23,14 @@ import { ReglagesSansCompte } from './sans-compte/ReglagesSansCompte.tsx';
 import { Logo, Motif } from './decor.tsx';
 import { Bascule } from './ecrans/Apparence.tsx';
 import { Icone } from './icones.tsx';
-import { adresseActuelle, BARRE, livreOuvert, MENU, moduleDe, revisionOuverte, sourateOuverte } from './modules.ts';
+import { adresseActuelle, BARRE, livreOuvert, MENU, moduleDe, ouvrageOuvert, revisionOuverte, sourateOuverte } from './modules.ts';
 
 // Chargé à part : le lecteur et ses empreintes n'alourdissent pas l'ouverture de Siloto.
 const Lecteur = lazy(() => import('./ecrans/religion/Lecteur.tsx'));
 const SessionRevision = lazy(() => import('./ecrans/revisions/SessionRevision.tsx'));
 const LecteurCours = lazy(() => import('./ecrans/cours/LecteurCours.tsx'));
+
+const LecteurLivre = lazy(() => import('./ecrans/bibliotheque/LecteurLivre.tsx'));
 
 type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'ouvert';
 
@@ -107,7 +109,7 @@ function Navigation({ page }: { page: string }) {
 
 function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => void; efface: () => void }) {
   useSynchroAutomatique(deconnecte);
-  const adresse = useSyncExternalStore(surAdresse, () => adresseActuelle(location.hash.replace(/^#\/?/, ''))), [page = '', detail] = adresse.split('/'), seance = sourateOuverte(adresse), dons = adresse === 'finances/dons', livre = SANS_COMPTE ? livreOuvert(adresse) : null, revision = SANS_COMPTE ? revisionOuverte(adresse) : null;
+  const adresse = useSyncExternalStore(surAdresse, () => adresseActuelle(location.hash.replace(/^#\/?/, ''))), [page = '', detail] = adresse.split('/'), seance = sourateOuverte(adresse), dons = adresse === 'finances/dons', livre = SANS_COMPTE ? livreOuvert(adresse) : null, revision = SANS_COMPTE ? revisionOuverte(adresse) : null, ouvrage = SANS_COMPTE ? ouvrageOuvert(adresse) : null;
   useEffect(() => {
     // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.
     scrollTo(0, 0);
@@ -130,6 +132,7 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
   };
   if (page === 'lire') return <div className="cadre" data-m="religion"><Suspense fallback={null}><Lecteur adresse={detail} /></Suspense></div>;
   if (livre) return <div className="cadre livre-ouvert" data-m="religion"><Suspense fallback={null}><LecteurCours key={livre.cle} cle={livre.cle} page={livre.page} haut={livre.haut} /></Suspense><RetourRevision /></div>;
+  if (ouvrage) return <div className="cadre livre-ouvert" data-m="religion"><Suspense fallback={null}><LecteurLivre key={ouvrage} id={ouvrage} /></Suspense></div>;
   if (revision) return <div className="cadre session-ouverte" data-m="religion"><Suspense fallback={null}><SessionRevision key={revision.id} {...revision} /></Suspense></div>;
   if (seance) return <div className="cadre immersif" data-m="religion"><Memorisation /></div>;
   return (

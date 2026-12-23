@@ -35,7 +35,7 @@ export interface Edition {
   avant?: ReactNode;
 }
 
-function lire(d: FormData, c: Champ): unknown {
+export function lireChamp(d: FormData, c: Champ): unknown {
   if (c.genre === 'case') return d.get(c.cle) !== null;
   if (c.genre === 'nombre') {
     const n = nombre(d, c.cle);
@@ -49,7 +49,7 @@ function lire(d: FormData, c: Champ): unknown {
   return c.entier && t !== null ? Number(t) : t;
 }
 
-function Saisie({ c, valeur }: { c: Champ; valeur: unknown }) {
+export function Saisie({ c, valeur }: { c: Champ; valeur: unknown }) {
   const v = valeur ?? c.defaut ?? null;
   if (c.genre === 'case') return <label className="case"><input type="checkbox" name={c.cle} defaultChecked={!!v} />{c.nom}</label>;
   const t = v === null ? '' : c.genre === 'nombre' ? String(c.echelle ? Math.round((Number(v) / c.echelle) * 1000) / 1000 : v).replace('.', ',') : String(v);
@@ -68,7 +68,7 @@ function Saisie({ c, valeur }: { c: Champ; valeur: unknown }) {
 
 function BoiteFiche({ e, fermer, supprimer }: { e: Edition; fermer: () => void; supprimer: (() => void) | undefined }) {
   const { envoi, erreur } = useEnvoi(async (d) => {
-    const valeurs = Object.fromEntries(e.champs.map((c) => [c.cle, lire(d, c)]));
+    const valeurs = Object.fromEntries(e.champs.map((c) => [c.cle, lireChamp(d, c)]));
     await saisir(e.type, e.id ?? e.fiche?.id ?? crypto.randomUUID(), 'modifier', { ...(e.fiche ? {} : { ...e.fixe, ...(e.sansDate ? {} : { creeLe: new Date().toISOString() }) }), ...valeurs });
   }, fermer);
   const actuel = e.fiche?.champs as Champs | undefined;

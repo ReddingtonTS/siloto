@@ -4,16 +4,20 @@ import { Icone, type NomIcone } from '../icones.tsx';
 import { LectureCoran } from './religion/Coran.tsx';
 import { Cours } from './religion/Cours.tsx';
 import { EnteteJeunes, Jeunes } from './religion/Jeunes.tsx';
+import { MaBibliotheque } from './religion/MaBibliotheque.tsx';
 import { Coupole, Memorisation } from './religion/Memorisation.tsx';
 import { Revisions } from './religion/Revisions.tsx';
 
-const PARTIES: readonly (readonly [string, string, () => React.ReactNode, NomIcone])[] = [['coran', 'Lecture', LectureCoran, 'livre'], ['memorisation', 'Mémorisation', Memorisation, 'menu'], ['jeunes', 'Jeûnes', Jeunes, 'lever'], ['cours', 'Mes cours', Cours, 'etude'], ['revisions', 'Révisions', Revisions, 'repeter']];
+const PARTIES: readonly (readonly [string, string, () => React.ReactNode, NomIcone])[] = [['coran', 'Lecture', LectureCoran, 'livre'], ['memorisation', 'Mémorisation', Memorisation, 'menu'], ['jeunes', 'Jeûnes', Jeunes, 'lever'], ['cours', 'Mes cours', Cours, 'etude'], ['revisions', 'Révisions', Revisions, 'repeter'],
+  // Les livres restent sur l'appareil : la rubrique n'existe que dans la version sans compte.
+  ...(SANS_COMPTE ? [['bibliotheque', 'Ma bibliothèque', () => null, 'bibliotheque'] as const] : [])];
 
 const Onglets = ({ ici }: { ici: string }) => <div className="onglets" role="group" aria-label="Parties de Religion">{PARTIES.map(([k, n, , i]) => <a key={k} href={`#/religion/${k}`} aria-current={k === ici ? 'page' : undefined}><Icone nom={i} taille={18} />{n}</a>)}</div>;
 
 export function Religion({ partie }: { partie: string | undefined }) {
   const [ici, , Ecran] = PARTIES.find(([k]) => k === partie) ?? PARTIES[0]!;
   if (ici === 'jeunes') return <main className="page religion page-jeunes"><EnteteJeunes><Onglets ici={ici} /></EnteteJeunes><Jeunes /></main>;
+  if (ici === 'bibliotheque') return <MaBibliotheque><Onglets ici={ici} /></MaBibliotheque>;
   return (
     <main className={`page religion${ici === 'memorisation' ? ' page-memo' : ici === 'cours' ? ' page-cours' : ici === 'revisions' && SANS_COMPTE ? ' page-cours page-revisions' : ''}`}>
       <Entete plein={ici !== 'memorisation'} teinte="religion" icone="livre" titre="Religion" mot="Un temps pour lire, réciter et apprendre">

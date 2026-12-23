@@ -90,7 +90,7 @@ L'archive est un bloc replié au bas des Réglages (`AnciennesRubriques.tsx`), a
 
 Les repères sur les sourates viennent de `quran-meta` (licence MIT). Le texte du Coran vient des pages officielles du Complexe du Roi Fahd, rangées à part du code : provenance, contrôles et progression sont décrits dans `docs/coran.md`. L'écoute et le suivi par verset : `docs/memorisation.md`. La zakat et le quiz portent leur source.
 
-- Cinq rubriques : Lecture, Mémorisation, Jeûnes, Mes cours, Révisions. Un cours (`cours`) a un titre, des notes, une source et un lien. Une carte peut lui être liée par `coursId`, facultatif.
+- Six rubriques : Lecture, Mémorisation, Jeûnes, Mes cours, Révisions, Ma bibliothèque (version sans compte seulement). Un cours (`cours`) a un titre, des notes, une source et un lien. Une carte peut lui être liée par `coursId`, facultatif.
 - Adhkar est retirée. Les fiches `dhikr` et `dhikrJour` n'alimentent aucun autre module. Elles restent valables et conservées : base, copies et archive des Réglages (« Rubriques retirées »). Rien ne les efface.
 - Dons et zakat vit dans `src/web/ecrans/finances/Dons.tsx`, à l'adresse `finances/dons`. Seule la place a changé : un don reste un mouvement avec un champ `don`, sans conversion ni copie. Le calcul de la zakat n'enregistre rien.
 - `adresseActuelle` (`src/web/modules.ts`) mène les anciennes adresses au bon endroit.
@@ -139,6 +139,29 @@ Version sans compte seulement. Siloto ne rédige aucune question. Elles ont deux
 Essais : `tests/revisions.test.ts`, `e2e/revisions.spec.ts` et `e2e/revisions-reprise.spec.ts` utilisent un livre et un carnet inventés. `COURS_PDF` et `COURS_CARNET` lancent en plus `e2e/revisions-reel.spec.ts`. Le vrai carnet cite le livre : il ne doit jamais entrer dans le dépôt.
 
 Essais : `e2e/livre-cours.spec.ts` imprime un livre inventé. `COURS_PDF=chemin/du/livre.pdf` lance en plus `e2e/livre-reel.spec.ts` sur le vrai livre, qui ne doit jamais entrer dans le dépôt.
+
+### Ma bibliothèque
+
+Version sans compte seulement. Des ouvrages PDF choisis par la personne, à lire et à consulter. Aucun lien avec Mes cours ni Révisions : ni question, ni objectif, ni contenu produit par Siloto. Aucun ouvrage n'est fourni ni nommé dans le code.
+
+| Où | Quoi |
+|---|---|
+| Fiche `livre` | Titre, auteur, catégorie, informations facultatives, nombre de pages, empreinte SHA-256 |
+| Table `livres` (Dexie, version 4) | Octets d'origine, jamais modifiés. Compris dans les copies, avec contrôle de l'empreinte |
+| Table `apercus` | Format des pages, présence de texte, première page en image. Se refait à partir du PDF, donc hors des copies |
+| Fiche `lectureOuvrage` | Dernière position consultée, comme pour le livre de cours |
+| `src/partage/bibliotheque.ts` | Catégories, identifiants, pourcentage, lignes de texte pour la recherche |
+| `src/web/ecrans/bibliotheque/` | Import, couverture, lecteur. La page est dans `religion/MaBibliotheque.tsx` |
+
+- Les identifiants du livre et de sa position viennent de l'empreinte. Le même PDF sur deux appareils donne une seule fiche après une copie reprise.
+- Les livres partagent 75 Mo (`LIVRES_MAX`) : au-delà, une copie chiffrée dépasserait la taille que Siloto sait relire.
+- La progression est une position consultée, jamais une page apprise.
+- La recherche lit le texte du PDF. Un livre numérisé n'en a pas : l'écran le dit, sans reconnaissance de caractères.
+- `pdfjs/` contient les décodeurs JBIG2 et JPEG 2000 de pdf.js, en JavaScript, pour les livres numérisés (`vite.config.ts`). Le reste du lecteur est celui de Mes cours.
+- Pas de synchronisation automatique : un livre passe d'un appareil à l'autre par une copie.
+- Une nouvelle catégorie s'ajoute dans `CATEGORIES_LIVRE` et `CATEGORIES`.
+
+Essais : `tests/bibliotheque.test.ts` et `e2e/bibliotheque.spec.ts` utilisent des livres inventés. `BIBLIO_PDF=chemin` lance en plus `e2e/bibliotheque-reel.spec.ts`. Un vrai ouvrage ne doit jamais entrer dans le dépôt.
 
 ## Version sans compte
 

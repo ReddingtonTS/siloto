@@ -19,6 +19,19 @@ const politique = (): Plugin => ({
   },
 });
 
+/**
+ * Décodeurs d'images de pdf.js, en JavaScript : la politique de contenu n'autorise pas WebAssembly.
+ * pdf.js les demande par leur nom, seulement pour un livre numérisé en JBIG2 ou en JPEG 2000. Ils sont gardés hors ligne avec le reste.
+ */
+const decodeurs = (base: string): Plugin => {
+  const lire = (n: string) => readFileSync(`node_modules/pdfjs-dist/wasm/${n}_nowasm_fallback.js`, 'utf8');
+  return {
+    name: 'decodeurs-pdf',
+    generateBundle() { for (const n of ['jbig2', 'openjpeg']) this.emitFile({ type: 'asset', fileName: `pdfjs/${n}_nowasm_fallback.js`, source: lire(n) }); },
+    configureServer(s) { s.middlewares.use(`${base}pdfjs/`, (q, r, suite) => { const n = /^\/(jbig2|openjpeg)_nowasm_fallback\.js/.exec(q.url ?? '')?.[1]; if (!n) return suite(); r.setHeader('Content-Type', 'text/javascript'); r.end(lire(n)); }); },
+  };
+};
+
 export default defineConfig(({ mode }) => {
   const local = mode === 'sans-compte';
   const base = local ? '/siloto/' : '/';
@@ -27,7 +40,7 @@ export default defineConfig(({ mode }) => {
     build: { outDir: local ? 'dist-local' : 'dist' },
     plugins: [
       react(),
-      ...(local ? [politique()] : []),
+      ...(local ? [politique(), decodeurs(base)] : []),
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: false,

@@ -257,7 +257,7 @@ function reperer(t: string) {
   return { net, ou };
 }
 /** Tous les endroits du PDF où l'expression est écrite, y compris à cheval sur deux lignes. */
-export function chercher(index: IndexOuvrage, demande: string): Trouvaille[] {
+export function chercher(index: Pick<IndexOuvrage, 'textes'>, demande: string): Trouvaille[] {
   const q = reperer(demande).net.trim(), r: Trouvaille[] = [];
   if (q.length < 2) return r;
   index.textes.forEach((lignes, p) => {
