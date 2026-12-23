@@ -240,8 +240,11 @@ const reglageAccueil = z.strictObject({
   raccourcis: z.array(z.enum(RACCOURCIS)).max(RACCOURCIS.length).optional(),
 });
 
+/** Où la lecture d'un ouvrage s'est arrêtée. `haut` : hauteur dans la page, de 0 à 1. */
+const lectureOuvrage = z.strictObject({ ouvrage: z.string().regex(/^[a-z0-9-]{1,60}$/), page: z.number().int().min(1).max(5_000), haut: z.number().min(0).max(1), luLe: cree });
+
 export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
-  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, rappelJeune, dhikr, dhikrJour, cours, carte, document, bilan, reglageAccueil,
+  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, rappelJeune, dhikr, dhikrJour, cours, lectureOuvrage, carte, document, bilan, reglageAccueil,
 } as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
@@ -287,6 +290,7 @@ export type ReglageJeune = z.infer<typeof reglageJeune>;
 export type Dhikr = z.infer<typeof dhikr>;
 export type DhikrJour = z.infer<typeof dhikrJour>;
 export type Cours = z.infer<typeof cours>;
+export type LectureOuvrage = z.infer<typeof lectureOuvrage>;
 export type Carte = z.infer<typeof carte>;
 export type DocumentFiche = z.infer<typeof document>;
 export type Bilan = z.infer<typeof bilan>;

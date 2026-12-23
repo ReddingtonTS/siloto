@@ -38,3 +38,9 @@ export function sourateOuverte(adresse: string): number {
   const n = Number(/^#?\/?religion\/memorisation\/(\d{1,3})$/.exec(adresse)?.[1] ?? 0);
   return n <= 114 ? n : 0;
 }
+
+/** Livre ouvert dans le lecteur de cours, plein écran : « religion/cours/livre/page/millièmes de hauteur ». Sans page : là où la lecture s'est arrêtée. */
+export function livreOuvert(adresse: string): { cle: string; page?: number; haut?: number } | null {
+  const m = /^#?\/?religion\/cours\/([a-z0-9-]{1,60})(?:\/(\d{1,4})(?:\/(\d{1,4}))?)?$/.exec(adresse);
+  return m && { cle: m[1]!, ...(m[2] ? { page: Number(m[2]), haut: Math.min(1, Number(m[3] ?? 0) / 1000) } : {}) };
+}

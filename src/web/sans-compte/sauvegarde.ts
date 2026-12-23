@@ -16,6 +16,8 @@ const schemaContenu = z.object({
   })).max(200_000),
   /** Déjà chiffrés avec la phrase du coffre-fort. Absents des premières copies. */
   fichiers: z.array(z.object({ id: z.uuid(), iterations: z.number().int().min(100_000).max(5_000_000), sel: z.base64(), iv: z.base64(), donnees: z.base64() })).max(10_000).optional(),
+  /** Livres importés, avec leur empreinte. Absents des premières copies. L'index n'y est pas : il se refait à partir du livre. */
+  ouvrages: z.array(z.object({ cle: z.string().regex(/^[a-z0-9-]{1,60}$/), titre: z.string().max(300), nomFichier: z.string().max(300), empreinte: z.string().regex(/^[0-9a-f]{64}$/), ajouteLe: z.iso.datetime(), donnees: z.base64() })).max(100).optional(),
 });
 const schemaEnveloppe = z.object({
   format: z.literal('siloto-copie'), version: z.literal(1),
@@ -35,10 +37,14 @@ export async function cle(phrase: string, sel: BufferSource, iterations: number)
   return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: sel, iterations }, brute, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
+/** SHA-256 en hexadécimal. */
+export const empreinte = async (o: BufferSource) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', o))].map((x) => x.toString(16).padStart(2, '0')).join('');
+
 export async function creerCopie(b: BaseLocale, phrase: string): Promise<string> {
   const fiches = (await b.fiches.toArray()).map(({ id, type, champs, supprimeLe, modifieLe }) => ({ id, type, champs, supprimeLe, modifieLe }));
   const fichiers = (await b.fichiers.toArray()).map((f) => ({ id: f.id, iterations: f.iterations, sel: versBase64(f.sel), iv: versBase64(f.iv), donnees: versBase64(new Uint8Array(f.donnees)) }));
-  const contenu = new TextEncoder().encode(JSON.stringify({ nom: (await lireMeta<string>(b, 'nom')) ?? '', fiches, fichiers }));
+  const ouvrages = (await b.ouvrages.toArray()).map((o) => ({ cle: o.cle, titre: o.titre, nomFichier: o.nomFichier, empreinte: o.empreinte, ajouteLe: o.ajouteLe, donnees: versBase64(new Uint8Array(o.octets)) }));
+  const contenu = new TextEncoder().encode(JSON.stringify({ nom: (await lireMeta<string>(b, 'nom')) ?? '', fiches, fichiers, ouvrages }));
   const sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const donnees = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cle(phrase, sel, ITERATIONS), contenu);
   return JSON.stringify({ format: 'siloto-copie', version: 1, iterations: ITERATIONS, sel: versBase64(sel), iv: versBase64(iv), donnees: versBase64(new Uint8Array(donnees)) });
@@ -78,8 +84,12 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
   const presents = new Set(await b.fichiers.toCollection().primaryKeys());
   const fichiers = (contenu.data.fichiers ?? []).filter((f) => ids.has(f.id) && !presents.has(f.id))
     .map((f) => ({ id: f.id, iterations: f.iterations, sel: depuisBase64(f.sel), iv: depuisBase64(f.iv), donnees: depuisBase64(f.donnees).buffer }));
+  // Un livre déjà présent sur l'appareil n'est jamais remplacé.
+  const livres = new Set(await b.ouvrages.toCollection().primaryKeys());
+  const ouvrages = (contenu.data.ouvrages ?? []).filter((o) => !livres.has(o.cle)).map(({ donnees, ...o }) => ({ ...o, octets: depuisBase64(donnees).buffer }));
+  for (const o of ouvrages) if ((await empreinte(o.octets)) !== o.empreinte) throw new ErreurCopie("Un livre de cette copie n'est pas identique à son original. Rien n'a été modifié.");
   let ajoutees = 0, remplacees = 0;
-  await b.transaction('rw', b.fiches, b.meta, b.fichiers, async () => {
+  await b.transaction('rw', b.fiches, b.meta, b.fichiers, b.ouvrages, async () => {
     for (const f of contenu.data.fiches) {
       const ici = await b.fiches.get(f.id);
       const garder = !!ici && (ici.modifieLe ?? '') >= f.modifieLe;
@@ -95,6 +105,7 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
       await b.fiches.put({ ...f, versions: {}, rev: 0, purgee: false });
     }
     await b.fichiers.bulkPut(fichiers);
+    await b.ouvrages.bulkPut(ouvrages);
     if (!(await b.meta.get('nom'))) await b.meta.put({ cle: 'nom', valeur: contenu.data.nom });
   });
   return { ajoutees, remplacees };

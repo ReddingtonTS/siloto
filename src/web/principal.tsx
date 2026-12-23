@@ -15,6 +15,7 @@ import './style/modules.css';
 import './style/salat.css';
 import './style/memorisation.css';
 import './style/jeunes.css';
+import './style/cours.css';
 
 registerSW({ immediate: true });
 createRoot(document.getElementById('racine')!).render(<StrictMode><FiletErreur><Application /></FiletErreur></StrictMode>);

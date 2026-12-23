@@ -22,10 +22,11 @@ import { ReglagesSansCompte } from './sans-compte/ReglagesSansCompte.tsx';
 import { Logo, Motif } from './decor.tsx';
 import { Bascule } from './ecrans/Apparence.tsx';
 import { Icone } from './icones.tsx';
-import { adresseActuelle, BARRE, MENU, moduleDe, sourateOuverte } from './modules.ts';
+import { adresseActuelle, BARRE, livreOuvert, MENU, moduleDe, sourateOuverte } from './modules.ts';
 
 // Chargé à part : le lecteur et ses empreintes n'alourdissent pas l'ouverture de Siloto.
 const Lecteur = lazy(() => import('./ecrans/religion/Lecteur.tsx'));
+const LecteurCours = lazy(() => import('./ecrans/cours/LecteurCours.tsx'));
 
 type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'ouvert';
 
@@ -104,7 +105,7 @@ function Navigation({ page }: { page: string }) {
 
 function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => void; efface: () => void }) {
   useSynchroAutomatique(deconnecte);
-  const adresse = useSyncExternalStore(surAdresse, () => adresseActuelle(location.hash.replace(/^#\/?/, ''))), [page = '', detail] = adresse.split('/'), seance = sourateOuverte(adresse), dons = adresse === 'finances/dons';
+  const adresse = useSyncExternalStore(surAdresse, () => adresseActuelle(location.hash.replace(/^#\/?/, ''))), [page = '', detail] = adresse.split('/'), seance = sourateOuverte(adresse), dons = adresse === 'finances/dons', livre = SANS_COMPTE ? livreOuvert(adresse) : null;
   useEffect(() => {
     // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.
     scrollTo(0, 0);
@@ -126,6 +127,7 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
     }
   };
   if (page === 'lire') return <div className="cadre" data-m="religion"><Suspense fallback={null}><Lecteur adresse={detail} /></Suspense></div>;
+  if (livre) return <div className="cadre livre-ouvert" data-m="religion"><Suspense fallback={null}><LecteurCours key={livre.cle} cle={livre.cle} page={livre.page} haut={livre.haut} /></Suspense></div>;
   if (seance) return <div className="cadre immersif" data-m="religion"><Memorisation /></div>;
   return (
     <div className="cadre" data-m={moduleDe(page).teinte}>

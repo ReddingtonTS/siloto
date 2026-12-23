@@ -39,10 +39,9 @@ export default defineConfig(({ mode }) => {
             { src: `${base}icone-512.png`, sizes: '512x512', type: 'image/png' },
             { src: `${base}icone-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           ],
-          shortcuts: [{ name: 'Noter une idée', url: `${base}#/noter` }],
         },
         // L'API n'est jamais mise en cache : les données hors ligne vivent dans la base de l'appareil.
-        workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], navigateFallback: `${base}index.html`, navigateFallbackDenylist: [/^\/api\//], cleanupOutdatedCaches: true, importScripts: ['rappels-sw.js'] },
+        workbox: { globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'], navigateFallback: `${base}index.html`, navigateFallbackDenylist: [/^\/api\//], cleanupOutdatedCaches: true, importScripts: ['rappels-sw.js'] },
       }),
     ],
     server: { port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8787' } },

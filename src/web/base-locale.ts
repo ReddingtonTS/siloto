@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
+import type { IndexOuvrage } from '../partage/ouvrage.ts';
 import type { FicheServeur, Operation } from '../partage/protocole.ts';
 import type { Champs, TypeFiche } from '../partage/types-fiches.ts';
 
@@ -33,17 +34,22 @@ export type FicheLocale = FicheServeur & { modifieLe?: string };
 /** Fichier d'un document, chiffré avec la phrase du coffre-fort. L'identifiant est celui de la fiche. */
 export interface FichierChiffre { id: string; sel: Uint8Array<ArrayBuffer>; iterations: number; iv: Uint8Array<ArrayBuffer>; donnees: ArrayBuffer }
 
+/** Un livre importé : ses octets d'origine, jamais modifiés, et l'index qui en est tiré. L'index peut toujours être refait à partir des octets. */
+export interface OuvrageLocal { cle: string; titre: string; nomFichier: string; /** SHA-256 des octets. */ empreinte: string; octets: ArrayBuffer; ajouteLe: string; index?: IndexOuvrage }
+
 export class BaseLocale extends Dexie {
   fiches!: EntityTable<FicheLocale, 'id'>;
   file!: EntityTable<OperationLocale, 'ordre'>;
   conflits!: EntityTable<Conflit, 'id'>;
   fichiers!: EntityTable<FichierChiffre, 'id'>;
+  ouvrages!: EntityTable<OuvrageLocal, 'cle'>;
   meta!: Table<{ cle: string; valeur: unknown }, string>;
 
   constructor(nom = 'siloto') {
     super(nom);
     this.version(1).stores({ fiches: 'id, type', file: '++ordre, ficheId, opId', conflits: 'id, ficheId', meta: 'cle' });
     this.version(2).stores({ fichiers: 'id' });
+    this.version(3).stores({ ouvrages: 'cle' });
   }
 }
 
@@ -84,9 +90,9 @@ export async function enregistrer(b: BaseLocale, type: TypeFiche, ficheId: strin
 
 /** Retire les données lisibles de l'appareil. Les saisies non envoyées ne partent que sur demande. */
 export async function viderAppareil(b: BaseLocale, avecSaisies: boolean) {
-  await b.transaction('rw', b.fiches, b.file, b.conflits, b.meta, b.fichiers, async () => {
+  await b.transaction('rw', [b.fiches, b.file, b.conflits, b.meta, b.fichiers, b.ouvrages], async () => {
     // L'époque reste tant qu'il y a des saisies : elle dira si le serveur a été restauré entre-temps.
-    await Promise.all([b.fiches.clear(), b.fichiers.clear(), avecSaisies ? b.meta.clear() : b.meta.where('cle').notEqual('epoque').delete()]);
+    await Promise.all([b.fiches.clear(), b.fichiers.clear(), b.ouvrages.clear(), avecSaisies ? b.meta.clear() : b.meta.where('cle').notEqual('epoque').delete()]);
     if (avecSaisies) await Promise.all([b.file.clear(), b.conflits.clear()]);
   });
   // Les pages du Coran gardées hors ligne libèrent aussi leur place.

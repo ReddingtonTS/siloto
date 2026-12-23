@@ -3,9 +3,10 @@ import type { Carte, Cours as UnCours } from '../../../partage/types-fiches.ts';
 import { pluriel } from '../../../partage/bilans.ts';
 import { jourDe } from '../../../partage/salat.ts';
 import { Boite, visibles } from '../../composants.tsx';
-import { useFiches } from '../../etat.ts';
+import { SANS_COMPTE, useFiches } from '../../etat.ts';
 import { Titre, useEditeur, Vide, type Champ } from '../../formulaire.tsx';
 import { Icone } from '../../icones.tsx';
+import { Bibliotheque } from '../cours/Bibliotheque.tsx';
 import { champsCarte } from './Revisions.tsx';
 
 const CHAMPS: Champ[] = [
@@ -14,14 +15,16 @@ const CHAMPS: Champ[] = [
 ];
 const parTitre = (a: { champs: UnCours }, b: { champs: UnCours }) => a.champs.titre.localeCompare(b.champs.titre, 'fr', { numeric: true });
 
-export function Cours() {
+export const Cours = () => <>{SANS_COMPTE && <Bibliotheque />}<FichesDeCours /></>;
+
+function FichesDeCours() {
   const cours = visibles<UnCours>(useFiches('cours')).sort(parTitre), cartes = visibles<Carte>(useFiches('carte'));
   const { rendu, ouvrir } = useEditeur(), [lu, setLu] = useState<string | null>(null);
   const ici = cours.find((c) => c.id === lu), questions = (id: string) => cartes.filter((c) => c.champs.coursId === id);
   return (
-    <section className="section" aria-label="Mes cours">
-      <Titre nom="Mes cours" action="Ajouter un cours">{() => ouvrir({ type: 'cours', titre: 'Nouveau cours', champs: CHAMPS })}</Titre>
-      {!cours.length ? <Vide>Ajoutez vos cours de sciences islamiques, avec leur source. Leurs questions se retrouvent dans Révisions.</Vide>
+    <section className="section" aria-label="Mes fiches de cours">
+      <Titre nom="Mes fiches de cours" action="Ajouter un cours">{() => ouvrir({ type: 'cours', titre: 'Nouveau cours', champs: CHAMPS })}</Titre>
+      {!cours.length ? <Vide>Notez ici vos propres cours, avec leur source. Leurs questions se retrouvent dans Révisions.</Vide>
         : <div className="grille">{cours.map((c) => { const n = questions(c.id).length; return (
           <article className="carte" key={c.id}><button type="button" className="fiche" onClick={() => setLu(c.id)}><span className="tuile"><Icone nom="etude" /></span><span><strong>{c.champs.titre}</strong><span className="discret">{c.champs.source}{n ? `, ${pluriel(n, 'question', 'questions')}` : ''}</span></span></button></article>
         ); })}</div>}

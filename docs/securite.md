@@ -30,6 +30,13 @@
 - Effacer les données du navigateur efface Siloto. La phrase secrète d'une copie n'est enregistrée nulle part et ne peut pas être retrouvée.
 - Tous les sites `<compte>.github.io` d'un même compte GitHub partagent le même espace de stockage : n'y publier que des pages de confiance.
 
+## Livre de cours, dans la version sans compte
+
+- Le PDF reste sur l'appareil, dans la base locale, comme les autres saisies : lisible par qui ouvre Siloto sur cet appareil, jamais envoyé.
+- Son empreinte est contrôlée à l'import, à l'ouverture, au téléchargement et à la reprise d'une copie.
+- Il part chiffré dans les copies de sauvegarde. « Effacer Siloto de cet appareil » l'efface aussi.
+- Seule son empreinte est publique. Elle ne permet pas de retrouver le contenu.
+
 ## Documents conservés, dans la version sans compte
 
 La rubrique Documents est retirée : aucun fichier ne s'ajoute plus. Ceux déjà rangés s'ouvrent et s'enregistrent depuis l'archive, au bas des Réglages. Le texte de l'archive n'est pas chiffré : l'écran le dit. Il ne contient pas les fichiers.

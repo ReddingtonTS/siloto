@@ -97,6 +97,23 @@ Les repères sur les sourates viennent de `quran-meta` (licence MIT). Le texte d
 
  Un cours ou une carte ajoutés par la personne ne peuvent pas être enregistrés sans source.
 
+### Livre de cours
+
+Version sans compte seulement. Le dépôt et le site sont publics, et le livre est personnel : ni le PDF, ni son texte, ni son index ne sont dans le code. La personne choisit son PDF une fois par appareil, ou le retrouve par une copie.
+
+| Où | Quoi |
+|---|---|
+| `src/web/ecrans/cours/ouvrages.ts` | Catalogue : clé, empreinte SHA-256, pages et séances attendues. Un fichier différent d'un seul octet est refusé. Un nouveau livre s'ajoute ici |
+| Table `ouvrages` (Dexie, version 3) | Octets d'origine, jamais modifiés, et index. L'index se refait à partir des octets quand `VERSION_INDEX` change |
+| `src/partage/ouvrage.ts` | Du texte des pages à l'index : séances, parties, sous-chapitres, définitions, index imprimé, chacun avec sa page et sa hauteur. Ce qui est douteux va dans `signalements` |
+| `src/partage/themes-cours.ts` | Mots reconnus par thème. Calculé à l'affichage, jamais enregistré |
+| Fiche `lectureOuvrage` | Dernière position de lecture |
+| `LecteurCours.tsx`, `pdf.ts` | Pages dessinées par pdf.js (Apache 2.0), servi par Siloto et chargé à la demande |
+
+Les fiches `cours` et leurs questions sont indépendantes du livre et n'ont pas changé.
+
+Essais : `e2e/livre-cours.spec.ts` imprime un livre inventé. `COURS_PDF=chemin/du/livre.pdf` lance en plus `e2e/livre-reel.spec.ts` sur le vrai livre, qui ne doit jamais entrer dans le dépôt.
+
 ## Version sans compte
 
 `src/web/sans-compte` remplace le serveur. Les fiches sont vérifiées par les mêmes schémas puis écrites dans IndexedDB, avec leur date de modification. Une copie est un fichier JSON chiffré (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). La reprise réunit les fiches et garde la plus récente, sauf pour les pages du Coran, réunies champ par champ (`docs/coran.md`).
