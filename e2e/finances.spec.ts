@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { commencer, ouvrir, photo } from './sans-compte.ts';
 import { aller } from './navigation.ts';
 import { deposer, exemple, id, lire } from './finances-donnees.ts';
@@ -386,6 +387,137 @@ test('dons et zakat : carnet facultatif, rappel demandé, calculs gardés', asyn
   await page.reload();
   await expect(region('Derniers calculs')).toContainText('16 décembre 2026 : 250,00 €');
   expect(await lire(page, 'calculZakat')).toHaveLength(1);
+  expect(problemes).toEqual([]);
+});
+
+test('remboursements : partiels, intégral, dépassement, budget et graphiques', async ({ browser }) => {
+  const { page, problemes } = await finances(browser), { boite, region, valider, partie } = outils(page), creeLe = '2026-12-01T08:00:00.000Z';
+  const achat = { sens: 'depense', montantCentimes: 10_000, jour: '2026-12-05', libelle: 'Chaussures', enveloppeId: id(1), creeLe };
+  await deposer(page, [
+    [id(1), 'enveloppe', { nom: 'Vêtements', budgetCentimes: 20_000, creeLe }], [id(2), 'mouvement', achat], [id(3), 'mouvement', { sens: 'depense', montantCentimes: 3_000, jour: '2026-12-06', libelle: 'Livre', categorie: 'Loisirs', creeLe }],
+    [id(4), 'solde', { montantCentimes: 100_000, jour: '2026-12-01', creeLe }],
+  ]);
+  const h = region('Historique'), depenses = page.getByRole('link', { name: 'Dépenses du mois' }), budget = page.getByRole('button', { name: 'Budget Vêtements' }), anneau = region('Répartition des dépenses');
+  const rembourser = async (montant: string) => { await page.goto('./#/finances/operations'); await h.getByRole('button', { name: /^Chaussures/ }).click(); await boite.getByRole('button', { name: 'Noter un remboursement reçu' }).click(); await expect(boite).toContainText('Reste remboursable'); await boite.getByLabel('Montant en euros').fill(montant); };
+  await rembourser('20'); await valider();
+  await rembourser('10'); await valider();
+  // Les deux remboursements et l'achat restent visibles, l'achat garde son montant.
+  await expect(h.getByRole('button', { name: /Remboursement, Chaussures/ })).toHaveCount(2);
+  await expect(h.getByRole('button', { name: /^Chaussures/ })).toContainText('− 100,00 €');
+  await expect(h.getByRole('button', { name: /^Chaussures/ })).toContainText('Coût net 70,00 €');
+  await h.getByRole('button', { name: /^Chaussures/ }).click();
+  await expect(boite.getByLabel('Coût de cet achat')).toContainText(/100,00\s€.*30,00\s€.*70,00\s€/);
+  await expect(boite.getByRole('region', { name: 'Remboursements de cet achat' }).getByRole('listitem')).toHaveCount(2);
+  await photo(page, 'finances-remboursement');
+  // L'achat ne peut pas devenir plus petit que ce qui a été rendu.
+  await boite.getByLabel('Montant en euros').fill('25');
+  await boite.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(boite.getByRole('alert')).toContainText('déjà été remboursés');
+  await boite.getByRole('button', { name: 'Fermer' }).click();
+  expect((await lire(page, 'mouvement')).find((m) => m.id === id(2))!.champs).toEqual(achat);
+
+  await partie('Finances');
+  await expect(depenses).toContainText('100,00 €'); // 70 + 30
+  await expect(depenses).toContainText('30,00 € remboursés, déjà déduits');
+  await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText('Rien de noté');
+  await expect(budget).toContainText('70,00 € / 200,00 €');
+  await expect(budget).toContainText('Reste 130,00 €');
+  await expect(anneau.getByRole('link', { name: /Vêtements/ })).toContainText(/70\s%\s*70,00\s€/);
+  await photo(page, 'finances-cout-net');
+  await anneau.getByRole('link', { name: /Vêtements/ }).click();
+  await expect(h.getByRole('status')).toContainText('3 opérations, sorties 100,00 €, remboursé 30,00 €, coût net 70,00 €');
+
+  // Trop : refusé, sauf cas particulier confirmé.
+  await rembourser('80');
+  await boite.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(boite.getByRole('alert')).toContainText('Il ne reste que 70,00 €');
+  expect(await lire(page, 'mouvement')).toHaveLength(4);
+  await boite.getByLabel(/Cas particulier/).check();
+  await valider();
+  await h.getByRole('button', { name: /^Chaussures/ }).click();
+  await expect(boite.getByLabel('Coût de cet achat')).toContainText(/Coût net0,00\s€Reçu en plus10,00\s€/);
+  // Corrigé à 70 : remboursement intégral, l'achat ne coûte plus rien.
+  await boite.getByRole('region', { name: 'Remboursements de cet achat' }).getByRole('button', { name: /80,00/ }).click();
+  await boite.getByLabel('Montant en euros').fill('70');
+  await valider();
+  await partie('Finances');
+  await expect(depenses).toContainText('30,00 €');
+  await expect(budget).toContainText('Reste 200,00 €');
+  await expect(anneau.getByRole('link', { name: /Vêtements/ })).toHaveCount(0);
+
+  // Supprimer un remboursement rétablit le coût, annuler le rend.
+  await page.goto('./#/finances/operations');
+  await h.getByRole('button', { name: /Remboursement, Chaussures.*70,00/ }).click();
+  await boite.getByRole('button', { name: 'Supprimer' }).click();
+  await expect(h.getByRole('button', { name: /^Chaussures/ })).toContainText('Coût net 70,00 €');
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await expect(h.getByRole('button', { name: /^Chaussures/ })).toContainText('Coût net 0,00 €');
+
+  // Un remboursement noté sans achat se relie ensuite.
+  await page.goto('./#/finances/depense');
+  await boite.getByLabel('Montant en euros').fill('5');
+  await boite.getByText('Plus de détails').click();
+  await boite.getByLabel('Nature').selectOption('avoir');
+  await expect(boite).toContainText('ne réduit aucune dépense');
+  await valider();
+  await expect(depenses).toContainText('− 30,00 €');
+  await page.goto('./#/finances/operations/autres');
+  await h.getByRole('button', { name: /^Remboursement reçu/ }).click();
+  await expect(boite.getByLabel('Achat remboursé').locator('option')).toHaveCount(2); // « Chaussures » est déjà entièrement remboursé
+  await boite.getByLabel('Achat remboursé').selectOption(id(3));
+  await valider();
+  await partie('Finances');
+  await expect(depenses).toContainText('− 25,00 €');
+  await page.goto('./#/bilans');
+  await page.getByRole('button', { name: 'Mois', exact: true }).click();
+  await expect(region('Argent')).toContainText('25,00 €');
+  await expect(region('Argent')).toContainText('105,00 € de remboursements reçus déduits');
+  expect(problemes).toEqual([]);
+});
+
+test('dons : bilans, export, et jamais deux fois', async ({ browser }) => {
+  const { page, problemes } = await finances(browser), { boite, region, valider } = outils(page), creeLe = '2026-12-01T08:00:00.000Z';
+  await deposer(page, [
+    [id(1), 'mouvement', { sens: 'depense', montantCentimes: 2_000, jour: '2026-12-02', libelle: 'Ancien don', don: 'sadaqa', creeLe }], [id(2), 'mouvement', { sens: 'depense', montantCentimes: 1_250, jour: '2026-12-04', libelle: 'VIR ASSO', creeLe }],
+    [id(3), 'don', { jour: '2026-12-03', montantCentimes: 1_250, beneficiaire: 'Une association', commentaire: 'Collecte', creeLe }], [id(4), 'don', { jour: '2026-12-05', beneficiaire: 'Sans montant', creeLe }], [id(5), 'don', { jour: '2026-12-06', montantCentimes: 500, beneficiaire: 'Une école', creeLe }],
+  ]);
+  const bilan = async () => { await page.goto('./#/bilans'); await page.getByRole('button', { name: 'Mois', exact: true }).click(); };
+  const dons = region('Spiritualité'), argent = region('Argent'), liste = page.getByRole('list', { name: 'Historique des dons' });
+  await bilan();
+  await expect(dons).toContainText('37,50 €4 dons, 1 sans montant, dont 20,00 € déjà dans les dépenses');
+  await expect(argent).toContainText('32,50 €');
+
+  // Relié à la dépense du relevé : le total des dons ne bouge pas, les dépenses non plus.
+  await page.goto('./#/finances/dons');
+  await liste.getByRole('button', { name: /Une association/ }).click();
+  await expect(boite).toContainText('il ne sera pas compté deux fois');
+  await boite.getByLabel('Dans mes dépenses').selectOption({ label: 'Déjà notée : VIR ASSO, 4 décembre 2026' });
+  await valider();
+  await expect(liste.getByRole('button', { name: /Une association/ })).toContainText('compté dans les dépenses');
+  // Ajouté aux dépenses : une seule opération, un seul don.
+  await liste.getByRole('button', { name: /Une école/ }).click();
+  await boite.getByLabel('Dans mes dépenses').selectOption('creer');
+  await valider();
+  await expect(liste.getByRole('listitem')).toHaveCount(4);
+  await liste.getByRole('button', { name: /Sans montant/ }).click();
+  await boite.getByLabel('Dans mes dépenses').selectOption('creer');
+  await boite.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(boite.getByRole('alert')).toContainText('indiquez son montant');
+  await boite.getByRole('button', { name: 'Fermer' }).click();
+  await bilan();
+  await expect(dons).toContainText('37,50 €4 dons, 1 sans montant, déjà dans les dépenses');
+  await expect(argent).toContainText('37,50 €');
+  await page.goto('./#/finances/operations/dons');
+  await expect(region('Historique').getByRole('status')).toContainText('3 opérations, sorties 37,50 €');
+
+  await page.goto('./#/reglages');
+  const telecharger = async (nom: string) => { const attente = page.waitForEvent('download'); await page.getByRole('button', { name: nom, exact: true }).click(); return readFileSync(await (await attente).path(), 'utf8'); };
+  const d = await telecharger('Dons'), f = await telecharger('Finances');
+  expect(d.split('\r\n')).toHaveLength(5);
+  expect(d).toContain('"2026-12-04";"12,50";"";"Une association";"Collecte";"oui"');
+  expect(d).toContain('"2026-12-05";"";"";"Sans montant";"";"non"');
+  expect(f.split('\r\n')).toHaveLength(5); // trois dépenses et le don sans montant
+  expect(f.match(/Une association/g)).toHaveLength(1);
   expect(problemes).toEqual([]);
 });
 

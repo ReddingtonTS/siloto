@@ -1,3 +1,4 @@
+import { auNet } from './remboursements.ts';
 import { decaler, lundi } from './salat.ts';
 import type { Ajustement, Enveloppe, Mouvement, ReglageBudget } from './types-fiches.ts';
 
@@ -39,7 +40,8 @@ export interface EtatBudget {
 export function etatBudget(e: A<Enveloppe>, ajustements: A<Ajustement>[], mouvements: A<Mouvement>[], mois: string, aujourdhui: string): EtatBudget | null {
   const courant = aujourdhui.slice(0, 7) === mois, finMois = finDeMois(mois), nee = e.champs.creeLe.slice(0, 10);
   const r = reglageAu(e, ajustements, courant ? aujourdhui : finMois), periode = r.periode ?? 'mensuel';
-  const siennes = mouvements.filter((m) => m.champs.enveloppeId === e.id && m.champs.sens === 'depense');
+  // Un achat remboursé ne consomme que son coût net.
+  const siennes = auNet(mouvements).filter((m) => m.champs.enveloppeId === e.id && m.champs.sens === 'depense');
   const entre = (debut: string, fin: string) => { const l = siennes.filter((m) => m.champs.jour >= debut && m.champs.jour <= fin); return { depense: l.reduce((t, m) => t + m.champs.montantCentimes, 0), nombre: l.length }; };
   const etat = (debut: string, fin: string, semaines: number | null, budget: number | null, ajuste: boolean): EtatBudget => {
     const { depense, nombre } = entre(debut, fin);

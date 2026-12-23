@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { A_CLASSER, categorieDe, iconeCategorie, plat, SUGGESTIONS } from '../../../partage/categories.ts';
 import { effet, estDepense } from '../../../partage/finances.ts';
+import { auNet, coutAchat, remboursementsPar, resteARembourser, type CoutAchat } from '../../../partage/remboursements.ts';
 import { dateDe, jourDe } from '../../../partage/salat.ts';
 import type { Ajustement, Coffre, Correction, Enveloppe, ImportBancaire, Mouvement, Recurrent, Solde, TypeFiche } from '../../../partage/types-fiches.ts';
 import type { Fiche } from '../../base-locale.ts';
@@ -42,8 +43,9 @@ export function useFinances() {
   const m = useFiches('mouvement'), r = useFiches('recurrent'), e = useFiches('enveloppe'), s = useFiches('solde'), c = useFiches('coffre'), a = useFiches('ajustement'), x = useFiches('correction'), i = useFiches('importBancaire');
   if (!m || !r || !e || !s || !c || !a || !x || !i) return null;
   const parNom = <T extends { nom: string }>(l: F<T>[]) => l.sort((p, q) => p.champs.nom.localeCompare(q.champs.nom, 'fr')), jetees = (l: Fiche[]) => l.filter((f) => f.supprimee);
+  const mouvements = visibles<Mouvement>(m);
   return {
-    mouvements: visibles<Mouvement>(m), recurrents: visibles<Recurrent>(r), enveloppes: parNom(visibles<Enveloppe>(e)), soldes: visibles<Solde>(s), coffres: parNom(visibles<Coffre>(c)), ajustements: visibles<Ajustement>(a), corrections: visibles<Correction>(x), imports: visibles<ImportBancaire>(i),
+    mouvements, /** Les mêmes, chaque achat à son coût net : pour compter les dépenses. */ nets: auNet(mouvements), /** Remboursements reçus, par achat. */ remboursements: remboursementsPar(mouvements), recurrents: visibles<Recurrent>(r), enveloppes: parNom(visibles<Enveloppe>(e)), soldes: visibles<Solde>(s), coffres: parNom(visibles<Coffre>(c)), ajustements: visibles<Ajustement>(a), corrections: visibles<Correction>(x), imports: visibles<ImportBancaire>(i),
     supprimes: jetees(m) as unknown as F<Mouvement>[], corbeille: new Set(jetees(m).map((f) => f.id)),
   };
 }
@@ -51,17 +53,21 @@ export type Tout = NonNullable<ReturnType<typeof useFinances>>;
 
 /** Ce qui s'ouvre par-dessus une page. */
 export type Ouvert =
-  | { quoi: 'operation'; fiche?: F<Mouvement>; coffre?: F<Coffre>; sens?: Mouvement['sens'] }
+  | { quoi: 'operation'; fiche?: F<Mouvement>; /** Achat que l'on se fait rembourser. */ achat?: F<Mouvement>; coffre?: F<Coffre>; sens?: Mouvement['sens'] }
   | { quoi: 'echeance'; cle: string; jour: string } | { quoi: 'recurrent'; id?: string; genre?: Recurrent['genre'] } | { quoi: 'budget'; id?: string }
   | { quoi: 'coffre'; id?: string; genre: Coffre['genre'] } | { quoi: 'solde' };
 export interface Page { tout: Tout; mois: string; aujourdhui: string; ouvrir: (o: Ouvert) => void; supprimer: (fiches: { type: TypeFiche; id: string }[], texte: string) => void }
 
 /** Libellé d'une opération, d'après ce qui a été noté. */
+export const achatDe = (m: Mouvement, t: Tout) => (m.sens === 'avoir' && m.rembourseId ? t.mouvements.find((x) => x.id === m.rembourseId && x.champs.sens === 'depense') : undefined);
+export const coutDe = (f: F<Mouvement>, t: Tout): CoutAchat => coutAchat(f, t.remboursements.get(f.id));
 export function nomOperation(m: Mouvement, t: Tout): string {
+  const achat = !m.libelle && achatDe(m, t);
+  if (achat) return `Remboursement, ${nomOperation(achat.champs, t)}`;
   return m.libelle || t.recurrents.find((r) => r.id === m.recurrentId)?.champs.nom || t.coffres.find((c) => c.id === m.coffreId)?.champs.nom || t.enveloppes.find((e) => e.id === m.enveloppeId)?.champs.nom || (m.don ? 'Don' : '') || m.categorie || NATURE[m.sens].nom;
 }
 /** Catégorie d'une dépense ou nature de tout le reste. */
-export const detailOperation = (m: Mouvement, t: Tout) => (estDepense(m) ? categorieDe(m, t.enveloppes, t.recurrents) ?? A_CLASSER : m.sens === 'revenu' ? m.categorie || 'Revenu' : NATURE[m.sens].nom);
+export const detailOperation = (m: Mouvement, t: Tout) => (estDepense(m) ? categorieDe(m, t.enveloppes, t.recurrents) ?? A_CLASSER : m.sens === 'revenu' ? m.categorie || 'Revenu' : achatDe(m, t) ? `Remboursement de ${nomOperation(achatDe(m, t)!.champs, t)}` : NATURE[m.sens].nom);
 export const plusRecentes = (a: F<Mouvement>, b: F<Mouvement>) => b.champs.jour.localeCompare(a.champs.jour) || b.champs.creeLe.localeCompare(a.champs.creeLe);
 export const signes = (c: number) => `${c < 0 ? '− ' : '+ '}${euros(Math.abs(c))}`;
 
@@ -73,7 +79,7 @@ export function LigneOperation({ f, tout, ouvrir, avecJour = true, aujourdhui }:
   return (
     <li><button type="button" className="ligne-f" onClick={() => ouvrir({ quoi: 'operation', fiche: f })}>
       <Pastille icone={cat ? iconeCategorie(cat, tout.enveloppes) : NATURE[m.sens].icone} ton={NATURE[m.sens].ton} />
-      <span className="corps-f"><strong>{nomOperation(m, tout)}</strong><small>{[avecJour && quand, detailOperation(m, tout), m.banque && !avecJour && 'Relevé bancaire'].filter(Boolean).join(' · ')}</small></span>
+      <span className="corps-f"><strong>{nomOperation(m, tout)}</strong><small>{[avecJour && quand, detailOperation(m, tout), m.banque && !avecJour && 'Relevé bancaire'].filter(Boolean).join(' · ')}</small>{tout.remboursements.has(f.id) && <small className="net-f">Coût net {euros(coutDe(f, tout).net)} après remboursement</small>}</span>
       <span className="somme" data-ton={NATURE[m.sens].ton}>{signes(e)}</span>
     </button></li>
   );
@@ -115,6 +121,14 @@ export function ChoixCategorie({ tout, valeur, changer, budgets = true, titre = 
     {valeur === 'autre' && <label>Nom de la catégorie<input value={nomLibre} maxLength={100} autoFocus onChange={(e) => changerNom(e.target.value)} /></label>}
   </>;
 }
+/** L'achat remboursé, choisi parmi ceux qui ne le sont pas encore entièrement. `proche` : libellé à rapprocher, ces achats viennent en premier. */
+export function ChoixAchat({ tout, valeur, changer, sauf, proche }: { tout: Tout; valeur: string; changer: (v: string) => void; sauf?: string | undefined; proche?: (m: Mouvement) => boolean }) {
+  const l = tout.mouvements.filter((m) => m.champs.sens === 'depense' && (m.id === valeur || resteARembourser(m, tout.mouvements, sauf) > 0)).sort(plusRecentes), premiers = proche ? l.filter((m) => proche(m.champs)) : [], suite = l.filter((m) => !premiers.includes(m)).slice(0, 300);
+  const dire = (m: F<Mouvement>) => { const r = resteARembourser(m, tout.mouvements, sauf); return `${nomOperation(m.champs, tout)}, ${jourCourt(m.champs.jour)}, ${euros(m.champs.montantCentimes)}${r < m.champs.montantCentimes ? ` (reste ${euros(r)})` : ''}`; };
+  const options = (x: F<Mouvement>[]) => x.map((m) => <option key={m.id} value={m.id}>{dire(m)}</option>);
+  return <label>Achat remboursé<select value={valeur} onChange={(e) => changer(e.target.value)}><option value="">Aucun achat précis</option>{premiers.length > 0 ? <><optgroup label="Même commerçant">{options(premiers)}</optgroup><optgroup label="Autres achats">{options(suite)}</optgroup></> : options(suite)}</select></label>;
+}
+
 /** Traduit le choix. Un nom libre identique à celui d'un budget le rejoint. */
 export function lireCategorie(valeur: string, nomLibre: string, t: Tout): { enveloppeId: string | null; categorie: string | null } {
   if (valeur.startsWith('e:')) return { enveloppeId: valeur.slice(2), categorie: null };

@@ -1,7 +1,9 @@
 import { de, joursEntre, type Toutes } from './agenda.ts';
 import { nomSourate, rang } from './coran.ts';
-import { decalerMois } from './finances.ts';
+import { carnet, totalDons } from './dons.ts';
+import { decalerMois, estDepense } from './finances.ts';
 import { confirmees, pagesCoran } from './lecture-coran.ts';
+import { auNet } from './remboursements.ts';
 import { aLaMosquee, decaler, jourDe } from './salat.ts';
 import { PRIERES, type Activite, type Bilan, type Echange, type Habitude, type Idee, type Jeune, type Lecture, type Mesure, type Mouvement, type Pointage, type Priere } from './types-fiches.ts';
 
@@ -34,6 +36,7 @@ export function calculer(t: Toutes, debut: string, fin: string, aujourdhui: stri
   const joursPrieres = dedans(de<Priere>(t, 'priere')), prieres = joursPrieres.flatMap((p) => PRIERES.map((n) => p.champs[n]));
   const activites = dedans(de<Activite>(t, 'activite')), mouvements = dedans(de<Mouvement>(t, 'mouvement')), mesures = dedans(de<Mesure>(t, 'mesure')).sort((a, b) => a.champs.jour.localeCompare(b.champs.jour));
   const argent = (f: (m: Mouvement) => boolean) => { const l = mouvements.filter((m) => f(m.champs)); return l.length ? somme(l.map((m) => m.champs.montantCentimes)) : null; };
+  const nettes = dedans(auNet(de<Mouvement>(t, 'mouvement'))).filter((m) => estDepense(m.champs)), depense = nettes.length ? somme(nettes.map((m) => m.champs.montantCentimes)) : null;
   const distances = activites.filter((a) => a.champs.distanceM != null), durees = activites.filter((a) => a.champs.dureeS != null);
   const poids = mesures.filter((m) => m.champs.poidsG != null), nuits = mesures.filter((m) => m.champs.sommeilMin != null);
   const lectures = dedans(de<Lecture>(t, 'lecture')).sort((a, b) => a.champs.jour.localeCompare(b.champs.jour) || a.champs.creeLe.localeCompare(b.champs.creeLe)).map((l) => l.champs);
@@ -42,7 +45,9 @@ export function calculer(t: Toutes, debut: string, fin: string, aujourdhui: stri
     jours,
     prieres: { faites: prieres.filter((s) => s === 'faite').length, rattrapees: prieres.filter((s) => s === 'rattrapee').length, mosquee: somme(joursPrieres.map((p) => PRIERES.filter((n) => aLaMosquee(p.champs, n)).length)), sans: Math.max(0, jours * 5 - prieres.filter(Boolean).length) },
     sport: { activites: activites.length, distanceM: distances.length ? somme(distances.map((a) => a.champs.distanceM!)) : null, sansDistance: activites.length - distances.length, dureeS: durees.length ? somme(durees.map((a) => a.champs.dureeS!)) : null, sansDuree: activites.length - durees.length },
-    finances: { depense: argent((m) => m.sens === 'depense' || m.sens === 'remboursement'), revenus: argent((m) => m.sens === 'revenu'), epargne: argent((m) => m.sens === 'epargne'), dons: argent((m) => !!m.don) },
+    finances: { depense, rembourse: (argent(estDepense) ?? 0) - (depense ?? 0), revenus: argent((m) => m.sens === 'revenu'), epargne: argent((m) => m.sens === 'epargne') },
+    /** Tout le carnet, chaque don une seule fois. Les dons sans date n'appartiennent à aucune période. */
+    dons: totalDons(carnet(t).filter((d) => d.jour && d.jour >= debut && d.jour <= fin)),
     corps: { poids: poids.length ? { premier: poids[0]!.champs.poidsG!, dernier: poids.at(-1)!.champs.poidsG!, nombre: poids.length } : null, sommeil: nuits.length ? { moyenne: Math.round(somme(nuits.map((n) => n.champs.sommeilMin!)) / nuits.length), nuits: nuits.length } : null },
     habitudes: de<Habitude>(t, 'habitude').map((h) => ({ nom: h.champs.nom, fois: pointages.filter((p) => p.champs.habitudeId === h.id).length })).filter((h) => h.fois),
     jeunes: dedans(de<Jeune>(t, 'jeune')).filter((j) => j.champs.genre).length,

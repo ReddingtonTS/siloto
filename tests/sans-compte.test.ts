@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { idPage } from '../src/partage/lecture-coran.ts';
 import { BaseLocale, lireFiches } from '../src/web/base-locale.ts';
 import { ecrire, purger } from '../src/web/sans-compte/fiches.ts';
-import { creerCopie, reprendreCopie, tableau } from '../src/web/sans-compte/sauvegarde.ts';
+import { creerCopie, reprendreCopie, tableau, tableauDons, tableauFinances } from '../src/web/sans-compte/sauvegarde.ts';
 
 let tel: BaseLocale, pc: BaseLocale, n = 0;
 const phrase = 'quatre mots sans lien';
@@ -106,9 +106,27 @@ it('garde toutes les fiches de Finances, anciennes et nouvelles, dans une copie'
     [r, 'recurrent', { nom: 'Loyer', genre: 'charge', montantCentimes: null, debut: '2026-01-05', frequence: 'bimestriel', pauses: [{ debut: '2026-03-01', fin: null }], rappelJours: 3, creeLe }],
     [p, 'coffre', { nom: 'Sami', genre: 'pret', creeLe }], [op, 'mouvement', { sens: 'pret', montantCentimes: 4_000, jour: '2026-12-01', coffreId: p, banque: { importId: imp, compte: 'Compte principal', jour: '2026-12-01', libelle: 'VIR SAMI', montantCentimes: -4_000 }, creeLe }],
     [id(), 'correction', { mouvementId: op, changements: [{ champ: 'montantCentimes', avant: 3_000, apres: 4_000 }], creeLe }], [imp, 'importBancaire', { nomFichier: 'r.csv', compte: 'Compte principal', lues: 2, ajoutees: 1, reliees: 0, dejaLa: 0, nonRetenues: [{ texte: 'x', raison: 'Date illisible' }], creeLe }],
-    [id(), 'don', { creeLe }], [id(), 'reglageDon', { mois: 3 }], [id(), 'calculZakat', { jour: '2026-12-01', metal: 'or', prixGramme: 100.5, biensCentimes: 1_000_000, creeLe }],
+    [id(), 'mouvement', { sens: 'avoir', montantCentimes: 500, jour: '2026-12-02', rembourseId: op, auDela: true, creeLe }], [id(), 'don', { creeLe, montantCentimes: 100, jour: '2026-12-01', mouvementId: op }], [id(), 'reglageDon', { mois: 3 }], [id(), 'calculZakat', { jour: '2026-12-01', metal: 'or', prixGramme: 100.5, biensCentimes: 1_000_000, creeLe }],
   ];
   for (const [i, type, champs] of fiches) await ecrire(tel, type, i, 'modifier', champs as never, a(8));
   expect(await reprendreCopie(pc, await creerCopie(tel, phrase), phrase)).toEqual({ ajoutees: fiches.length, remplacees: 0 });
   expect(await pc.fiches.toArray()).toEqual(await tel.fiches.toArray());
+});
+
+it('exporte les dons et les coûts nets, chaque don une seule fois', async () => {
+  const id = () => crypto.randomUUID(), achat = id(), porte = id(), mv = (i: string, champs: object) => ecrire(tel, 'mouvement', i, 'modifier', { sens: 'depense', jour: '2026-12-01', creeLe, ...champs } as never, a(8)), don = (champs: object) => ecrire(tel, 'don', id(), 'modifier', { creeLe, ...champs } as never, a(8));
+  await mv(achat, { montantCentimes: 10_000, libelle: 'Chaussures' });
+  await mv(id(), { sens: 'avoir', montantCentimes: 2_000, rembourseId: achat }); await mv(id(), { sens: 'avoir', montantCentimes: 1_000, rembourseId: achat });
+  await mv(porte, { montantCentimes: 1_500, libelle: 'VIR ECOLE' }); await mv(id(), { montantCentimes: 2_500, libelle: 'Mosquée', don: 'zakat' });
+  await don({ jour: '2026-12-01', montantCentimes: 1_500, beneficiaire: 'Une école', mouvementId: porte });
+  await don({ jour: '2026-12-03', montantCentimes: 1_250, beneficiaire: '=Une association', commentaire: 'Collecte ; hiver', genre: 'sadaqa' });
+  await don({ beneficiaire: 'Sans montant' });
+  const lire = (csv: string) => { const [t, ...l] = csv.slice(1).split('\r\n').map((x) => x.slice(1, -1).split('";"')); return l.map((x) => Object.fromEntries(t!.map((k, i) => [k, x[i]]))); };
+  const f = lire(await tableauFinances(tel)), d = lire(await tableauDons(tel));
+  expect(f).toHaveLength(7);
+  expect(f.find((x) => x.libelle === 'Chaussures')).toMatchObject({ montantEuros: '100,00', rembourseEuros: '30,00', coutNetEuros: '70,00' });
+  expect(f.filter((x) => x.achatRembourse === 'Chaussures')).toHaveLength(2);
+  expect(f.find((x) => x.libelle === 'VIR ECOLE')).toMatchObject({ beneficiaire: 'Une école', coutNetEuros: '15,00' });
+  expect(f.filter((x) => x.sens === 'don hors dépenses').map((x) => [x.jour, x.montantEuros, x.beneficiaire, x.commentaire])).toEqual([['2026-12-03', '12,50', "'=Une association", 'Collecte ; hiver'], ['', '', 'Sans montant', '']]);
+  expect(d.map((x) => [x.montantEuros, x.beneficiaire, x.dansLesDepenses]).sort()).toEqual([['', 'Sans montant', 'non'], ['12,50', "'=Une association", 'non'], ['15,00', 'Une école', 'oui'], ['25,00', 'Mosquée', 'oui']]);
 });

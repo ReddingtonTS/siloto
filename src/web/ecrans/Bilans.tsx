@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { de } from '../../partage/agenda.ts';
 import { bornes, calculer, PERIODES, pluriel, repartir, voisine, type Periode } from '../../partage/bilans.ts';
-import { idReglement } from '../../partage/finances.ts';
+import { estDepense, idReglement } from '../../partage/finances.ts';
+import { auNet } from '../../partage/remboursements.ts';
 import { dateDe, idFixe, jourDe } from '../../partage/salat.ts';
 import type { Activite, Bilan, Mouvement } from '../../partage/types-fiches.ts';
 import { euros } from '../composants.tsx';
@@ -34,10 +35,10 @@ export function Bilans() {
     ['Prières', notees ? `${b.prieres.faites} faite${b.prieres.faites > 1 ? 's' : ''}${b.prieres.rattrapees ? `, ${pluriel(b.prieres.rattrapees, 'rattrapée', 'rattrapées')}` : ''}` : AUCUN, b.prieres.sans ? `${pluriel(b.prieres.sans, 'prière non renseignée', 'prières non renseignées')}` : 'Tout est renseigné'],
     ['À la mosquée', b.prieres.mosquee ? pluriel(b.prieres.mosquee, 'prière', 'prières') : AUCUN, 'Déjà comptées dans les prières'],
     ['Sport', b.sport.activites ? (b.sport.distanceM === null ? pluriel(b.sport.activites, 'activité', 'activités') : km(b.sport.distanceM)) : AUCUN, b.sport.activites ? [b.sport.distanceM !== null && pluriel(b.sport.activites, 'activité', 'activités'), b.sport.dureeS !== null && enHeures(Math.round(b.sport.dureeS / 60)), b.sport.sansDistance > 0 && `${b.sport.sansDistance} sans distance`, b.sport.sansDuree > 0 && `${b.sport.sansDuree} sans durée`].filter(Boolean).join(', ') : ''],
-    ['Dépenses', b.finances.depense === null ? AUCUN : euros(b.finances.depense), 'Remboursements compris'],
+    ['Dépenses', b.finances.depense === null ? AUCUN : euros(b.finances.depense), b.finances.rembourse > 0 ? `Coût net, ${euros(b.finances.rembourse)} de remboursements reçus déduits` : 'Dettes remboursées comprises'],
     ['Revenus', b.finances.revenus === null ? AUCUN : euros(b.finances.revenus), ''],
     ['Mis de côté', b.finances.epargne === null ? AUCUN : euros(b.finances.epargne), ''],
-    ['Dons', b.finances.dons === null ? AUCUN : euros(b.finances.dons), 'Déjà comptés dans les dépenses'],
+    ['Dons', !b.dons.nombre ? AUCUN : b.dons.montant === null ? pluriel(b.dons.nombre, 'don', 'dons') : euros(b.dons.montant), [b.dons.montant !== null && pluriel(b.dons.nombre, 'don', 'dons'), b.dons.sansMontant > 0 && `${b.dons.sansMontant} sans montant`, b.dons.enDepense > 0 && (b.dons.hors > 0 ? `dont ${euros(b.dons.enDepense)} déjà dans les dépenses` : 'déjà dans les dépenses'), b.dons.hors > 0 && !b.dons.enDepense && 'hors des dépenses'].filter(Boolean).join(', ')],
     ['Poids', b.corps.poids ? kilos(b.corps.poids.dernier) : AUCUN, b.corps.poids && b.corps.poids.nombre > 1 ? `${kilos(b.corps.poids.premier)} au début de la période` : ''],
     ['Coran', b.pagesCoran ? `${pluriel(b.pagesCoran, 'page lue', 'pages lues')}` : b.coran ? b.coran.repere : AUCUN, b.pagesCoran ? (b.coran ? `Dernier repère : ${b.coran.repere}` : 'Pages différentes, confirmées dans le lecteur') : b.coran ? 'Dernier repère noté' : ''],
     ['Jeûnes', b.jeunes ? pluriel(b.jeunes, 'jour', 'jours') : AUCUN, ''],
@@ -68,7 +69,7 @@ export function Bilans() {
       {b.habitudes.length > 0 && <section className="section" aria-label="Habitudes"><h2>Habitudes</h2><ul className="carte">{b.habitudes.map((h) => <li className="ligne" key={h.nom}><span>{h.nom}</span><span className="montant">{h.fois} fois</span></li>)}</ul></section>}
       <div className="colonnes moities">
         {graphique('Distance parcourue', 'sport', de<Activite>(toutes, 'activite'), (a: Activite) => a.distanceM, km)}
-        {graphique('Dépenses', 'finances', de<Mouvement>(toutes, 'mouvement'), (m: Mouvement) => (m.sens === 'depense' || m.sens === 'remboursement' ? m.montantCentimes : null), (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: c % 100 ? 2 : 0 }))}
+        {graphique('Dépenses', 'finances', auNet(de<Mouvement>(toutes, 'mouvement')), (m: Mouvement) => (estDepense(m) ? m.montantCentimes : null), (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: c % 100 ? 2 : 0 }))}
       </div>
       <Mots key={id} depart={texte ?? ''} enregistrer={(t) => saisir('bilan', id, 'modifier', { periode, debut, texte: t })} />
     </main>

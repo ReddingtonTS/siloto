@@ -1,5 +1,6 @@
 import { budgetDe, plat, SUGGESTIONS } from './categories.ts';
 import { effet, entre, idReglement, prochainesAutour, type Echeance } from './finances.ts';
+import { resteARembourser } from './remboursements.ts';
 import type { Champs, Coffre, Enveloppe, Mouvement, Recurrent, TypeFiche } from './types-fiches.ts';
 
 /**
@@ -192,6 +193,8 @@ export interface Proposition {
   source: 'habitude' | 'enseigne' | 'banque' | null;
   enveloppeId: string | null;
   coffreId: string | null;
+  /** Remboursement reçu : l'achat concerné. `null` : aucun achat précis. */
+  rembourseId: string | null;
   /** Nouveau prêt : la personne concernée. */
   personne: string | null;
   existante: A<Mouvement> | null;
@@ -228,7 +231,7 @@ export function analyser(lues: Lue[], ctx: Contexte): Proposition[] {
     else if (!entree && especes) { categorie = 'Espèces'; source = 'enseigne'; }
     else if (l.categorie) { categorie = SUGGESTIONS.find(([n]) => plat(n) === plat(l.categorie!))?.[0] ?? l.categorie; source = 'banque'; }
     if (!habitude && entree && (/\b(rembourst?|remboursement|avoir|cpam|mutuelle|annulation)\b/.test(nu) || /\b(cb|carte)\b/.test(nu))) sens = 'avoir';
-    const p: Proposition = { ligne: l, groupe: 'nouvelle', raisons, choix: 'ajouter', sens, libelle: (enseigne?.[1] || titre(nom) || l.libelle).slice(0, 200), categorie, source, enveloppeId: sens === 'depense' ? budgetDe(categorie, ctx.enveloppes) : null, coffreId: null, personne: null, existante: null, echeance: null };
+    const p: Proposition = { ligne: l, groupe: 'nouvelle', raisons, choix: 'ajouter', sens, libelle: (enseigne?.[1] || titre(nom) || l.libelle).slice(0, 200), categorie, source, enveloppeId: sens === 'depense' ? budgetDe(categorie, ctx.enveloppes) : null, coffreId: null, rembourseId: null, personne: null, existante: null, echeance: null };
     if (habitude?.coffreId && ctx.coffres.some((c) => c.id === habitude.coffreId)) p.coffreId = habitude.coffreId;
     const verifier = (raison: string, choix: Choix = null) => { p.groupe = 'verifier'; raisons.push(raison); p.choix = choix; };
 
@@ -277,6 +280,18 @@ export function manque(p: Proposition): string | null {
   return entre(p.sens) === p.ligne.montantCentimes > 0 ? null : 'Le sens ne correspond pas à la ligne.';
 }
 
+/** Même commerçant, d'après le libellé : sert à présenter d'abord les achats les plus probables, jamais à choisir seul. */
+export const memeMarchand = (libelle: string, m: Mouvement) => motsCommuns(marchand(libelle), marchand(`${m.libelle ?? ''} ${m.banque?.libelle ?? ''}`));
+/** Remboursements de ce relevé qui dépasseraient leur achat, seuls ou ensemble. */
+export function tropRembourses(l: Proposition[], mouvements: A<Mouvement>[]): Set<Proposition> {
+  const trop = new Set<Proposition>(), cumul = new Map<string, number>();
+  for (const p of l) if (p.choix === 'ajouter' && p.sens === 'avoir' && p.rembourseId) {
+    const achat = mouvements.find((m) => m.id === p.rembourseId), t = (cumul.get(p.rembourseId) ?? 0) + Math.abs(p.ligne.montantCentimes); cumul.set(p.rembourseId, t);
+    if (!achat || t > resteARembourser(achat, mouvements)) trop.add(p);
+  }
+  return trop;
+}
+
 export interface Ecriture { type: TypeFiche; id: string; champs: Champs }
 /** Les fiches à écrire, sans rien écrire. Une opération reliée garde tout ce qui avait été noté : seule la ligne de la banque s'y ajoute. */
 export function preparer(propositions: Proposition[], rejets: Rejet[], i: { importId: string; nomFichier: string; compte: string; horsSolde: boolean; le: string; enveloppes?: A<Enveloppe>[] }, nouvelId: () => string = () => crypto.randomUUID()): Ecriture[] {
@@ -295,7 +310,7 @@ export function preparer(propositions: Proposition[], rejets: Rejet[], i: { impo
     }
     let coffreId = p.coffreId;
     if (p.sens === 'pret' && !coffreId) { coffreId = nouvelId(); fiches.push({ type: 'coffre', id: coffreId, champs: { nom: p.personne!.trim().slice(0, 100), genre: 'pret', creeLe: i.le } }); }
-    fiches.push({ type: 'mouvement', id: nouvelId(), champs: { ...base, sens: p.sens, libelle: p.libelle || null, categorie: p.sens === 'depense' && p.enveloppeId ? null : p.categorie?.trim() || null, enveloppeId: p.sens === 'depense' ? p.enveloppeId : null, coffreId: ['epargne', 'retrait', 'pret', 'rendu'].includes(p.sens) ? coffreId : null } });
+    fiches.push({ type: 'mouvement', id: nouvelId(), champs: { ...base, sens: p.sens, libelle: p.libelle || null, categorie: p.sens === 'depense' && p.enveloppeId ? null : p.categorie?.trim() || null, enveloppeId: p.sens === 'depense' ? p.enveloppeId : null, coffreId: ['epargne', 'retrait', 'pret', 'rendu'].includes(p.sens) ? coffreId : null, ...(p.sens === 'avoir' && p.rembourseId ? { rembourseId: p.rembourseId } : {}) } });
   }
   fiches.push({ type: 'importBancaire', id: i.importId, champs: { nomFichier: i.nomFichier.slice(0, 300), compte: i.compte, debut: jours[0] ?? null, fin: jours.at(-1) ?? null, lues: propositions.length + rejets.length, ...compte, nonRetenues: nonRetenues.slice(0, 5000), creeLe: i.le } });
   return fiches;

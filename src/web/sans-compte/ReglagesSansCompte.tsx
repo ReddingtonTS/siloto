@@ -6,11 +6,11 @@ import { Entete } from '../decor.tsx';
 import { verrouiller } from './coffre.ts';
 import { AnciennesRubriques } from './AnciennesRubriques.tsx';
 import { FaireCopie, ReprendreCopie } from './Copie.tsx';
-import { remettre, tableau } from './sauvegarde.ts';
+import { remettre, tableau, tableauDons, tableauFinances } from './sauvegarde.ts';
 
 const SourcesCoran = lazy(() => import('../ecrans/religion/SourcesCoran.tsx'));
 
-const TABLEAUX: [TypeFiche, string, string[]?][] = [['activite', 'Activités'], ['entretien', 'Entretiens'], ['priere', 'Prières'], ['mouvement', 'Finances'], ['mesure', 'Poids', ['jour', 'poidsG']], ['evenement', 'Planning'], ['projet', 'Projets'], ['proche', 'Proches'], ['cours', 'Cours'], ['carte', 'Révisions']];
+const TABLEAUX: [TypeFiche, string, string[]?][] = [['activite', 'Activités'], ['entretien', 'Entretiens'], ['priere', 'Prières'], ['mouvement', 'Finances'], ['don', 'Dons'], ['mesure', 'Poids', ['jour', 'poidsG']], ['evenement', 'Planning'], ['projet', 'Projets'], ['proche', 'Proches'], ['cours', 'Cours'], ['carte', 'Révisions']];
 
 export function ReglagesSansCompte({ efface }: { efface: () => void }) {
   const [confirmer, setConfirmer] = useState(false);
@@ -25,7 +25,7 @@ export function ReglagesSansCompte({ efface }: { efface: () => void }) {
       <section className="section"><h2>Tableau pour Excel</h2><div className="carte">
         <p>Ce fichier n'est pas chiffré et ne remplace pas une copie. Rangez-le dans un endroit sûr.</p>
         <div className="actions">{TABLEAUX.map(([type, nom, seulement]) => (
-          <button key={type} type="button" className="bouton" onClick={() => void tableau(local, type, seulement).then((t) => remettre(`siloto-${nom.toLowerCase()}-${new Date().toLocaleDateString('sv')}.csv`, t, 'text/csv')).catch(() => {})}>{nom}</button>
+          <button key={type} type="button" className="bouton" onClick={() => void (type === 'mouvement' ? tableauFinances(local) : type === 'don' ? tableauDons(local) : tableau(local, type, seulement)).then((t) => remettre(`siloto-${nom.toLowerCase()}-${new Date().toLocaleDateString('sv')}.csv`, t, 'text/csv')).catch(() => {})}>{nom}</button>
         ))}</div>
       </div></section>
       <section className="section" id="coran"><h2>Sources et références coraniques</h2><Suspense fallback={null}><SourcesCoran /></Suspense></section>

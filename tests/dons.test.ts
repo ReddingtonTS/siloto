@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Toutes } from '../src/partage/agenda.ts';
-import { apresMois, carnet, dernierDon, prochainRappel, rappelDon } from '../src/partage/dons.ts';
+import { calculer } from '../src/partage/bilans.ts';
+import { totalDons, apresMois, carnet, dernierDon, prochainRappel, rappelDon } from '../src/partage/dons.ts';
 import { situation } from '../src/partage/finances.ts';
 import { chercher, lister } from '../src/partage/recherche.ts';
 import { verifierFiche } from '../src/partage/types-fiches.ts';
@@ -54,4 +55,21 @@ it('rappel : seulement s’il est demandé, réglable, repoussé ou coupé', () 
 
 it('un don se retrouve par son bénéficiaire ou son commentaire', () => {
   expect(chercher(lister(t), 'livres').map((x) => x.page)).toEqual(['finances/dons']);
+});
+
+it('un don relié à une dépense n’est compté qu’une fois, au montant de la dépense', () => {
+  const lie = { don: [{ id: 'a', champs: { creeLe, jour: '2026-03-02', montantCentimes: 900, beneficiaire: 'Une école', mouvementId: 'x' } }, { id: 'b', champs: { creeLe, jour: '2026-03-02', mouvementId: 'x' } }], mouvement: t.mouvement } as Toutes, l = carnet(lie);
+  expect(l.map((d) => [d.id, d.depenseId, d.jour, d.montantCentimes])).toEqual([['a', 'x', '2026-03-06', 900], ['m', 'm', '2026-03-04', 2_000], ['b', null, '2026-03-02', null]]);
+  expect(totalDons(l)).toEqual({ nombre: 3, montant: 2_900, sansMontant: 1, enDepense: 2_900, hors: 0 });
+  // La dépense supprimée, le don reste dans le carnet.
+  expect(carnet({ don: [lie.don![0]!] })[0]).toMatchObject({ depenseId: null, jour: '2026-03-02', montantCentimes: 900 });
+});
+
+it('les bilans comptent tout le carnet, sans gonfler les dépenses', () => {
+  const b = calculer(t, '2026-03-02', '2026-03-08', '2026-03-08');
+  expect(b.dons).toEqual({ nombre: 3, montant: 3_500, sansMontant: 1, enDepense: 2_000, hors: 1_500 });
+  expect(b.finances.depense).toBe(2_900);
+  // Un don sans montant n'est pas zéro, et rien de noté non plus.
+  expect(calculer({ don: [t.don![0]!] }, '2026-03-02', '2026-03-08', '2026-03-08').dons).toMatchObject({ nombre: 1, montant: null, sansMontant: 1 });
+  expect(calculer({}, '2026-03-02', '2026-03-08', '2026-03-08').dons).toMatchObject({ nombre: 0, montant: null });
 });

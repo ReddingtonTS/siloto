@@ -1,5 +1,6 @@
 import { etatBudget, type EtatBudget } from './budgets.ts';
 import { budgetDe } from './categories.ts';
+import { auNet } from './remboursements.ts';
 import { decaler, jourDe } from './salat.ts';
 import type { Ajustement, Coffre, Enveloppe, Mouvement, Recurrent, Solde } from './types-fiches.ts';
 
@@ -76,7 +77,7 @@ export interface Donnees { mouvements: A<Mouvement>[]; recurrents: A<Recurrent>[
  * Situation d'un mois. Chaque somme garde son sens :
  * - prévu : échéances à payer, pas encore réglées ;
  * - réservé : ce qui reste dans les enveloppes pour leur période en cours ;
- * - dépensé : dépenses et remboursements de dettes réellement notés, jamais l'épargne, les prêts ni les virements internes ;
+ * - dépensé : coût net des dépenses (remboursements reçus déduits) et dettes remboursées, réellement notés, jamais l'épargne, les prêts ni les virements internes ;
  * - solde : dernier solde relevé, plus les mouvements notés depuis ;
  * - disponible : solde moins prévu moins réservé. Sans solde relevé, il part des revenus du mois.
  * `null` signifie « non renseigné » et ne vaut jamais zéro.
@@ -84,6 +85,7 @@ export interface Donnees { mouvements: A<Mouvement>[]; recurrents: A<Recurrent>[
 export function situation(d: Donnees, mois: string, aujourdhui = mois === jourDe(new Date()).slice(0, 7) ? jourDe(new Date()) : `${mois}-28`) {
   const duMois = d.mouvements.filter((m) => m.champs.jour.startsWith(mois));
   const de = (...sens: Mouvement['sens'][]) => duMois.filter((m) => sens.includes(m.champs.sens));
+  const depenses = duMois.filter((m) => estDepense(m.champs)), nettes = auNet(d.mouvements).filter((m) => estDepense(m.champs) && m.champs.jour.startsWith(mois));
   const attente = echeances(d.recurrents, d.mouvements, mois).filter((e) => !e.reglee);
   const total = (l: Echeance[]) => ({
     montant: l.reduce((t, e) => t + (e.recurrent.champs.montantCentimes ?? 0), 0), nombre: l.length,
@@ -104,7 +106,10 @@ export function situation(d: Donnees, mois: string, aujourdhui = mois === jourDe
     duMois, enveloppes, prevu, reserve, releve, solde,
     attendu: total(attente.filter((e) => e.recurrent.champs.genre === 'revenu')),
     revenus: de('revenu').length ? somme(de('revenu')) : null,
-    depense: de('depense', 'remboursement').length ? somme(de('depense', 'remboursement')) : null,
+    /** Coût net : un achat remboursé compte pour ce qu'il a vraiment coûté. */
+    depense: nettes.length ? somme(nettes) : null,
+    /** Déjà déduit de `depense`. */
+    rembourse: somme(depenses) - somme(nettes),
     /** Mouvements qui ne sont ni un revenu ni une dépense. */
     misDeCote: de('epargne').length ? somme(de('epargne')) : null, repris: de('retrait').length ? somme(de('retrait')) : null,
     prete: de('pret').length ? somme(de('pret')) : null, rendu: de('rendu').length ? somme(de('rendu')) : null, avoirs: de('avoir').length ? somme(de('avoir')) : null,

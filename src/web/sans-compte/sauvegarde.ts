@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { TYPES_FICHES, verifierFiche, type Champs, type TypeFiche } from '../../partage/types-fiches.ts';
+import { TYPES_FICHES, verifierFiche, type Champs, type Don, type Mouvement, type TypeFiche } from '../../partage/types-fiches.ts';
+import { carnet } from '../../partage/dons.ts';
+import { remboursementsPar, coutAchat } from '../../partage/remboursements.ts';
 import { schemaInventaire } from '../../partage/inventaire.ts';
 import { schemaCarnet } from '../../partage/revisions.ts';
 import { VERSION_INDEX, type IndexOuvrage } from '../../partage/ouvrage.ts';
@@ -145,13 +147,43 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
 
 /** Tableau lisible par Excel. `seulement` : ces champs, pour les fiches qui les ont tous. L'apostrophe empêche une saisie d'être prise pour une formule. */
 export async function tableau(b: BaseLocale, type: TypeFiche, seulement?: readonly string[]): Promise<string> {
+  const fiches = (await b.fiches.where('type').equals(type).toArray()).filter((f) => !seulement || seulement.every((k) => f.champs[k] != null));
+  const colonnes = seulement ?? [...new Set(fiches.flatMap((f) => Object.keys(f.champs)))].sort();
+  return enCsv(['dansLaCorbeille', ...colonnes], fiches.map((f) => ({ ...f.champs, dansLaCorbeille: !!f.supprimeLe })));
+}
+
+function enCsv(colonnes: readonly string[], lignes: Record<string, unknown>[]): string {
   const cellule = (v: unknown) => {
     const t = v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? 'oui' : 'non') : typeof v === 'object' ? JSON.stringify(v) : String(v);
     return `"${(/^[=+\-@\t\r]/.test(t) && typeof v === 'string' ? `'${t}` : t).replaceAll('"', '""')}"`;
   };
-  const fiches = (await b.fiches.where('type').equals(type).toArray()).filter((f) => !seulement || seulement.every((k) => f.champs[k] != null));
-  const colonnes = seulement ?? [...new Set(fiches.flatMap((f) => Object.keys(f.champs)))].sort();
-  return '\uFEFF' + [['dansLaCorbeille', ...colonnes], ...fiches.map((f) => [!!f.supprimeLe, ...colonnes.map((k) => f.champs[k])])].map((l) => l.map(cellule).join(';')).join('\r\n');
+  return '\uFEFF' + [colonnes, ...lignes.map((l) => colonnes.map((k) => l[k]))].map((l) => l.map(cellule).join(';')).join('\r\n');
+}
+const enEuros = (c: number | null | undefined) => (c == null ? null : (c / 100).toFixed(2).replace('.', ','));
+const fichesDe = async <T>(b: BaseLocale, type: TypeFiche) => (await b.fiches.where('type').equals(type).toArray()) as unknown as { id: string; champs: T; supprimeLe: string | null }[];
+
+/** Le carnet entier, chaque don une seule fois. Un don sans montant y garde une case vide. */
+export async function tableauDons(b: BaseLocale): Promise<string> {
+  const don = await fichesDe<Don>(b, 'don'), mouvement = await fichesDe<Mouvement>(b, 'mouvement');
+  const lignes = [false, true].flatMap((jete) => {
+    const garde = <T extends { supprimeLe: string | null }>(l: T[]) => l.filter((f) => !!f.supprimeLe === jete);
+    // Un don jeté peut encore désigner une dépense gardée : il n'est alors plus compté.
+    return carnet({ don: garde(don) as never, mouvement: garde(mouvement) as never }).map((d) => ({ dansLaCorbeille: jete, jour: d.jour, montantEuros: enEuros(d.montantCentimes), genre: d.genre, beneficiaire: d.beneficiaire, commentaire: d.commentaire, dansLesDepenses: !!d.depenseId }));
+  });
+  return enCsv(['dansLaCorbeille', 'jour', 'montantEuros', 'genre', 'beneficiaire', 'commentaire', 'dansLesDepenses'], lignes);
+}
+
+/** Toutes les opérations, puis les dons notés seulement dans le carnet. Un don déjà compté comme dépense complète sa ligne au lieu d'en ajouter une. */
+export async function tableauFinances(b: BaseLocale): Promise<string> {
+  const mouvements = await fichesDe<Mouvement>(b, 'mouvement'), dons = await fichesDe<Don>(b, 'don'), presents = mouvements.filter((m) => !m.supprimeLe), liens = remboursementsPar(presents), nom = new Map(mouvements.map((m) => [m.id, m.champs.libelle ?? m.champs.categorie ?? m.champs.jour]));
+  const notes = carnet({ don: dons.filter((d) => !d.supprimeLe) as never, mouvement: presents as never }), parDepense = new Map(notes.filter((d) => d.depenseId).map((d) => [d.depenseId, d]));
+  const operations = mouvements.map((m) => {
+    const c = m.champs, d = m.supprimeLe ? undefined : parDepense.get(m.id), cout = !m.supprimeLe && c.sens === 'depense' ? coutAchat(m, liens.get(m.id)) : null;
+    return { ...c, dansLaCorbeille: !!m.supprimeLe, montantEuros: enEuros(c.montantCentimes), rembourseEuros: cout?.nombre ? enEuros(cout.rembourse) : null, coutNetEuros: enEuros(cout?.net), achatRembourse: c.rembourseId ? nom.get(c.rembourseId) : null, don: d?.genre ?? c.don ?? (d ? 'autre' : null), beneficiaire: d?.beneficiaire, commentaire: c.commentaire ?? d?.commentaire };
+  });
+  const carnetSeul = [...notes.filter((d) => !d.depenseId).map((d) => ({ d, jete: false })), ...carnet({ don: dons.filter((d) => d.supprimeLe) as never }).map((d) => ({ d, jete: true }))].map(({ d, jete }) => ({ dansLaCorbeille: jete, sens: 'don hors dépenses', jour: d.jour, montantCentimes: d.montantCentimes, montantEuros: enEuros(d.montantCentimes), don: d.genre, beneficiaire: d.beneficiaire, commentaire: d.commentaire, creeLe: d.creeLe }));
+  const tetes = ['dansLaCorbeille', 'jour', 'sens', 'libelle', 'montantEuros', 'rembourseEuros', 'coutNetEuros', 'achatRembourse', 'don', 'beneficiaire', 'commentaire'], lignes: Record<string, unknown>[] = [...operations, ...carnetSeul];
+  return enCsv([...tetes, ...[...new Set(lignes.flatMap(Object.keys))].filter((k) => !tetes.includes(k)).sort()], lignes);
 }
 
 /** Sur téléphone, propose le partage (Fichiers, Drive…) quand il accepte ce fichier. Sinon, téléchargement. */

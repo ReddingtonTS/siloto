@@ -51,7 +51,8 @@ export function repartition(depenses: A<Mouvement>[], enveloppes: A<Enveloppe>[]
     l.set(k, p);
   }
   const total = [...l.values()].reduce((t, p) => t + p.montant, 0);
-  return [...l.values()].map((p) => ({ ...p, part: p.montant / total })).sort((a, b) => b.montant - a.montant || a.nom.localeCompare(b.nom, 'fr'));
+  // Une catégorie entièrement remboursée n'a plus de part.
+  return [...l.values()].filter((p) => p.montant > 0).map((p) => ({ ...p, part: p.montant / total })).sort((a, b) => b.montant - a.montant || a.nom.localeCompare(b.nom, 'fr'));
 }
 
 /** Pourcentages entiers dont la somme fait toujours 100 (plus forts restes). */

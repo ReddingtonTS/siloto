@@ -116,6 +116,10 @@ const mouvement = z.strictObject({
   /** Opération d'un autre compte que celui dont le solde est relevé. */
   horsSolde: z.boolean().nullable().optional(),
   banque: ligneBanque.nullable().optional(),
+  /** Pour un `avoir` : l'achat remboursé. Absent : remboursement sans achat précis, qui ne réduit aucune dépense. */
+  rembourseId: z.uuid().nullable().optional(),
+  /** Pour un `avoir` : la personne a confirmé avoir reçu plus que le montant de l'achat. */
+  auDela: z.boolean().nullable().optional(),
   creeLe: z.iso.datetime(),
 });
 
@@ -280,8 +284,8 @@ const heureRappel = z.iso.time({ precision: -1 }).nullable().optional();
 /** Rappel pour un jour de jeûne choisi, la veille au soir. Une fiche par jour ; `heure` à `null` : rappel supprimé. Indépendant de `reglageJeune` et du carnet. */
 const rappelJeune = z.strictObject({ jour, heure: z.iso.time({ precision: -1 }).nullable() });
 const reglageJeune = z.strictObject({ dimanche: z.boolean().optional(), mercredi: z.boolean().optional(), dimancheHeure: heureRappel, mercrediHeure: heureRappel, pause: z.boolean().optional() });
-/** Carnet de dons, à part des dépenses. Un don compté comme une dépense est un `mouvement` avec un champ `don`, jamais les deux. Voir `dons.ts`. */
-const don = z.strictObject({ jour: jourLibre, montantCentimes: montant.nullable().optional(), genre: z.enum(['zakat', 'sadaqa', 'autre']).nullable().optional(), beneficiaire: court, commentaire: long, creeLe: cree });
+/** Carnet de dons, à part des dépenses. Un don compté comme une dépense est un `mouvement` avec un champ `don`, ou une fiche `don` dont `mouvementId` désigne la dépense. Voir `dons.ts`. */
+const don = z.strictObject({ jour: jourLibre, montantCentimes: montant.nullable().optional(), genre: z.enum(['zakat', 'sadaqa', 'autre']).nullable().optional(), beneficiaire: court, commentaire: long, mouvementId: z.uuid().nullable().optional(), creeLe: cree });
 /** `mois` : durée sans don avant le rappel, 0 ou absent pour aucun. `repousseLe` : jour où le rappel a été mis de côté. */
 export const MOIS_SANS_DON = [0, 1, 2, 3, 6, 12] as const;
 const reglageDon = z.strictObject({ mois: z.literal(MOIS_SANS_DON).nullable().optional(), repousseLe: jourLibre });

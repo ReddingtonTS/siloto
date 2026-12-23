@@ -200,7 +200,8 @@ Les calculs sont dans `src/partage` et ne dépendent pas des écrans : `finances
 - La fiche `enveloppe` porte le budget actuel. Chaque changement crée une fiche `ajustement` avec l'avant et l'après : le budget d'une période passée se retrouve à partir d'elles. Une opération n'est jamais réécrite par un budget.
 - Une échéance confirmée est un `mouvement` dont l'identifiant vient de l'échéance et du jour : la confirmer deux fois donne une seule opération.
 - Un prêt est un `coffre` de genre `pret`. Son montant et ses remboursements sont des mouvements. Les anciennes `dette` restent affichées à part, sans conversion.
-- Un don est soit une fiche `don` (carnet), soit un `mouvement` avec un champ `don` (compté dans les dépenses), jamais les deux.
+- Un remboursement d'achat est un `avoir` dont `rembourseId` désigne la dépense. L'achat n'est pas modifié : `remboursements.ts` calcule son coût net, et `auNet` sert partout où l'on compte des dépenses (budgets, répartition, bilans). La réduction suit la date de l'achat ; le solde, lui, bouge le jour du remboursement. Un `avoir` sans achat ne réduit aucune dépense. Dépasser le montant de l'achat demande une confirmation, gardée dans `auDela`.
+- Un don est une fiche `don` (carnet) ou un `mouvement` avec un champ `don`. Une fiche `don` peut aussi désigner, par `mouvementId`, la dépense qui la porte. `carnet` réunit le tout et rend chaque don une seule fois ; les bilans et les exports passent par lui.
 - Import : `banque` garde la ligne d'origine et ne change pas quand l'opération est corrigée. C'est elle qui permet de reconnaître une opération dans un autre relevé. Rien n'est écrit avant la validation ; une ligne illisible ou laissée sans choix reste dans la fiche `importBancaire`.
 - Une `correction` garde l'ancienne valeur d'une opération modifiée.
 

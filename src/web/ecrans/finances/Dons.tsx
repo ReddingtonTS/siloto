@@ -27,37 +27,46 @@ function Carnet() {
       <div className="carte"><p className="discret">Dernier don</p><p className={dernier ? 'chiffre' : 'rien'}>{dernier ? jourEntier(dernier) : dons.length ? 'Date non renseignée' : 'Rien de noté'}</p>
         <button type="button" className="bouton principal" onClick={() => setOuvert('nouveau')}><Icone nom="plus" />Ajouter un don</button></div>
       {dons.length > 0 && <ul className="carte liste-f" aria-label="Historique des dons">{dons.slice(0, combien).map((d) => (
-        <li key={d.id}><button type="button" className="ligne-f" onClick={() => setOuvert(d)}><Pastille icone="don" ton="or" /><span className="corps-f"><strong>{d.beneficiaire || nomDon(d.genre) || 'Don'}</strong><small>{[d.jour ? jourLong(d.jour) : 'Date non renseignée', d.beneficiaire && nomDon(d.genre), d.type === 'mouvement' && 'compté dans les dépenses'].filter(Boolean).join(', ')}</small>{d.commentaire && <small>{d.commentaire}</small>}</span><span className={`somme${d.montantCentimes === null ? ' inconnue' : ''}`}>{d.montantCentimes === null ? 'Montant non renseigné' : euros(d.montantCentimes)}</span></button></li>
+        <li key={d.id}><button type="button" className="ligne-f" onClick={() => setOuvert(d)}><Pastille icone="don" ton="or" /><span className="corps-f"><strong>{d.beneficiaire || nomDon(d.genre) || 'Don'}</strong><small>{[d.jour ? jourLong(d.jour) : 'Date non renseignée', d.beneficiaire && nomDon(d.genre), d.depenseId && 'compté dans les dépenses'].filter(Boolean).join(', ')}</small>{d.commentaire && <small>{d.commentaire}</small>}</span><span className={`somme${d.montantCentimes === null ? ' inconnue' : ''}`}>{d.montantCentimes === null ? 'Montant non renseigné' : euros(d.montantCentimes)}</span></button></li>
       ))}</ul>}
       {dons.length > combien && <button type="button" className="bouton" onClick={() => setCombien(combien + 40)}>Voir plus</button>}
       <Rappel reglage={reglage} dernier={dernier} aujourdhui={aujourdhui} />
-      {ouvert && <BoiteDon d={ouvert === 'nouveau' ? null : ouvert} source={ouvert === 'nouveau' ? undefined : visibles<Mouvement>(mouvements).find((m) => m.id === ouvert.id)} aujourdhui={aujourdhui} fermer={() => setOuvert(null)} supprimer={(d) => { void saisir(d.type, d.id, 'supprimer'); setOuvert(null); setEfface(d); }} />}
+      {ouvert && <BoiteDon d={ouvert === 'nouveau' ? null : ouvert} source={ouvert === 'nouveau' ? undefined : visibles<Mouvement>(mouvements).find((m) => m.id === ouvert.depenseId)} mouvements={visibles<Mouvement>(mouvements)} pris={new Set(dons.map((d) => d.depenseId))} aujourdhui={aujourdhui} fermer={() => setOuvert(null)} supprimer={(d) => { void saisir(d.type, d.id, 'supprimer'); setOuvert(null); setEfface(d); }} />}
       {efface && <Annulable key={efface.id} texte="Don supprimé" annuler={() => void saisir(efface.type, efface.id, 'restaurer')} fin={() => setEfface(null)} />}
     </section>
   );
 }
 
-/** Un don est soit une note du carnet, soit une dépense. Jamais les deux : il ne peut pas être compté deux fois. */
-function BoiteDon({ d, source, aujourdhui, fermer, supprimer }: { d: DonNote | null; source: F<Mouvement> | undefined; aujourdhui: string; fermer: () => void; supprimer: (d: DonNote) => void }) {
-  const depense = d?.type === 'mouvement', { envoi, erreur } = useEnvoi(async (f) => {
-    const montantCentimes = centimes(f, 'montant') || null, jour = texte(f, 'jour'), genre = (texte(f, 'genre') ?? null) as Mouvement['don'], beneficiaire = texte(f, 'beneficiaire'), commentaire = texte(f, 'commentaire'), compter = depense || (!d && f.get('depense') !== null);
+/** Un don se note dans le carnet et peut aussi être une dépense. Il n'est alors compté qu'une fois : la dépense existante est reliée, ou une seule est créée. */
+function BoiteDon({ d, source, mouvements, pris, aujourdhui, fermer, supprimer }: { d: DonNote | null; source: F<Mouvement> | undefined; mouvements: F<Mouvement>[]; pris: Set<string | null>; aujourdhui: string; fermer: () => void; supprimer: (d: DonNote) => void }) {
+  const depense = !!source, ancien = d?.type === 'mouvement', [compte, setCompte] = useState('');
+  // Une dépense du même montant à une date proche est peut-être déjà ce don, par exemple après un import.
+  const proches = d && !depense && d.montantCentimes && d.jour ? mouvements.filter((m) => m.champs.sens === 'depense' && !pris.has(m.id) && m.champs.montantCentimes === d.montantCentimes && Math.abs(Date.parse(m.champs.jour) - Date.parse(d.jour!)) <= 10 * 86_400_000) : [];
+  const { envoi, erreur } = useEnvoi(async (f) => {
+    const montantCentimes = centimes(f, 'montant') || null, jour = texte(f, 'jour'), genre = (texte(f, 'genre') ?? null) as Mouvement['don'], beneficiaire = texte(f, 'beneficiaire'), commentaire = texte(f, 'commentaire'), compter = depense || compte !== '' || (!d && f.get('depense') !== null);
     if (jour && jour > aujourdhui) throw new ErreurSaisie('Cette date est à venir.');
-    if (!compter) return saisir('don', d?.id ?? crypto.randomUUID(), 'modifier', { jour, montantCentimes, genre, beneficiaire, commentaire, ...(d ? {} : { creeLe: maintenant() }) });
-    if (!montantCentimes || !jour) throw new ErreurSaisie('Pour compter ce don dans vos dépenses, indiquez son montant et sa date.');
-    const champs = { montantCentimes, jour, don: genre ?? 'autre', libelle: beneficiaire, commentaire };
-    if (source) return corriger(source, champs);
-    await saisir('mouvement', crypto.randomUUID(), 'modifier', { sens: 'depense', ...champs, creeLe: maintenant() });
+    if (compter && (!montantCentimes || !jour)) throw new ErreurSaisie('Pour compter ce don dans vos dépenses, indiquez son montant et sa date.');
+    if (source) await corriger(source, ancien ? { montantCentimes: montantCentimes!, jour: jour!, don: genre ?? 'autre', libelle: beneficiaire, commentaire } : { montantCentimes: montantCentimes!, jour: jour! });
+    if (ancien) return;
+    const nouvelle = { sens: 'depense', montantCentimes, jour, don: genre ?? 'autre', libelle: beneficiaire, commentaire, creeLe: maintenant() };
+    if (!d && compter) return saisir('mouvement', crypto.randomUUID(), 'modifier', nouvelle);
+    const lien = compte === 'creer' ? crypto.randomUUID() : compte;
+    // Le lien d'abord : si l'écriture s'arrête là, le don reste simplement dans le carnet.
+    await saisir('don', d?.id ?? crypto.randomUUID(), 'modifier', { jour, montantCentimes, genre, beneficiaire, commentaire, ...(lien ? { mouvementId: lien } : {}), ...(d ? {} : { creeLe: maintenant() }) });
+    // Le type du don reste dans le carnet : la dépense n'est pas elle-même un second don.
+    if (compte === 'creer') await saisir('mouvement', lien, 'modifier', { ...nouvelle, don: null, categorie: 'Dons' });
   }, fermer);
   return (
     <Boite titre={d ? 'Don' : 'Nouveau don'} fermer={fermer}>
       <form onSubmit={envoi}>
-        <p className="discret">{depense ? 'Ce don est aussi une dépense dans vos finances. Le modifier ou le supprimer ici le change là-bas aussi.' : 'Laissez vide ce que vous ne souhaitez pas noter.'}</p>
+        <p className="discret">{ancien ? 'Ce don est aussi une dépense dans vos finances. Le modifier ou le supprimer ici le change là-bas aussi.' : depense ? 'Ce don est relié à une dépense de vos finances. Changer son montant ou sa date la change aussi. Le supprimer du carnet laisse la dépense en place.' : 'Laissez vide ce que vous ne souhaitez pas noter.'}</p>
         <Montant titre="Montant en euros" valeur={d?.montantCentimes} />
-        <label>Type de don<select name="genre" defaultValue={d ? d.genre ?? '' : 'sadaqa'}>{!depense && <option value="">Non renseigné</option>}{GENRES_DON.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+        <label>Type de don<select name="genre" defaultValue={d ? d.genre ?? '' : 'sadaqa'}>{!ancien && <option value="">Non renseigné</option>}{GENRES_DON.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
         <label>Date<input name="jour" type="date" max={aujourdhui} defaultValue={d ? d.jour ?? '' : aujourdhui} /></label>
         <label>Bénéficiaire<input name="beneficiaire" maxLength={200} placeholder="Facultatif" defaultValue={d?.beneficiaire ?? ''} /></label>
         <label>Commentaire<textarea name="commentaire" rows={2} maxLength={2000} placeholder="Facultatif" defaultValue={d?.commentaire ?? ''} /></label>
         {!d && <><label className="case"><input type="checkbox" name="depense" />Compter aussi dans mes dépenses</label><p className="discret">Ne cochez pas si ce paiement arrive avec votre relevé bancaire : il serait compté deux fois.</p></>}
+        {d && !depense && <><label>Dans mes dépenses<select value={compte} onChange={(e) => setCompte(e.target.value)}><option value="">Non, seulement dans le carnet</option>{proches.map((m) => <option key={m.id} value={m.id}>Déjà notée : {m.champs.libelle ?? 'dépense'}, {jourEntier(m.champs.jour)}</option>)}<option value="creer">Oui, ajouter une dépense</option></select></label>{proches.length > 0 && <p className="discret">Une dépense du même montant existe à une date proche. Si c’est ce don, choisissez-la : il ne sera pas compté deux fois.</p>}</>}
         {erreur}
         <Bas supprimer={d ? () => supprimer(d) : undefined} />
       </form>

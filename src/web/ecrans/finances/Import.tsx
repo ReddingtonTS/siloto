@@ -1,5 +1,5 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
-import { analyser, complet, decoder, deviner, extraire, lireCsv, manque, NATURES, preparer, type Colonnes, type Proposition, type Reglage } from '../../../partage/import-bancaire.ts';
+import { analyser, complet, decoder, deviner, extraire, lireCsv, manque, memeMarchand, NATURES, preparer, tropRembourses, type Colonnes, type Proposition, type Reglage } from '../../../partage/import-bancaire.ts';
 import { budgetDe } from '../../../partage/categories.ts';
 import { entre } from '../../../partage/finances.ts';
 import type { ImportBancaire, Mouvement } from '../../../partage/types-fiches.ts';
@@ -7,7 +7,7 @@ import { euros, type F } from '../../composants.tsx';
 import { saisir } from '../../etat.ts';
 import { Icone } from '../../icones.tsx';
 import { prets } from './Coffres.tsx';
-import { categoriesConnues, jourCourt, jourEntier, maintenant, NATURE, nomOperation, signes, type Page, type Tout } from './commun.tsx';
+import { categoriesConnues, ChoixAchat, jourCourt, jourEntier, maintenant, NATURE, nomOperation, signes, type Page, type Tout } from './commun.tsx';
 
 const PRINCIPAL = 'Compte principal', TAILLE_MAX = 10_000_000;
 const CHAMPS: [keyof Colonnes, string][] = [['date', 'Date de l’opération'], ['dateValeur', 'Date de valeur'], ['libelle', 'Libellé'], ['complement', 'Complément du libellé'], ['montant', 'Montant'], ['debit', 'Débit'], ['credit', 'Crédit'], ['sens', 'Sens'], ['reference', 'Référence'], ['statut', 'Statut'], ['devise', 'Devise'], ['categorie', 'Catégorie'], ['frais', 'Frais']];
@@ -85,9 +85,9 @@ function Validation({ fichier, reglage, compte, horsSolde, tout, retour, fini }:
   const [l, setL] = useState(depart), [envoi, setEnvoi] = useState<number | null>(null), [erreur, setErreur] = useState('');
   const changer = (i: number, c: Partial<Proposition>) => { setErreur(''); setL((x) => x.map((p, n) => (n === i ? { ...p, ...c } : p))); };
   const cats = useMemo(() => [...tout.enveloppes.map((e) => e.champs.nom), ...categoriesConnues(tout)], [tout]);
-  const retenues = l.filter((p) => p.groupe !== 'deja' && p.choix && p.choix !== 'ignorer'), manques = l.filter((p) => manque(p)), sans = l.filter((p) => p.choix === null).length;
+  const retenues = l.filter((p) => p.groupe !== 'deja' && p.choix && p.choix !== 'ignorer'), trop = tropRembourses(l, tout.mouvements), manques = l.filter((p) => manque(p) || trop.has(p)), sans = l.filter((p) => p.choix === null).length;
   async function enregistrer() {
-    if (manques.length) { setErreur(`${manques.length > 1 ? `${manques.length} lignes demandent` : 'Une ligne demande'} une précision : ${manque(manques[0]!)}`); document.querySelector('.ligne-import.manque')?.scrollIntoView({ block: 'center' }); return; }
+    if (manques.length) { setErreur(`${manques.length > 1 ? `${manques.length} lignes demandent` : 'Une ligne demande'} une précision : ${manque(manques[0]!) ?? TROP}`); document.querySelector('.ligne-import.manque')?.scrollIntoView({ block: 'center' }); return; }
     const fiches = preparer(l, rejets, { importId: crypto.randomUUID(), nomFichier: fichier.nom, compte, horsSolde, le: maintenant(), enveloppes: tout.enveloppes });
     try {
       for (const [n, f] of fiches.entries()) {
@@ -99,7 +99,7 @@ function Validation({ fichier, reglage, compte, horsSolde, tout, retour, fini }:
     } catch { setEnvoi(null); setErreur('L’enregistrement s’est arrêté. Ce qui a déjà été ajouté est conservé : importez de nouveau ce fichier, seules les lignes manquantes seront proposées.'); }
   }
   const groupe = (g: Proposition['groupe']) => l.map((p, i) => [p, i] as const).filter(([p]) => p.groupe === g), nouvelles = groupe('nouvelle'), verifier = groupe('verifier'), deja = groupe('deja');
-  const lignes = (x: typeof nouvelles) => <ul className="carte liste-import">{x.map(([p, i]) => <LigneImport key={i} p={p} tout={tout} changer={(c) => changer(i, c)} />)}</ul>;
+  const lignes = (x: typeof nouvelles) => <ul className="carte liste-import">{x.map(([p, i]) => <LigneImport key={i} p={p} trop={trop.has(p)} tout={tout} changer={(c) => changer(i, c)} />)}</ul>;
   return (
     <section className="section" aria-label="Vérifier le relevé">
       <datalist id="cats-f">{cats.map((c) => <option key={c} value={c} />)}</datalist>
@@ -118,9 +118,10 @@ function Validation({ fichier, reglage, compte, horsSolde, tout, retour, fini }:
   );
 }
 
+const TROP = 'Ce remboursement dépasse ce qu’il reste à rembourser sur cet achat. Choisissez un autre achat, ou « Aucun achat précis ».';
 const SOURCES = { habitude: 'comme la dernière fois', enseigne: 'd’après l’enseigne', banque: 'd’après votre banque' };
-function LigneImport({ p, tout, changer }: { p: Proposition; tout: Tout; changer: (c: Partial<Proposition>) => void }) {
-  const entree = p.ligne.montantCentimes > 0, ajoute = p.choix === 'ajouter', natures: readonly Mouvement['sens'][] = entree ? NATURES.entree : NATURES.sortie, trou = manque(p), nom = p.ligne.libelle || 'Sans libellé';
+function LigneImport({ p, trop, tout, changer }: { p: Proposition; trop: boolean; tout: Tout; changer: (c: Partial<Proposition>) => void }) {
+  const entree = p.ligne.montantCentimes > 0, ajoute = p.choix === 'ajouter', natures: readonly Mouvement['sens'][] = entree ? NATURES.entree : NATURES.sortie, trou = manque(p) ?? (trop ? TROP : null), nom = p.ligne.libelle || 'Sans libellé';
   const epargnes: F<{ nom: string }>[] = tout.coffres.filter((c) => c.champs.genre === 'epargne'), enCours = prets(tout).filter((x) => x.etat.statut !== 'rembourse');
   const bouton = (c: Proposition['choix'], mot: string) => <button type="button" className="bouton" aria-pressed={p.choix === c} onClick={() => changer({ choix: p.choix === c ? null : c })}>{mot}</button>;
   return (
@@ -131,11 +132,12 @@ function LigneImport({ p, tout, changer }: { p: Proposition; tout: Tout; changer
       {p.echeance && <p className="discret">Échéance : {p.echeance.recurrent.champs.nom}, prévue le {jourCourt(p.echeance.jour)}{p.echeance.recurrent.champs.montantCentimes != null && `, ${euros(p.echeance.recurrent.champs.montantCentimes)}`}</p>}
       <div className="filtres" role="group" aria-label={`Que faire de ${nom}`}>{p.existante && !p.existante.champs.banque && bouton('relier', 'C’est la même')}{p.echeance && bouton('echeance', 'Confirme l’échéance')}{bouton('ajouter', p.existante || p.echeance ? 'Ajouter à part' : 'Ajouter')}{bouton('ignorer', 'Ne pas ajouter')}</div>
       {ajoute && <div className="champs-import">
-        <label>Nature<select value={p.sens} onChange={(e) => { const sens = e.target.value as Mouvement['sens']; changer({ sens, coffreId: null, enveloppeId: sens === 'depense' ? budgetDe(p.categorie, tout.enveloppes) : null }); }}>{natures.filter((n) => entre(n) === entree).map((n) => <option key={n} value={n}>{NATURE[n].nom}</option>)}</select></label>
+        <label>Nature<select value={p.sens} onChange={(e) => { const sens = e.target.value as Mouvement['sens']; changer({ sens, coffreId: null, rembourseId: null, enveloppeId: sens === 'depense' ? budgetDe(p.categorie, tout.enveloppes) : null }); }}>{natures.filter((n) => entre(n) === entree).map((n) => <option key={n} value={n}>{NATURE[n].nom}</option>)}</select></label>
         <label>Nom<input value={p.libelle} maxLength={200} onChange={(e) => changer({ libelle: e.target.value })} /></label>
         {(p.sens === 'depense' || p.sens === 'revenu') && <label>Catégorie{p.source && p.categorie ? <small> {SOURCES[p.source]}</small> : null}<input value={p.categorie ?? ''} list="cats-f" maxLength={100} placeholder="À classer" onChange={(e) => changer({ categorie: e.target.value || null, source: null, enveloppeId: p.sens === 'depense' ? budgetDe(e.target.value, tout.enveloppes) : null })} /></label>}
         {(p.sens === 'epargne' || p.sens === 'retrait') && <label>Épargne<select value={p.coffreId ?? ''} onChange={(e) => changer({ coffreId: e.target.value || null })}><option value="">À choisir</option>{epargnes.map((c) => <option key={c.id} value={c.id}>{c.champs.nom}</option>)}</select></label>}
         {p.sens === 'rendu' && <label>Prêt remboursé<select value={p.coffreId ?? ''} onChange={(e) => changer({ coffreId: e.target.value || null })}><option value="">À choisir</option>{enCours.map((c) => <option key={c.id} value={c.id}>{c.champs.nom}</option>)}</select></label>}
+        {p.sens === 'avoir' && <ChoixAchat tout={tout} valeur={p.rembourseId ?? ''} changer={(v) => changer({ rembourseId: v || null })} proche={(m) => memeMarchand(p.ligne.libelle, m)} />}
         {p.sens === 'pret' && <label>Prêté à<input value={p.personne ?? ''} maxLength={100} onChange={(e) => changer({ personne: e.target.value, coffreId: null })} /></label>}
         {p.enveloppeId && <p className="discret">Compte dans le budget {tout.enveloppes.find((e) => e.id === p.enveloppeId)?.champs.nom}.</p>}
       </div>}
