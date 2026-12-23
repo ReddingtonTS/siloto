@@ -66,7 +66,7 @@ test('cinq rubriques, dons dans Finances, et rien de perdu', async ({ browser })
   await expect(boite).toBeVisible();
   await boite.getByLabel('Source').fill('Mon livre, page 3');
   await enregistrer();
-  await page.getByRole('button', { name: /Mon premier cours/ }).click();
+  await page.getByRole('region', { name: 'Mes cours' }).getByRole('button', { name: /Mon premier cours/ }).click();
   await photo(page, 'r2-cours');
   await boite.getByRole('button', { name: 'Ajouter une question' }).click();
   await expect(boite.getByLabel('Cours')).toHaveValue(/.+/);
@@ -84,7 +84,7 @@ test('cinq rubriques, dons dans Finances, et rien de perdu', async ({ browser })
 
   // Supprimer le cours garde sa question.
   await page.getByRole('link', { name: 'Mes cours' }).click();
-  await page.getByRole('button', { name: /Mon premier cours/ }).click();
+  await page.getByRole('region', { name: 'Mes cours' }).getByRole('button', { name: /Mon premier cours/ }).click();
   await boite.getByRole('button', { name: 'Modifier' }).click();
   await boite.getByRole('button', { name: 'Supprimer' }).click();
   await page.getByRole('link', { name: 'Révisions' }).click();
