@@ -42,7 +42,7 @@ export default defineConfig(({ mode }) => {
           shortcuts: [{ name: 'Noter une idée', url: `${base}#/noter` }],
         },
         // L'API n'est jamais mise en cache : les données hors ligne vivent dans la base de l'appareil.
-        workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], navigateFallback: `${base}index.html`, navigateFallbackDenylist: [/^\/api\//], cleanupOutdatedCaches: true },
+        workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], navigateFallback: `${base}index.html`, navigateFallbackDenylist: [/^\/api\//], cleanupOutdatedCaches: true, importScripts: ['rappels-sw.js'] },
       }),
     ],
     server: { port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8787' } },

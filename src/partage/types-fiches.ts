@@ -205,7 +205,11 @@ const reglageCoran = z.strictObject({
   traduction: z.enum(TRADUCTIONS).nullable().optional(),
   objectifJour: pagesVisees, objectifSemaine: pagesVisees, objectifMois: pagesVisees,
 });
+/** `ramadan` et `rattrapage` viennent de la première version : conservés, plus proposés, en attendant l'espace Ramadan. */
 const jeune = z.strictObject({ jour, genre: z.enum(['ramadan', 'rattrapage', 'volontaire']).nullable() });
+/** Suggestions facultatives, le soir. Sans réglage, aucune n'est active ; sans heure, c'est 22 h. */
+const heureRappel = z.iso.time({ precision: -1 }).nullable().optional();
+const reglageJeune = z.strictObject({ dimanche: z.boolean().optional(), mercredi: z.boolean().optional(), dimancheHeure: heureRappel, mercrediHeure: heureRappel, pause: z.boolean().optional() });
 const dhikr = z.strictObject({ nom: titre, texte: long, compte: z.number().int().min(1).max(10_000), source: titre, creeLe: cree });
 const dhikrJour = z.strictObject({ dhikr: z.string().min(1).max(60), jour, compte: z.number().int().min(0).max(100_000) });
 /** Carte de révision écrite par la personne. La source est obligatoire. */
@@ -233,7 +237,7 @@ const reglageAccueil = z.strictObject({
 });
 
 export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
-  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, dhikr, dhikrJour, carte, document, bilan, reglageAccueil,
+  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, dhikr, dhikrJour, carte, document, bilan, reglageAccueil,
 } as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
@@ -274,6 +278,7 @@ export type ReglageCoran = z.infer<typeof reglageCoran>;
 export type Papier = (typeof PAPIERS)[number];
 export type Traduction = (typeof TRADUCTIONS)[number];
 export type Jeune = z.infer<typeof jeune>;
+export type ReglageJeune = z.infer<typeof reglageJeune>;
 export type Dhikr = z.infer<typeof dhikr>;
 export type DhikrJour = z.infer<typeof dhikrJour>;
 export type Carte = z.infer<typeof carte>;

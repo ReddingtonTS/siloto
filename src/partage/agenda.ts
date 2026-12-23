@@ -48,16 +48,21 @@ export function agenda(t: Toutes, debut: string, fin: string): Ligne[] {
 
 const echapper = (t: string) => t.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
 /** Fichier d'agenda standard (RFC 5545), pour que le téléphone envoie lui-même le rappel. */
-export function versIcs(id: string, e: Evenement, maintenant: Date): string {
+export const versIcs = (id: string, e: Evenement, maintenant: Date) => fichierIcs([{ id, champs: e }], maintenant);
+/** Plusieurs événements dans un même fichier. */
+export function fichierIcs(evenements: { id: string; champs: Evenement }[], maintenant: Date): string {
+  const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Siloto//FR', ...evenements.flatMap((e) => lignesIcs(e.id, e.champs, maintenant)), 'END:VCALENDAR'];
+  // La norme limite les lignes à 75 octets.
+  return lignes.flatMap((l) => { const m: string[] = []; let c = ''; for (const s of l) { if (new TextEncoder().encode(c + s).length > 73) { m.push(c); c = ' '; } c += s; } return [...m, c]; }).join('\r\n') + '\r\n';
+}
+function lignesIcs(id: string, e: Evenement, maintenant: Date): string[] {
   const j = e.jour.replaceAll('-', ''), h = e.heure?.replace(':', '');
   const regle = { jamais: null, jour: 'DAILY', semaine: 'WEEKLY', mois: 'MONTHLY', an: 'YEARLY' }[e.repetition];
-  const lignes = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Siloto//FR', 'BEGIN:VEVENT', `UID:${id}@siloto`, `DTSTAMP:${maintenant.toISOString().replace(/[-:]|\.\d+/g, '')}`,
+  return [
+    'BEGIN:VEVENT', `UID:${id}@siloto`, `DTSTAMP:${maintenant.toISOString().replace(/[-:]|\.\d+/g, '')}`,
     h ? `DTSTART:${j}T${h}00` : `DTSTART;VALUE=DATE:${j}`, h ? 'DURATION:PT1H' : 'DURATION:P1D', ...(regle ? [`RRULE:FREQ=${regle}`] : []),
     `SUMMARY:${echapper(e.titre)}`, ...(e.lieu ? [`LOCATION:${echapper(e.lieu)}`] : []), ...(e.note ? [`DESCRIPTION:${echapper(e.note)}`] : []),
     ...(e.rappelMinutes != null ? ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${echapper(e.titre)}`, `TRIGGER:-PT${e.rappelMinutes}M`, 'END:VALARM'] : []),
-    'END:VEVENT', 'END:VCALENDAR',
+    'END:VEVENT',
   ];
-  // La norme limite les lignes à 75 octets.
-  return lignes.flatMap((l) => { const m: string[] = []; let c = ''; for (const s of l) { if (new TextEncoder().encode(c + s).length > 73) { m.push(c); c = ' '; } c += s; } return [...m, c]; }).join('\r\n') + '\r\n';
 }

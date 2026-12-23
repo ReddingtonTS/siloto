@@ -18,6 +18,7 @@ import { Idees, Noter } from './ecrans/Idees.tsx';
 import { Reglages } from './ecrans/Reglages.tsx';
 import { Salat } from './ecrans/Salat.tsx';
 import { Sport } from './ecrans/Sport.tsx';
+import { RappelsJeune } from './rappels-jeune.tsx';
 import { Seuil } from './ecrans/Seuil.tsx';
 import { SANS_COMPTE, useSynchroAutomatique } from './etat.ts';
 import { Bienvenue } from './sans-compte/Bienvenue.tsx';
@@ -62,7 +63,7 @@ export function Application() {
   const deconnecte = useCallback(() => setPhase('connexion'), []);
 
   if (phase === 'chargement') return null;
-  if (phase === 'ouvert') return <Ouverte nom={nom} deconnecte={deconnecte} efface={() => void verifier()} />;
+  if (phase === 'ouvert') return <><RappelsJeune /><Ouverte nom={nom} deconnecte={deconnecte} efface={() => void verifier()} /></>;
   if (SANS_COMPTE) return <Bienvenue suite={() => void verifier()} />;
   return <Seuil phase={phase} suite={() => void verifier()} />;
 }

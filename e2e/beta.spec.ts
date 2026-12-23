@@ -181,9 +181,9 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
     await expect(page.getByRole('article', { name: 'La mienne' })).toContainText('Mon livre, page 12');
     await photo(page, 'b9-adhkar');
     await partie('Jeûnes');
-    await page.getByRole('button', { name: 'Volontaire' }).click();
-    await expect(page.getByRole('button', { name: 'Volontaire', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByText('1 jour', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Enregistrer un jeûne' }).click();
+    await enregistrer(page);
+    await expect(page.getByText('Jeûne volontaire enregistré')).toBeVisible();
     await photo(page, 'b10-jeunes');
   });
 

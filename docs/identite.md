@@ -39,6 +39,13 @@ Trois parties : la prochaine prière, les cinq du jour, puis les trois derniers 
 - Une mini-carte dit la date et le nombre de prières accomplies, faites ou rattrapées. Un jour sans note dit « Non renseigné », jamais 0/5.
 - L'historique s'ouvre en lecture. « Corriger » y donne aussi « Rattrapée », sans rien proposer de lui-même.
 
+## Jeûnes
+
+D'après la maquette validée le 23 décembre 2026 (`jeunes.css`) : vert profond autour, cartes crème en clair et vertes en sombre, or discret.
+
+- Statistiques, calendrier et bouton d'un côté ; rappels et historique de l'autre dès 760 pixels, repliables en dessous.
+- Seul un jeûne enregistré a une couleur. Un jour ou un mois sans jeûne n'est jamais « manqué » ni « 0 jour ».
+
 ## Une teinte par espace
 
 La couleur dit où l'on est. L'attribut `data-m` la pose sur une page, une carte ou une ligne, y compris hors de l'espace : une échéance de finances reste olive dans le calendrier.

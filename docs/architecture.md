@@ -54,6 +54,16 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 - Le reste se note à la main dans une fiche `suivi`, une par événement et par jour. Habitudes, tâches et étapes gardent leur propre coche.
 - L'objectif lié est affiché, jamais modifié.
 
+## Jeûnes
+
+`src/partage/jeunes.ts` compte les jeûnes volontaires et décide des suggestions du soir.
+
+- Une fiche `jeune` par jour. L'écran n'écrit que « volontaire ». Les notes « ramadan » et « rattrapage » de la première version restent en base et dans les bilans ; l'écran les montre sans les compter, les remplacer ni les retirer.
+- `reglageJeune` garde les deux rappels, leurs heures et la suspension. Sans réglage, aucun rappel n'est actif.
+- Il n'y a pas de serveur, donc pas de notification quand Siloto est fermé. `src/web/rappels-jeune.tsx` veille tant que Siloto est ouvert et propose une fois par soir, de l'heure choisie à minuit. La marque du soir est dans `meta`, propre à l'appareil.
+- La suggestion paraît aussi dans la cloche de l'accueil et dans l'onglet. Pour un rappel Siloto fermé, `fichierIcs` écrit des événements hebdomadaires pour l'agenda du téléphone.
+- `public/rappels-sw.js` est ajouté au service worker : toucher la notification ouvre l'onglet.
+
 ## Interface
 
 - `src/web/style` : jetons, éléments, ossature, composants, accueil, puis ce qui n'appartient qu'à un espace. Voir `docs/identite.md`.
