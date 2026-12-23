@@ -61,6 +61,7 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 - Une fiche `jeune` par jour. L'écran n'écrit que « volontaire ». Les notes « ramadan » et « rattrapage » de la première version restent en base et dans les bilans ; l'écran les montre sans les compter, les remplacer ni les retirer.
 - `reglageJeune` garde les deux rappels, leurs heures et la suspension. Sans réglage, aucun rappel n'est actif.
 - Il n'y a pas de serveur, donc pas de notification quand Siloto est fermé. `src/web/rappels-jeune.tsx` veille tant que Siloto est ouvert et propose une fois par soir, de l'heure choisie à minuit. La marque du soir est dans `meta`, propre à l'appareil.
+- `rappelJeune` : un rappel pour un jour choisi, la veille au soir, une fiche par jour. Supprimer vide l'heure. Il ne lit ni n'écrit `reglageJeune`, et la suspension ne le concerne pas. S'il vise le même lendemain qu'un rappel habituel, lui seul paraît ce soir-là. Un jour passé quitte la liste, sans rien écrire dans le carnet.
 - La suggestion paraît aussi dans la cloche de l'accueil et dans l'onglet. Pour un rappel Siloto fermé, `fichierIcs` écrit des événements hebdomadaires pour l'agenda du téléphone.
 - `public/rappels-sw.js` est ajouté au service worker : toucher la notification ouvre l'onglet.
 

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { ID_REGLAGE_JEUNE, suggestion } from '../partage/jeunes.ts';
-import type { ReglageJeune } from '../partage/types-fiches.ts';
+import { ID_REGLAGE_JEUNE, suggestion, type Suggestion } from '../partage/jeunes.ts';
+import type { RappelJeune, ReglageJeune } from '../partage/types-fiches.ts';
 import { local } from './base-locale.ts';
 import { useMaintenant, visibles } from './composants.tsx';
 import { useFiches } from './etat.ts';
@@ -24,20 +24,25 @@ export async function notifier(texte: string, etiquette: string): Promise<boolea
 
 export const useReglageJeune = () => visibles<ReglageJeune>(useFiches('reglageJeune')).find((x) => x.id === ID_REGLAGE_JEUNE)?.champs;
 
-const CLE = 'rappelJeune';
-/** Une seule notification par soir, même avec plusieurs onglets ouverts. */
-async function proposer(jour: string, texte: string) {
-  const libre = await local.transaction('rw', local.meta, async () => {
-    if ((await local.meta.get(CLE))?.valeur === jour) return false;
-    await local.meta.put({ cle: CLE, valeur: jour });
-    return true;
+/** `undefined` tant que la base n'a pas répondu. */
+export const usePonctuels = () => { const f = useFiches('rappelJeune'); return f && visibles<RappelJeune>(f).map((x) => x.champs); };
+
+const CLE = 'rappelJeune', CLE_PONCTUEL = 'rappelJeunePonctuel';
+/** Une seule notification par soir, même avec plusieurs onglets ouverts. Un rappel ponctuel dont l'heure change peut revenir. */
+async function proposer({ cle, jour, heure, texte }: Suggestion) {
+  const ponctuel = cle === 'ponctuel', marque = ponctuel ? CLE_PONCTUEL : CLE, valeur = ponctuel ? `${jour} ${heure}` : jour;
+  // Un seul onglet à la fois. Le soir n'est marqué qu'après un envoi réussi : un échec est retenté au prochain passage.
+  await navigator.locks.request('siloto-rappel-jeune', async () => {
+    const deja = [(await local.meta.get(marque))?.valeur, ...(ponctuel ? [] : [String((await local.meta.get(CLE_PONCTUEL))?.valeur ?? '').slice(0, 10)])];
+    if (!deja.includes(valeur) && await notifier(texte, 'jeune')) await local.meta.put({ cle: marque, valeur });
   });
-  if (libre && !(await notifier(texte, 'jeune'))) await local.meta.delete(CLE);
 }
 
 /** Veille tant que Siloto est ouvert, quel que soit l'écran. N'affiche rien. */
 export function RappelsJeune() {
-  const s = suggestion(useReglageJeune(), useMaintenant()), jour = s?.jour, texte = s?.texte, permis = autorisation() === 'granted';
-  useEffect(() => { if (permis && jour && texte) void proposer(jour, texte); }, [permis, jour, texte]);
+  const fiches = useFiches('reglageJeune'), ponctuels = usePonctuels(), reglage = useReglageJeune(), maintenant = useMaintenant();
+  // Les deux lectures d'abord : sinon, la suggestion habituelle partirait avant le rappel choisi pour ce soir.
+  const s = fiches && ponctuels ? suggestion(reglage, maintenant, ponctuels) : null, permis = autorisation() === 'granted';
+  useEffect(() => { if (permis && s) void proposer(s).catch(() => {}); });
   return null;
 }

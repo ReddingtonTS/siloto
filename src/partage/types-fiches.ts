@@ -209,6 +209,8 @@ const reglageCoran = z.strictObject({
 const jeune = z.strictObject({ jour, genre: z.enum(['ramadan', 'rattrapage', 'volontaire']).nullable() });
 /** Suggestions facultatives, le soir. Sans réglage, aucune n'est active ; sans heure, c'est 22 h. */
 const heureRappel = z.iso.time({ precision: -1 }).nullable().optional();
+/** Rappel pour un jour de jeûne choisi, la veille au soir. Une fiche par jour ; `heure` à `null` : rappel supprimé. Indépendant de `reglageJeune` et du carnet. */
+const rappelJeune = z.strictObject({ jour, heure: z.iso.time({ precision: -1 }).nullable() });
 const reglageJeune = z.strictObject({ dimanche: z.boolean().optional(), mercredi: z.boolean().optional(), dimancheHeure: heureRappel, mercrediHeure: heureRappel, pause: z.boolean().optional() });
 /** La rubrique Adhkar est retirée. Les invocations ajoutées et les comptes restent conservés, dans les copies aussi. */
 const dhikr = z.strictObject({ nom: titre, texte: long, compte: z.number().int().min(1).max(10_000), source: titre, creeLe: cree });
@@ -241,7 +243,7 @@ const reglageAccueil = z.strictObject({
 });
 
 export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
-  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, dhikr, dhikrJour, cours, carte, document, bilan, reglageAccueil,
+  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, rappelJeune, dhikr, dhikrJour, cours, carte, document, bilan, reglageAccueil,
 } as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
@@ -282,6 +284,7 @@ export type ReglageCoran = z.infer<typeof reglageCoran>;
 export type Papier = (typeof PAPIERS)[number];
 export type Traduction = (typeof TRADUCTIONS)[number];
 export type Jeune = z.infer<typeof jeune>;
+export type RappelJeune = z.infer<typeof rappelJeune>;
 export type ReglageJeune = z.infer<typeof reglageJeune>;
 export type Dhikr = z.infer<typeof dhikr>;
 export type DhikrJour = z.infer<typeof dhikrJour>;

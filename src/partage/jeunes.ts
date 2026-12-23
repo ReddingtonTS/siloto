@@ -1,5 +1,5 @@
-import { decaler, idFixe, jourDe } from './salat.ts';
-import type { Evenement, Jeune, ReglageJeune } from './types-fiches.ts';
+import { dateDe, decaler, idFixe, idJour, jourDe } from './salat.ts';
+import type { Evenement, Jeune, RappelJeune, ReglageJeune } from './types-fiches.ts';
 
 export const ID_REGLAGE_JEUNE = idFixe(9, 1);
 export const HEURE_RAPPEL = '22:00';
@@ -15,13 +15,29 @@ export const heureDe = (r: ReglageJeune | undefined, cle: CleRappel) => r?.[`${c
 /** « 22:00 » devient « 22 h », « 21:30 » devient « 21 h 30 ». */
 export const direHeure = (h: string) => `${Number(h.slice(0, 2))} h${h.slice(3, 5) === '00' ? '' : ` ${h.slice(3, 5)}`}`;
 
-/** La suggestion à montrer maintenant : de l'heure choisie jusqu'à minuit. Passé minuit, elle n'a plus de sens et disparaît. */
-export function suggestion(r: ReglageJeune | undefined, maintenant: Date): { cle: CleRappel; jour: string; texte: string } | null {
+const heureMinute = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+/** Un rappel ponctuel par jour visé. */
+export const idPonctuel = (jour: string) => idJour(jour, 5);
+export type Ponctuel = { jour: string; heure: string };
+/** Rappels ponctuels encore utiles, dans l'ordre. Un jour passé quitte la liste, sans rien dire de ce qui a été fait. */
+export const aVenir = (l: RappelJeune[], aujourdhui: string): Ponctuel[] =>
+  l.filter((x): x is Ponctuel => x.heure !== null && x.jour >= aujourdhui).sort((a, b) => a.jour.localeCompare(b.jour));
+export const textePonctuel = (jour: string) => `🌙 Demain, ${dateDe(jour).toLocaleDateString('fr-FR', { weekday: 'long' })} : si tu le souhaites, tu peux prévoir un jeûne volontaire.`;
+
+export interface Suggestion { cle: CleRappel | 'ponctuel'; jour: string; heure: string; texte: string }
+/**
+ * La suggestion à montrer maintenant : de l'heure choisie jusqu'à minuit. Passé minuit, elle n'a plus de sens et disparaît.
+ * Un jour choisi exprès a sa propre heure : ce soir-là, il remplace la suggestion habituelle pour le même lendemain, sans toucher à son réglage.
+ */
+export function suggestion(r: ReglageJeune | undefined, maintenant: Date, ponctuels: RappelJeune[] = []): Suggestion | null {
+  const soir = jourDe(maintenant), choisi = ponctuels.find((x) => x.heure && x.jour === decaler(soir, 1));
+  if (choisi) return heureMinute(maintenant) >= choisi.heure! ? { cle: 'ponctuel', jour: soir, heure: choisi.heure!, texte: textePonctuel(choisi.jour) } : null;
   if (!r || r.pause) return null;
   const x = RAPPELS.find((y) => y.quand === maintenant.getDay());
   if (!x || !r[x.cle]) return null;
-  const ici = `${String(maintenant.getHours()).padStart(2, '0')}:${String(maintenant.getMinutes()).padStart(2, '0')}`;
-  return ici >= heureDe(r, x.cle) ? { cle: x.cle, jour: jourDe(maintenant), texte: x.texte } : null;
+  const heure = heureDe(r, x.cle);
+  return heureMinute(maintenant) >= heure ? { cle: x.cle, jour: soir, heure, texte: x.texte } : null;
 }
 
 /** Les rappels actifs, en événements hebdomadaires pour l'agenda du téléphone. */
@@ -30,6 +46,15 @@ export function evenementsRappels(r: ReglageJeune, maintenant: Date): { id: stri
   return RAPPELS.filter((x) => r[x.cle]).map((x) => ({
     id: idFixe(9, 2 + x.quand),
     champs: { titre: x.texte, jour: decaler(aujourdhui, (x.quand - maintenant.getDay() + 7) % 7), heure: heureDe(r, x.cle), genre: 'personnel', repetition: 'semaine', rappelMinutes: 0, creeLe: maintenant.toISOString() },
+  }));
+}
+
+/** Les rappels ponctuels dont l'heure n'est pas passée, en événements uniques, la veille du jour visé. */
+export function evenementsPonctuels(l: Ponctuel[], maintenant: Date): { id: string; champs: Evenement }[] {
+  const ici = `${jourDe(maintenant)}T${heureMinute(maintenant)}`;
+  return l.map((x) => ({ ...x, veille: decaler(x.jour, -1) })).filter((x) => `${x.veille}T${x.heure}` > ici).map((x) => ({
+    id: idPonctuel(x.jour),
+    champs: { titre: textePonctuel(x.jour), jour: x.veille, heure: x.heure, genre: 'personnel', repetition: 'jamais', rappelMinutes: 0, creeLe: maintenant.toISOString() },
   }));
 }
 
