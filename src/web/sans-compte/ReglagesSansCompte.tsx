@@ -10,7 +10,7 @@ import { remettre, tableau } from './sauvegarde.ts';
 
 const SourcesCoran = lazy(() => import('../ecrans/religion/SourcesCoran.tsx'));
 
-const TABLEAUX: [TypeFiche, string][] = [['activite', 'Activités'], ['entretien', 'Entretiens'], ['priere', 'Prières'], ['mouvement', 'Finances'], ['mesure', 'Corps'], ['evenement', 'Planning'], ['projet', 'Projets'], ['proche', 'Proches'], ['cours', 'Cours'], ['carte', 'Révisions'], ['dhikr', 'Invocations']];
+const TABLEAUX: [TypeFiche, string, string[]?][] = [['activite', 'Activités'], ['entretien', 'Entretiens'], ['priere', 'Prières'], ['mouvement', 'Finances'], ['mesure', 'Poids', ['jour', 'poidsG']], ['evenement', 'Planning'], ['projet', 'Projets'], ['proche', 'Proches'], ['cours', 'Cours'], ['carte', 'Révisions'], ['dhikr', 'Invocations']];
 
 export function ReglagesSansCompte({ efface }: { efface: () => void }) {
   const [confirmer, setConfirmer] = useState(false);
@@ -24,8 +24,8 @@ export function ReglagesSansCompte({ efface }: { efface: () => void }) {
       </div>
       <section className="section"><h2>Tableau pour Excel</h2><div className="carte">
         <p>Ce fichier n'est pas chiffré et ne remplace pas une copie. Rangez-le dans un endroit sûr.</p>
-        <div className="actions">{TABLEAUX.map(([type, nom]) => (
-          <button key={type} type="button" className="bouton" onClick={() => void tableau(local, type).then((t) => remettre(`siloto-${nom.toLowerCase()}-${new Date().toLocaleDateString('sv')}.csv`, t, 'text/csv')).catch(() => {})}>{nom}</button>
+        <div className="actions">{TABLEAUX.map(([type, nom, seulement]) => (
+          <button key={type} type="button" className="bouton" onClick={() => void tableau(local, type, seulement).then((t) => remettre(`siloto-${nom.toLowerCase()}-${new Date().toLocaleDateString('sv')}.csv`, t, 'text/csv')).catch(() => {})}>{nom}</button>
         ))}</div>
       </div></section>
       <section className="section" id="coran"><h2>Sources et références coraniques</h2><Suspense fallback={null}><SourcesCoran /></Suspense></section>

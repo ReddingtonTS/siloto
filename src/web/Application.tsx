@@ -6,7 +6,6 @@ import { Finances } from './ecrans/Finances.tsx';
 import { DonsEtZakat } from './ecrans/finances/Dons.tsx';
 import { Bilans } from './ecrans/Bilans.tsx';
 import { Calendrier } from './ecrans/Calendrier.tsx';
-import { Corps } from './ecrans/Corps.tsx';
 import { Famille } from './ecrans/Famille.tsx';
 import { Projets } from './ecrans/Projets.tsx';
 import { Recherche } from './ecrans/Recherche.tsx';
@@ -114,7 +113,6 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
     switch (page) {
       case 'salat': return <Salat />;
       case 'sport': return <Sport key={detail} ajouter={detail === 'ajouter'} />;
-      case 'corps': return <Corps />;
       case 'finances': return dons ? <DonsEtZakat /> : <Finances key={detail} saisieRapide={detail === 'depense'} />;
       case 'calendrier': return <Calendrier ouverture={detail === 'moment' ? 'famille' : detail === 'nouveau' ? 'personnel' : undefined} />;
       case 'religion': return <Religion partie={detail} />;

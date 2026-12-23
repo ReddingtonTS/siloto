@@ -51,11 +51,11 @@ export function Courbe({ titre, points, dire, zero = false }: { titre: string; p
   );
 }
 
-/** Une quantité par période. Une période sans donnée n'a pas de barre : elle n'est pas présentée comme un zéro. `unite` : repères ronds dans cette unité, 60 pour des heures. */
-export function Barres({ titre, points, dire, court, unite = 1 }: { titre: string; points: Point[]; dire: (v: number) => string; court?: ((nom: string) => string) | undefined; unite?: number }) {
+/** Une quantité par période. Une période sans donnée n'a pas de barre : elle n'est pas présentée comme un zéro. */
+export function Barres({ titre, points, dire, court }: { titre: string; points: Point[]; dire: (v: number) => string; court?: ((nom: string) => string) | undefined }) {
   const [cadre, l] = useLargeur();
   const [vise, setVise] = useState<number | null>(null);
-  const marques = reperes(0, Math.max(...points.map((p) => p.valeur ?? 0)) / unite).map((m) => m * unite);
+  const marques = reperes(0, Math.max(...points.map((p) => p.valeur ?? 0)));
   const y = (v: number) => HAUT - (v / marques.at(-1)!) * (HAUT - 14), pas = (l - GAUCHE) / points.length, large = Math.min(24, Math.max(3, pas - 2)), saut = Math.ceil(30 / pas);
   const viser = (e: PointerEvent<SVGSVGElement>) => { const i = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left - GAUCHE) / pas); setVise(points[i] ? i : null); };
   const p = vise === null ? null : points[vise];

@@ -1,7 +1,7 @@
 import {
-  ArrowUpRight, BedDouble, Bike, BookOpen, Cake, CalendarDays, ChartColumnBig, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Cloud, Coins, Dumbbell, FileText, Flame, FolderLock, Footprints, Goal,
-  HandHeart, HeartPulse, House, KeyRound, Landmark, LayoutGrid, Link, Lock, MapPin, Moon, MoonStar, Mountain, Pencil, Phone, PiggyBank, Plus, Receipt, Repeat, Search, SlidersHorizontal, SquareKanban,
-  Bell, Bookmark, BookmarkCheck, CircleCheck, CirclePlus, Info, List, Minus, History, Layers, Menu, PersonRunning, Settings, Sun, SunMoon, Sunrise, Target, Timer, Trash2, Upload, Users, Wallet, Wrench, X, EllipsisVertical, GraduationCap, Headphones, Pause, Play, SkipBack, SkipForward, Volume2, createLucideIcon, type LucideIcon,
+  ArrowUpRight, Bike, BookOpen, Cake, CalendarDays, ChartColumnBig, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Cloud, Coins, Dumbbell, FileText, Flame, FolderLock, Footprints, Goal,
+  HandHeart, House, KeyRound, Landmark, LayoutGrid, Link, Lock, MapPin, Moon, MoonStar, Mountain, Pencil, Phone, PiggyBank, Plus, Receipt, Repeat, Search, SlidersHorizontal, SquareKanban,
+  Bell, Bookmark, BookmarkCheck, CircleCheck, CirclePlus, Info, List, Minus, History, Layers, Menu, PersonRunning, Settings, Sun, SunMoon, Sunrise, Target, Timer, Trash2, Upload, Users, Wallet, Weight, Wrench, X, EllipsisVertical, GraduationCap, Headphones, Pause, Play, SkipBack, SkipForward, Volume2, createLucideIcon, type LucideIcon,
 } from 'lucide-react';
 
 // Quelques dessins absents de Lucide, tracés sur la même grille et au même trait.
@@ -13,8 +13,8 @@ const Barres = createLucideIcon('barres', [['rect', { x: 3, y: 14, width: 4.500,
 /** Un seul jeu d'icônes, Lucide (licence ISC), au même trait partout. */
 const ICONES = {
   accueil: House, plus: Plus, reglages: SlidersHorizontal, recherche: Search, coche: Check, fermer: X, corbeille: Trash2, lien: Link, cle: KeyRound, salat: MoonStar, sport: Bike, finances: Wallet, menu: LayoutGrid,
-  famille: Users, calendrier: CalendarDays, projet: SquareKanban, objectif: Target, document: FolderLock, livre: BookOpen, corps: HeartPulse, bilan: ChartColumnBig, cadenas: Lock, avant: ChevronLeft, apres: ChevronRight, haut: ChevronUp, bas: ChevronDown,
-  outil: Wrench, nuage: Cloud, vers: ArrowUpRight, soleil: Sun, lune: Moon, auto: SunMoon, lever: Sunrise, veloRoute: Bike, vtt: Mountain, marche: Footprints, football: Goal, renforcement: Dumbbell, sommeil: BedDouble, gateau: Cake, papier: FileText, facture: Receipt, 
+  famille: Users, calendrier: CalendarDays, projet: SquareKanban, objectif: Target, document: FolderLock, livre: BookOpen, poids: Weight, bilan: ChartColumnBig, cadenas: Lock, avant: ChevronLeft, apres: ChevronRight, haut: ChevronUp, bas: ChevronDown,
+  outil: Wrench, nuage: Cloud, vers: ArrowUpRight, soleil: Sun, lune: Moon, auto: SunMoon, lever: Sunrise, veloRoute: Bike, vtt: Mountain, marche: Footprints, football: Goal, renforcement: Dumbbell, gateau: Cake, papier: FileText, facture: Receipt, 
   signet: Bookmark, signetPose: BookmarkCheck, liste: List, moins: Minus, info: Info, valide: CircleCheck, ajout: CirclePlus, dome: Dome, couches: Layers, course: PersonRunning, proches: Foyer, barres: Barres, roue: Settings, minuteur: Timer, cloche: Bell, tiroir: Menu, historique: History, mosquee: Mosquee,
   epargne: PiggyBank, dette: Landmark, pieces: Coins, don: HandHeart, repeter: Repeat, flamme: Flame, appel: Phone, heure: Clock, lire: Play, pause: Pause, precedent: SkipBack, suivant: SkipForward, volume: Volume2, casque: Headphones, options: EllipsisVertical, etude: GraduationCap, lieu: MapPin, modifier: Pencil, importer: Upload,
 } satisfies Record<string, LucideIcon>;

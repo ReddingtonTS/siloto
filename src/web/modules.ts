@@ -1,7 +1,7 @@
 import type { TypeFiche } from '../partage/types-fiches.ts';
 import type { NomIcone } from './icones.tsx';
 
-export type Teinte = 'siloto' | 'salat' | 'religion' | 'finances' | 'sport' | 'corps' | 'famille' | 'projets' | 'calendrier' | 'bilans';
+export type Teinte = 'siloto' | 'salat' | 'religion' | 'finances' | 'sport' | 'famille' | 'projets' | 'calendrier' | 'bilans';
 export interface Module { page: string; nom: string; icone: NomIcone; teinte: Teinte; groupe: '' | 'Pilotage' | 'Vie personnelle' | 'Ressources' | 'Organisation'; mot: string }
 
 /** Le menu général : toujours visible sur grand écran, ouvert depuis l'en-tête ailleurs. */
@@ -11,8 +11,7 @@ export const MENU: Module[] = [
   { page: 'bilans', nom: 'Bilans', icone: 'barres', teinte: 'bilans', groupe: 'Pilotage', mot: 'Prendre du recul' },
   { page: 'projets', nom: 'Projets', icone: 'couches', teinte: 'projets', groupe: 'Pilotage', mot: 'Étape par étape' },
   { page: 'famille', nom: 'Famille', icone: 'proches', teinte: 'famille', groupe: 'Vie personnelle', mot: 'Liens et foyer' },
-  { page: 'corps', nom: 'Corps', icone: 'corps', teinte: 'corps', groupe: 'Vie personnelle', mot: 'Mesures et sommeil' },
-  { page: 'sport', nom: 'Sport', icone: 'course', teinte: 'sport', groupe: 'Vie personnelle', mot: 'Sorties et entretien' },
+  { page: 'sport', nom: 'Sport', icone: 'course', teinte: 'sport', groupe: 'Vie personnelle', mot: 'Sorties, vélos et poids' },
   { page: 'religion', nom: 'Religion', icone: 'dome', teinte: 'religion', groupe: 'Ressources', mot: 'Lire, réciter, réviser' },
   { page: 'finances', nom: 'Finances', icone: 'finances', teinte: 'finances', groupe: 'Ressources', mot: 'Budget et épargne' },
   { page: 'calendrier', nom: 'Planning', icone: 'calendrier', teinte: 'calendrier', groupe: 'Organisation', mot: 'Toutes vos dates' },
@@ -27,7 +26,7 @@ export const BARRE: [page: string, nom: string, icone: NomIcone][] = [['', 'Accu
 export const moduleDe = (page: string) => MENU.find((m) => m.page === page.split('/')[0]) ?? MENU[0]!;
 
 /** Rubriques déplacées ou retirées : un ancien lien, un favori ou une page restée ouverte mène au bon endroit. */
-const ANCIENNES: Record<string, string> = { 'religion/dons': 'finances/dons', 'religion/adhkar': 'religion/coran', noter: '', ensemble: '', objectifs: 'calendrier', idees: 'reglages', documents: 'reglages' };
+const ANCIENNES: Record<string, string> = { 'religion/dons': 'finances/dons', 'religion/adhkar': 'religion/coran', noter: '', ensemble: '', objectifs: 'calendrier', idees: 'reglages', documents: 'reglages', corps: 'sport' };
 export const adresseActuelle = (adresse: string) => ANCIENNES[adresse] ?? ANCIENNES[adresse.split('/')[0]!] ?? adresse;
 
 /** Icône d'un élément : ce qui n'a plus de rubrique garde la sienne. */

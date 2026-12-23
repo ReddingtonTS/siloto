@@ -110,7 +110,6 @@ const MOTIFS: Record<Teinte, ReactNode> = {
   religion: <g className="trait">{grille(5, 3, (i, j) => <path key={`${i}${j}`} d={etoile(60 + i * 70, 20 + j * 70, 34)} />)}{grille(4, 2, (i, j) => <path key={`b${i}${j}`} d={etoile(95 + i * 70, 55 + j * 70, 12)} />)}</g>,
   finances: <>{[40, 66, 54, 88, 76, 112, 132].map((h, i) => <rect key={i} x={70 + i * 40} y={180 - h} width="26" height={h + 8} rx="7" opacity={0.35 + i * 0.1} />)}</>,
   sport: <><path d="M0 180l60-52 34 22 62-84 42 50 34-30 62 62 66-20v52z" opacity=".55" /><path className="trait epais" d="M0 150l60-52 34 22 62-84 42 50 34-30 62 62 66-20" /></>,
-  corps: <path className="trait epais" d="M0 100h84l16-34 26 84 26-122 24 96 14-24h170" />,
   famille: <g opacity=".7"><circle cx="150" cy="104" r="52" opacity=".5" /><circle cx="216" cy="74" r="40" opacity=".8" /><circle cx="262" cy="130" r="46" opacity=".6" /><circle cx="316" cy="66" r="26" /></g>,
   projets: <g><rect x="80" y="26" width="74" height="104" rx="12" opacity=".4" /><rect x="166" y="26" width="74" height="72" rx="12" opacity=".65" /><rect x="252" y="26" width="74" height="132" rx="12" opacity=".5" /><rect x="166" y="110" width="74" height="42" rx="12" /></g>,
   calendrier: <>{grille(8, 5, (i, j) => <rect key={`${i}${j}`} x={70 + i * 34} y={10 + j * 34} width="24" height="24" rx="8" opacity={(i * 5 + j * 3) % 7 === 0 ? 1 : 0.3} />)}</>,

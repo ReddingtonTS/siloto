@@ -72,7 +72,7 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 
 ## Rubriques retirées
 
-Objectifs, Idées, Documents, Noter vite et Vue d'ensemble n'ont plus de page. Aucune donnée n'est effacée et aucun schéma n'a changé : les anciennes copies restent valables.
+Objectifs, Idées, Documents, Noter vite, Vue d'ensemble et Corps n'ont plus de page. Aucune donnée n'est effacée et aucun schéma n'a changé : les anciennes copies restent valables.
 
 | Fiches | Ce qu'elles deviennent |
 | --- | --- |
@@ -80,6 +80,7 @@ Objectifs, Idées, Documents, Noter vite et Vue d'ensemble n'ont plus de page. A
 | `objectif`, `avancee`, leurs `etape` | Archivés : ni planning, ni programme, ni recherche |
 | `idee` | Archivées. Seul leur nombre reste dans les bilans d'une période qui en contient |
 | `document` et `fichiers` | Archivés. L'échéance reste une date du planning et de la cloche, sans lien vers le document |
+| `mesure` | Le poids (`poidsG`) se suit dans Sport (`Poids.tsx`), même fiche et même identifiant par jour. Sommeil, mensurations et notes sont archivés ; le sommeil reste dans les bilans d'une période qui en contient |
 | `reglageAccueil` | Ni lu ni écrit, conservé |
 
 L'archive est un bloc replié au bas des Réglages (`AnciennesRubriques.tsx`), absent s'il n'y a rien à récupérer. Elle remet un texte lisible (`src/partage/archive.ts`) et ouvre les fichiers chiffrés un par un. La corbeille montre encore ce qui y était, pour le restaurer. Les copies chiffrées emportent tout.

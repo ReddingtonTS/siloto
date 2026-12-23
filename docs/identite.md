@@ -56,7 +56,6 @@ La couleur dit où l'on est. L'attribut `data-m` la pose sur une page, une carte
 | Religion | `#11635a` | `#79cdb8` | Émeraude, étoiles à huit branches, calligraphie des noms, mosaïque des sourates |
 | Finances | `#46651c` | `#b9d480` | Un registre : le disponible d'abord, puis l'échéancier et le journal |
 | Sport | `#ac430f` | `#ffa473` | Très grands chiffres, effort par semaine |
-| Corps | `#a6304f` | `#f69bb0` | Les courbes avant la liste |
 | Famille | `#8a3f6b` | `#e3a3c6` | Des portraits, avec le temps écoulé en anneau |
 | Projets | `#14607a` | `#83c6dd` | Un tableau en colonnes |
 | Calendrier | `#83482d` | `#e0ae8d` | Le mois et le jour, côte à côte |

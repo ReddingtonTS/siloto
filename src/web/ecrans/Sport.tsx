@@ -8,6 +8,7 @@ import { lireGpx, type Trace } from '../gpx.ts';
 import { Entete, Vide } from '../decor.tsx';
 import { MiniBarres } from '../graphiques.tsx';
 import { Icone, type NomIcone } from '../icones.tsx';
+import { Poids } from './Poids.tsx';
 
 export const NOMS_SPORT: Record<NomSport, string> = { veloRoute: 'Vélo de route', vtt: 'VTT', marche: 'Marche', football: 'Football', renforcement: 'Renforcement' };
 export const ICONES_SPORT: Record<NomSport, NomIcone> = { veloRoute: 'veloRoute', vtt: 'vtt', marche: 'marche', football: 'football', renforcement: 'renforcement' };
@@ -92,6 +93,8 @@ export function Sport({ ajouter }: { ajouter: boolean }) {
         })}</ul>
       </section>}
 
+      <Poids />
+
       <div className="colonnes deux-tiers inverse">
       <section className="section">
         <div className="ligne"><h2>Vos vélos</h2><button type="button" className="bouton" onClick={() => setOuvert({ quoi: 'velo' })}><Icone nom="plus" taille={18} />Ajouter un vélo</button></div>
@@ -122,7 +125,6 @@ export function Sport({ ajouter }: { ajouter: boolean }) {
         {liste.length > combien && <button type="button" className="bouton" onClick={() => setCombien(combien + 40)}>Voir plus</button>}
       </section>
       </div>
-      <p><a className="bouton" href="#/corps"><Icone nom="corps" />Corps et sommeil</a></p>
 
       {ouvert?.quoi === 'activite' && <SaisieActivite fiche={ouvert.fiche} trace={ouvert.trace} velos={velos} fermer={fermer} supprimer={(id) => supprimer('activite', id, 'Activité supprimée')} />}
       {ouvert?.quoi === 'velo' && <SaisieVelo fiche={ouvert.fiche} fermer={() => setOuvert(null)} supprimer={(id) => supprimer('velo', id, 'Vélo supprimé')} />}

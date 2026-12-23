@@ -8,7 +8,7 @@ import { SCHEMAS, type TypeFiche } from '../src/partage/types-fiches.ts';
 import { adresseActuelle, BARRE, MENU } from '../src/web/modules.ts';
 
 const creeLe = '2026-03-02T10:00:00.000Z', id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`, jour = '2026-03-10';
-const RETIREES = ['objectifs', 'idees', 'documents', 'noter', 'ensemble'];
+const RETIREES = ['corps', 'objectifs', 'idees', 'documents', 'noter', 'ensemble'];
 const T = {
   objectif: [{ id: id(1), champs: { nom: 'Rouler plus', horizon: '6', debut: '2026-01-01', fin: jour, cible: 500, unite: 'km', statut: 'actif', creeLe } }],
   avancee: [{ id: id(2), champs: { objectifId: id(1), jour: '2026-03-01', valeur: 120, creeLe } }],
@@ -51,8 +51,8 @@ it('la corbeille les montre encore, pour pouvoir les restaurer', () => {
 
 it("l'archive reprend tout, étapes, avancées et corbeille comprises", () => {
   const g = (type: 'idee' | 'objectif' | 'avancee' | 'etape' | 'document') => T[type].map((f) => ({ ...f, supprimee: type === 'idee' }));
-  const texte = archiver({ idee: g('idee'), objectif: g('objectif'), avancee: g('avancee'), etape: g('etape'), document: g('document'), projet: [] } as unknown as Anciennes);
-  for (const x of ['IDÉES (1)', 'Potager (dans la corbeille)', 'OBJECTIFS (1)', 'Cible : 500 km', 'Avancée du 01/03/2026 : 120 km', 'Étape : Réviser le vélo, à faire', 'DOCUMENTS (1)', 'Fichier : p.png', 'Échéance : 10/03/2026']) expect(texte).toContain(x);
+  const texte = archiver({ idee: g('idee'), objectif: g('objectif'), avancee: g('avancee'), etape: g('etape'), document: g('document'), projet: [], mesure: [{ id: id(1), champs: { jour, poidsG: 70_000, sommeilMin: 450, tailleMm: 852 }, supprimee: false }, { id: id(2), champs: { jour, poidsG: 70_000 }, supprimee: false }] } as unknown as Anciennes);
+  for (const x of ['IDÉES (1)', 'Potager (dans la corbeille)', 'OBJECTIFS (1)', 'Cible : 500 km', 'Avancée du 01/03/2026 : 120 km', 'Étape : Réviser le vélo, à faire', 'DOCUMENTS (1)', 'Fichier : p.png', 'Échéance : 10/03/2026', 'SOMMEIL ET MENSURATIONS (1)', 'Sommeil : 7 h 30', 'Tour de taille : 85,2 cm']) expect(texte).toContain(x);
   expect(texte).not.toMatch(/undefined|null/);
 });
 

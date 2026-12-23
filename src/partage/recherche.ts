@@ -25,7 +25,6 @@ const QUOI: Partial<Record<TypeFiche, Lecture>> = {
   objectif: ['Ancienne rubrique Objectifs', 'reglages', (c) => t(c.nom), ['note']],
   habitude: ['Planning', 'calendrier', (c) => t(c.nom), []],
   etape: ['Étapes', 'projets', (c, nom) => [t(c.titre), nom(c.parentId)].filter(Boolean).join(', '), []],
-  mesure: ['Corps', 'corps', () => 'Mesures', ['note']],
   lecture: ['Religion', 'religion/coran', (c) => `Lecture, ${nomSourate(Number(c.sourate))}`, []],
   dhikr: ['Invocations conservées', 'reglages', (c) => t(c.nom), ['texte', 'source']],
   cours: ['Religion', 'religion/cours', (c) => t(c.titre), ['texte', 'source']],

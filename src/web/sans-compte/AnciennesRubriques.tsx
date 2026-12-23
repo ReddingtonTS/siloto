@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { archiver, type Anciennes } from '../../partage/archive.ts';
+import { archiver, autresMesures, type Anciennes } from '../../partage/archive.ts';
 import { pluriel } from '../../partage/bilans.ts';
 import { jourDe } from '../../partage/salat.ts';
-import type { DocumentFiche } from '../../partage/types-fiches.ts';
+import type { DocumentFiche, Mesure } from '../../partage/types-fiches.ts';
 import { lireFiches, local } from '../base-locale.ts';
 import { Boite, visibles, type F } from '../composants.tsx';
 import { useFiches } from '../etat.ts';
@@ -13,25 +13,26 @@ import { ErreurCopie, remettre } from './sauvegarde.ts';
 const dire = (e: unknown) => (e instanceof ErreurCopie ? e.message : 'Une erreur est survenue. Réessayez.');
 
 /**
- * Idées, objectifs et documents : rubriques retirées, données gardées. Tout reste replié ici, sans rien afficher ailleurs.
+ * Idées, objectifs, documents, sommeil et mensurations : suivis retirés, données gardées. Tout reste replié ici, sans rien afficher ailleurs.
  * Rien ne paraît s'il n'y a rien à récupérer.
  */
 export function AnciennesRubriques() {
   const idees = visibles(useFiches('idee')).length, objectifs = visibles(useFiches('objectif')).length;
   const documents = visibles<DocumentFiche>(useFiches('document')).sort((a, b) => b.champs.creeLe.localeCompare(a.champs.creeLe));
+  const mesures = visibles<Mesure>(useFiches('mesure')).filter((m) => autresMesures(m.champs).length).length;
   const [erreur, setErreur] = useState('');
-  if (!idees && !objectifs && !documents.length) return null;
+  if (!idees && !objectifs && !mesures && !documents.length) return null;
   const enregistrer = async () => {
     setErreur('');
     try {
-      const [idee, objectif, avancee, etape, document, projet] = await Promise.all((['idee', 'objectif', 'avancee', 'etape', 'document', 'projet'] as const).map((t) => lireFiches(local, t)));
-      await remettre(`siloto-archive-${jourDe(new Date())}.txt`, `\uFEFF${archiver({ idee, objectif, avancee, etape, document, projet } as unknown as Anciennes)}`, 'text/plain');
+      const [idee, objectif, avancee, etape, document, projet, mesure] = await Promise.all((['idee', 'objectif', 'avancee', 'etape', 'document', 'projet', 'mesure'] as const).map((t) => lireFiches(local, t)));
+      await remettre(`siloto-archive-${jourDe(new Date())}.txt`, `\uFEFF${archiver({ idee, objectif, avancee, etape, document, projet, mesure } as unknown as Anciennes)}`, 'text/plain');
     } catch (e) { setErreur(dire(e)); }
   };
   return (
     <details className="carte" aria-label="Archive des anciennes rubriques"><summary>Archive des anciennes rubriques</summary>
       <div className="section">
-        <p>Vos anciennes données sont gardées sur cet appareil : {[idees && pluriel(idees, 'idée', 'idées'), objectifs && pluriel(objectifs, 'objectif', 'objectifs'), documents.length && pluriel(documents.length, 'document', 'documents')].filter(Boolean).join(', ')}.</p>
+        <p>Vos anciennes données sont gardées sur cet appareil : {[idees && pluriel(idees, 'idée', 'idées'), objectifs && pluriel(objectifs, 'objectif', 'objectifs'), documents.length && pluriel(documents.length, 'document', 'documents'), mesures && `sommeil ou mensurations sur ${pluriel(mesures, 'jour', 'jours')}`].filter(Boolean).join(', ')}.</p>
         <div className="actions"><button type="button" className="bouton" onClick={() => void enregistrer()}>Enregistrer l'archive</button></div>
         <p className="discret">Un texte lisible partout, non chiffré.{documents.length > 0 && ' Les fichiers se récupèrent un par un ci-dessous.'}</p>
         {erreur && <p role="alert" className="alerte">{erreur}</p>}

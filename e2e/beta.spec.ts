@@ -92,7 +92,7 @@ test('famille, projets, calendrier et recherche', async ({ browser }) => {
   expect(problemes).toEqual([]);
 });
 
-test('religion, corps et bilans', async ({ browser }) => {
+test('religion, poids et bilans', async ({ browser }) => {
   const { page, problemes, contexte } = await commencer(browser);
   const partie = (nom: string) => page.getByRole('group', { name: 'Parties de Religion' }).getByRole('link', { name: nom }).click();
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -170,20 +170,19 @@ test('religion, corps et bilans', async ({ browser }) => {
     await photo(page, 'b12-dons');
   });
 
-  await test.step('corps et bilans', async () => {
-    await aller(page, 'Corps');
+  await test.step('poids et bilans', async () => {
+    await aller(page, 'Sport');
     for (const [n, poids] of [[-20, '71,2'], [-9, '70,6'], [0, '70,1']] as const) {
-      await page.getByLabel('Jour').fill(jour(n));
-      await page.getByRole('button', { name: 'Noter mes mesures' }).click();
+      await page.getByRole('button', { name: 'Ajouter une mesure' }).click();
+      await boite(page).getByLabel('Date').fill(jour(n));
       await boite(page).getByLabel('Poids en kg').fill(poids);
-      if (!n) await boite(page).getByLabel('Sommeil en heures').fill('7,5');
       await enregistrer(page);
     }
-    await expect(region(page, 'Évolution')).toContainText('70,1 kg');
-    await expect(region(page, 'Mesures notées').getByRole('listitem')).toHaveCount(3);
-    await photo(page, 'b14-corps');
+    await expect(region(page, 'Suivi du poids')).toContainText('70,1 kg');
+    await expect(page.getByRole('list', { name: 'Poids notés' }).getByRole('listitem')).toHaveCount(3);
+    await photo(page, 'b14-poids');
     await aller(page, 'Bilans');
-    await expect(page.getByText('7 h 30 en moyenne')).toBeVisible();
+    await expect(region(page, 'Sport et poids')).toContainText('70,1 kg');
     await page.getByRole('button', { name: 'Année' }).click();
     await page.getByLabel('Vos mots sur cette période').fill('Une belle année');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
@@ -196,7 +195,7 @@ test('religion, corps et bilans', async ({ browser }) => {
   });
 
   await test.step('aucun débordement, de 360 à 1440 pixels', async () => {
-    const pages = ['', 'plus', 'salat', 'sport', 'finances', 'calendrier', 'religion', 'religion/memorisation', 'religion/memorisation/104', 'religion/jeunes', 'religion/cours', 'religion/revisions', 'finances/dons', 'famille', 'projets', 'corps', 'bilans', 'recherche', 'reglages'];
+    const pages = ['', 'plus', 'salat', 'sport', 'finances', 'calendrier', 'religion', 'religion/memorisation', 'religion/memorisation/104', 'religion/jeunes', 'religion/cours', 'religion/revisions', 'finances/dons', 'famille', 'projets', 'bilans', 'recherche', 'reglages'];
     for (const width of [360, 820, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const p of pages) {

@@ -11,12 +11,13 @@ import { Barres } from '../graphiques.tsx';
 import { Entete } from '../decor.tsx';
 import { Icone, type NomIcone } from '../icones.tsx';
 import type { Teinte } from '../modules.ts';
-import { dureeSommeil, kilos } from './Corps.tsx';
+import { kilos } from './Poids.tsx';
 import { km } from './Sport.tsx';
 
 const AUCUN = 'Rien de noté';
+const enHeures = (m: number) => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 const THEMES: [string, Teinte, NomIcone, string[]][] = [
-  ['Spiritualité', 'religion', 'livre', ['Prières', 'À la mosquée', 'Coran', 'Jeûnes', 'Dons']], ['Corps et mouvement', 'sport', 'sport', ['Sport', 'Sommeil', 'Poids']],
+  ['Spiritualité', 'religion', 'livre', ['Prières', 'À la mosquée', 'Coran', 'Jeûnes', 'Dons']], ['Sport et poids', 'sport', 'sport', ['Sport', 'Sommeil', 'Poids']],
   ['Argent', 'finances', 'finances', ['Dépenses', 'Revenus', 'Mis de côté']], ['Liens', 'famille', 'famille', ['Proches', 'Idées']],
 ];
 const court = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
@@ -32,17 +33,17 @@ export function Bilans() {
   const lignes: [string, string, string][] = [
     ['Prières', notees ? `${b.prieres.faites} faite${b.prieres.faites > 1 ? 's' : ''}${b.prieres.rattrapees ? `, ${pluriel(b.prieres.rattrapees, 'rattrapée', 'rattrapées')}` : ''}` : AUCUN, b.prieres.sans ? `${pluriel(b.prieres.sans, 'prière non renseignée', 'prières non renseignées')}` : 'Tout est renseigné'],
     ['À la mosquée', b.prieres.mosquee ? pluriel(b.prieres.mosquee, 'prière', 'prières') : AUCUN, 'Déjà comptées dans les prières'],
-    ['Sport', b.sport.activites ? (b.sport.distanceM === null ? pluriel(b.sport.activites, 'activité', 'activités') : km(b.sport.distanceM)) : AUCUN, b.sport.activites ? [b.sport.distanceM !== null && pluriel(b.sport.activites, 'activité', 'activités'), b.sport.dureeS !== null && dureeSommeil(Math.round(b.sport.dureeS / 60)), b.sport.sansDistance > 0 && `${b.sport.sansDistance} sans distance`, b.sport.sansDuree > 0 && `${b.sport.sansDuree} sans durée`].filter(Boolean).join(', ') : ''],
+    ['Sport', b.sport.activites ? (b.sport.distanceM === null ? pluriel(b.sport.activites, 'activité', 'activités') : km(b.sport.distanceM)) : AUCUN, b.sport.activites ? [b.sport.distanceM !== null && pluriel(b.sport.activites, 'activité', 'activités'), b.sport.dureeS !== null && enHeures(Math.round(b.sport.dureeS / 60)), b.sport.sansDistance > 0 && `${b.sport.sansDistance} sans distance`, b.sport.sansDuree > 0 && `${b.sport.sansDuree} sans durée`].filter(Boolean).join(', ') : ''],
     ['Dépenses', b.finances.depense === null ? AUCUN : euros(b.finances.depense), 'Remboursements compris'],
     ['Revenus', b.finances.revenus === null ? AUCUN : euros(b.finances.revenus), ''],
     ['Mis de côté', b.finances.epargne === null ? AUCUN : euros(b.finances.epargne), ''],
     ['Dons', b.finances.dons === null ? AUCUN : euros(b.finances.dons), 'Déjà comptés dans les dépenses'],
-    ['Sommeil', b.corps.sommeil ? `${dureeSommeil(b.corps.sommeil.moyenne)} en moyenne` : AUCUN, b.corps.sommeil ? `Sur ${pluriel(b.corps.sommeil.nuits, 'nuit notée', 'nuits notées')} parmi ${pluriel(b.jours, 'jour', 'jours')}` : ''],
     ['Poids', b.corps.poids ? kilos(b.corps.poids.dernier) : AUCUN, b.corps.poids && b.corps.poids.nombre > 1 ? `${kilos(b.corps.poids.premier)} au début de la période` : ''],
     ['Coran', b.pagesCoran ? `${pluriel(b.pagesCoran, 'page lue', 'pages lues')}` : b.coran ? b.coran.repere : AUCUN, b.pagesCoran ? (b.coran ? `Dernier repère : ${b.coran.repere}` : 'Pages différentes, confirmées dans le lecteur') : b.coran ? 'Dernier repère noté' : ''],
     ['Jeûnes', b.jeunes ? pluriel(b.jeunes, 'jour', 'jours') : AUCUN, ''],
     ['Proches', b.echanges ? pluriel(b.echanges, 'échange', 'échanges') : AUCUN, ''],
-    // Les idées ne se notent plus : la ligne ne paraît que pour une période qui en contient.
+    // Le sommeil et les idées ne se notent plus : leur ligne ne paraît que pour une période qui en contient.
+    ...(b.corps.sommeil ? [['Sommeil', `${enHeures(b.corps.sommeil.moyenne)} en moyenne`, `Sur ${pluriel(b.corps.sommeil.nuits, 'nuit notée', 'nuits notées')} parmi ${pluriel(b.jours, 'jour', 'jours')}`] as [string, string, string]] : []),
     ...(b.idees ? [['Idées', pluriel(b.idees, 'idée notée', 'idées notées'), ''] as [string, string, string]] : []),
   ];
   const nommer = (cle: string) => (periode === 'an' ? dateDe(`${cle}-01`).toLocaleDateString('fr-FR', { month: 'long' }) : periode === 'semaine' ? dateDe(cle).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric' }) : court.format(dateDe(cle)));

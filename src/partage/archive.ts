@@ -1,7 +1,7 @@
-import type { Avancee, DocumentFiche, Etape, Idee, Objectif, Projet } from './types-fiches.ts';
+import type { Avancee, DocumentFiche, Etape, Idee, Mesure, Objectif, Projet } from './types-fiches.ts';
 
 interface Gardee<T> { id: string; champs: T; supprimee: boolean }
-export interface Anciennes { idee: Gardee<Idee>[]; objectif: Gardee<Objectif>[]; avancee: Gardee<Avancee>[]; etape: Gardee<Etape>[]; document: Gardee<DocumentFiche>[]; projet: Gardee<Projet>[] }
+export interface Anciennes { idee: Gardee<Idee>[]; objectif: Gardee<Objectif>[]; avancee: Gardee<Avancee>[]; etape: Gardee<Etape>[]; document: Gardee<DocumentFiche>[]; projet: Gardee<Projet>[]; mesure: Gardee<Mesure>[] }
 
 const SITUATIONS: Record<Objectif['statut'], string> = { actif: 'En cours', pause: 'En pause', atteint: 'Atteint', clos: 'Clos' };
 const HORIZONS: Record<Objectif['horizon'], string> = { 3: '3 mois', 6: '6 mois', 12: '12 mois', libre: 'Libre' };
@@ -9,7 +9,14 @@ const date = (j: string | null | undefined) => (j ? j.slice(0, 10).split('-').re
 const ligne = (nom: string, v: string | null | undefined) => (v ? [`${nom} : ${v}`] : []);
 const corbeille = (f: { supprimee: boolean }) => (f.supprimee ? ' (dans la corbeille)' : '');
 
-/** Idées, objectifs et documents des rubriques retirées, dans un texte lisible partout. Le contenu des fichiers chiffrés n'y est pas. */
+const cm = (mm: number | null | undefined) => (mm == null ? null : `${(mm / 10).toLocaleString('fr-FR')} cm`);
+/** Ce qu'une fiche `mesure` contient en dehors du poids, qui reste suivi dans Sport. */
+export const autresMesures = (m: Mesure): string[] => [
+  ...ligne('Sommeil', m.sommeilMin == null ? null : `${Math.floor(m.sommeilMin / 60)} h ${String(m.sommeilMin % 60).padStart(2, '0')}`), ...ligne('Récupération', m.recuperation && `${m.recuperation} sur 5`),
+  ...ligne('Tour de taille', cm(m.tailleMm)), ...ligne('Hanches', cm(m.hanchesMm)), ...ligne('Poitrine', cm(m.poitrineMm)), ...ligne('Bras', cm(m.brasMm)), ...ligne('Cuisse', cm(m.cuisseMm)), ...ligne('Note', m.note),
+];
+
+/** Idées, objectifs, documents, sommeil et mensurations des rubriques retirées, dans un texte lisible partout. Le contenu des fichiers chiffrés n'y est pas. */
 export function archiver(t: Anciennes): string {
   const bloc = (nom: string, l: string[][]) => (l.length ? [`${nom} (${l.length})`, '', ...l.flatMap((x) => [...x, ''])] : []);
   const parDate = <T extends { creeLe: string }>(l: Gardee<T>[]) => [...l].sort((a, b) => a.champs.creeLe.localeCompare(b.champs.creeLe));
@@ -22,5 +29,6 @@ export function archiver(t: Anciennes): string {
         ...parDate(t.etape).filter((e) => e.champs.parentId === o.id).map((e) => `  Étape : ${e.champs.titre}, ${e.champs.faite ? 'faite' : 'à faire'}${e.champs.jour ? `, ${date(e.champs.jour)}` : ''}${corbeille(e)}`)];
     })),
     ...bloc('DOCUMENTS', parDate(t.document).map((d) => [`- ${d.champs.nom}${corbeille(d)}`, `Fichier : ${d.champs.fichierNom}`, `Catégorie : ${d.champs.categorie}`, ...ligne('Échéance', date(d.champs.echeance)), ...ligne('Projet', t.projet.find((p) => p.id === d.champs.parentId)?.champs.nom), ...ligne('Note', d.champs.note)])),
+    ...bloc('SOMMEIL ET MENSURATIONS', t.mesure.map((m) => ({ jour: m.champs.jour, l: autresMesures(m.champs) })).filter((m) => m.l.length).sort((x, y) => x.jour.localeCompare(y.jour)).map((m) => [`- ${date(m.jour)}`, ...m.l])),
   ].join('\r\n');
 }

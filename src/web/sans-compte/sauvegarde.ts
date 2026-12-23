@@ -100,14 +100,14 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
   return { ajoutees, remplacees };
 }
 
-/** Tableau lisible par Excel. L'apostrophe empêche une saisie d'être prise pour une formule. */
-export async function tableau(b: BaseLocale, type: TypeFiche): Promise<string> {
+/** Tableau lisible par Excel. `seulement` : ces champs, pour les fiches qui les ont tous. L'apostrophe empêche une saisie d'être prise pour une formule. */
+export async function tableau(b: BaseLocale, type: TypeFiche, seulement?: readonly string[]): Promise<string> {
   const cellule = (v: unknown) => {
     const t = v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? 'oui' : 'non') : typeof v === 'object' ? JSON.stringify(v) : String(v);
     return `"${(/^[=+\-@\t\r]/.test(t) && typeof v === 'string' ? `'${t}` : t).replaceAll('"', '""')}"`;
   };
-  const fiches = await b.fiches.where('type').equals(type).toArray();
-  const colonnes = [...new Set(fiches.flatMap((f) => Object.keys(f.champs)))].sort();
+  const fiches = (await b.fiches.where('type').equals(type).toArray()).filter((f) => !seulement || seulement.every((k) => f.champs[k] != null));
+  const colonnes = seulement ?? [...new Set(fiches.flatMap((f) => Object.keys(f.champs)))].sort();
   return '\uFEFF' + [['dansLaCorbeille', ...colonnes], ...fiches.map((f) => [!!f.supprimeLe, ...colonnes.map((k) => f.champs[k])])].map((l) => l.map(cellule).join(';')).join('\r\n');
 }
 
