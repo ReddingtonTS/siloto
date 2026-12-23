@@ -3,11 +3,11 @@ import { local } from '../../base-locale.ts';
 import { saisir } from '../../etat.ts';
 import { Icone } from '../../icones.tsx';
 
-/** Session quittée un instant pour lire un passage, et endroit où en était la lecture du livre. */
-let depart: { session: string; lecture: { id: string; champs: LectureOuvrage } | null } | null = null;
+/** Session ou historique quittés un instant pour lire un passage, et endroit où en était la lecture du livre. */
+let depart: { adresse: string; lecture: { id: string; champs: LectureOuvrage } | null } | null = null;
 
-export async function partirLire(session: string, ouvrage: string) {
-  depart = { session, lecture: null };
+export async function partirLire(adresse: string, ouvrage: string) {
+  depart = { adresse, lecture: null };
   const f = (await local.fiches.where('type').equals('lectureOuvrage').toArray()).filter((x) => !x.supprimeLe && x.champs.ouvrage === ouvrage).sort((a, b) => String(b.champs.luLe).localeCompare(String(a.champs.luLe)))[0];
   if (f && depart) depart.lecture = { id: f.id, champs: f.champs as unknown as LectureOuvrage };
 }
@@ -20,5 +20,5 @@ export function revenir() {
 
 /** Posé par-dessus le lecteur, qui n'est pas modifié. */
 export function RetourRevision() {
-  return depart && <a className="retour-revision" href={`#/religion/revisions/session/${depart.session}`}><Icone nom="avant" taille={18} />Retour à la révision</a>;
+  return depart && <a className="retour-revision" href={depart.adresse}><Icone nom="avant" taille={18} />Retour à la révision</a>;
 }

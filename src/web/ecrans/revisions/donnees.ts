@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { pluriel } from '../../../partage/bilans.ts';
-import { questionsDeDefinition, schemaCarnet, verifierCarnet, type Question } from '../../../partage/revisions.ts';
+import { estExtraite, questionsDeDefinition, schemaCarnet, verifierCarnet, type Question } from '../../../partage/revisions.ts';
 import type { ModeRevision, QuestionDeCote, ReponseRevision, Resultat, SessionRevision } from '../../../partage/types-fiches.ts';
 import { local } from '../../base-locale.ts';
-import { visibles } from '../../composants.tsx';
+import { visibles, type F } from '../../composants.tsx';
 import { saisir, useFiches } from '../../etat.ts';
 import { ErreurOuvrage, reglesDe, useCles, useOuvrage, type OuvragePret } from '../cours/ouvrages.ts';
 
@@ -12,7 +12,7 @@ export const NIVEAUX = ['Facile', 'Intermédiaire', 'Difficile'] as const;
 export const NOMS_RESULTATS: Record<Resultat, string> = { reussie: 'Réussie', partielle: 'En partie', aRevoir: 'À retravailler' };
 
 export function nomDeSession(s: Pick<SessionRevision, 'mode' | 'cible' | 'niveau'>): string {
-  const noms: Record<ModeRevision, string> = { tout: 'Toutes les séances', seance: `Séance ${s.cible ?? ''}`, theme: s.cible ?? 'Un thème', definitions: 'Définitions', ratees: 'Questions à retravailler', travaillees: 'Notions déjà travaillées', cote: 'Questions mises de côté', reprise: s.cible ? `Reprise : ${s.cible}` : 'Reprise des erreurs' };
+  const noms: Record<ModeRevision, string> = { tout: 'Toutes les séances', seance: `Séance ${s.cible ?? ''}`, theme: s.cible ?? 'Un thème', definitions: 'Définitions', ratees: s.cible ? `Reprise : ${s.cible}` : 'Questions à retravailler', travaillees: s.cible ?? 'Notions déjà travaillées', cote: 'Questions mises de côté', reprise: s.cible ? `Reprise : ${s.cible}` : 'Reprise des erreurs' };
   return `${noms[s.mode]}${s.niveau ? `, niveau ${NIVEAUX[s.niveau - 1]!.toLowerCase()}` : ''}`;
 }
 
@@ -60,5 +60,12 @@ export async function importerCarnet(fichier: File, ouvrage: OuvragePret): Promi
 
 /** À l'affichage seulement : un signe double ou un guillemet ne passe pas seul à la ligne. */
 export const insecable = (t: string) => t.replace(/ (?=[:;?!»%])/g, '\u00a0').replace(/« /g, '«\u00a0');
+export const jour = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+export const heure = (d: string) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+export const ACCUEIL = '#/religion/revisions', adresseHistorique = (session: string, place?: number) => `${ACCUEIL}/historique/${session}${place === undefined || place < 0 ? '' : `/${place}`}`;
+export const nomOrigine = (q: Pick<Question, 'genre'>) => (estExtraite(q) ? 'Définition du cours' : 'Question rédigée');
+/** Les réponses d'une session, une seule par question : la dernière. */
+export const reponsesDe = (session: string, reponses: F<ReponseRevision>[]) => [...new Map(reponses.filter((x) => x.champs.sessionId === session).map((x) => [x.champs.question, x])).values()];
+export const compter = (l: F<ReponseRevision>[]) => { const n = (r: Resultat) => l.filter((x) => x.champs.resultat === r).length; return { reussie: n('reussie'), partielle: n('partielle'), aRevoir: n('aRevoir') }; };
 /** Une session sans fin notée, avec au moins une question sans réponse évaluée. */
-export const enCours = (s: { id: string; champs: SessionRevision }, reponses: { champs: ReponseRevision }[]) => !s.champs.finieLe && reponses.filter((x) => x.champs.sessionId === s.id && x.champs.resultat).length < s.champs.questions.length;
+export const enCours = (s: { id: string; champs: SessionRevision }, reponses: F<ReponseRevision>[]) => !s.champs.finieLe && reponsesDe(s.id, reponses).filter((x) => x.champs.resultat).length < s.champs.questions.length;

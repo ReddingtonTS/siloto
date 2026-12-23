@@ -23,3 +23,14 @@ export function poserLivre(page: Page, pdf: Buffer) {
     o.onsuccess = () => { const t = o.result.transaction('ouvrages', 'readwrite'); t.objectStore('ouvrages').put({ cle: 'essai', titre: 'Livre inventé', nomFichier: 'essai.pdf', empreinte, octets: Uint8Array.from(atob(b64!), (c) => c.charCodeAt(0)).buffer, ajouteLe: '2026-01-01T00:00:00.000Z' }); t.oncomplete = () => { o.result.close(); ok(); }; };
   }), [pdf.toString('base64'), createHash('sha256').update(pdf).digest('hex')]);
 }
+
+export const POINT = "Un point inventé pour l'essai.", SENS = 'Explication inventée de ce terme.';
+/** Carnet inventé, écrit pour le livre inventé. */
+export const carnetInvente = (empreinte: string) => ({
+  format: 'siloto-questions', version: 1, edition: 1, empreinte, questions: [
+    { id: 'choix', genre: 'qcm', niveau: 1, notions: ['Salat'], enonce: 'Quels choix sont justes ?', attendu: 'Le premier et le deuxième.', explication: "Explication d'essai.", sources: [{ seance: 1, page: 1, extrait: POINT }], choix: [{ texte: 'Premier choix', juste: true, pourquoi: 'Motif un.' }, { texte: 'Deuxième choix', juste: true, pourquoi: 'Motif deux.' }, { texte: 'Troisième choix', juste: false, pourquoi: 'Motif trois.' }] },
+    { id: 'court', genre: 'courte', niveau: 2, notions: ['Wudu'], enonce: 'Quel mot est attendu ?', attendu: 'Exemple.', explication: "Explication d'essai.", sources: [{ seance: 2, page: 2, extrait: POINT }], accepte: ['exemple'] },
+    { id: 'relie', genre: 'synthese', niveau: 3, notions: ['Sawm'], enonce: 'Que relient ces deux séances ?', attendu: 'Le même point.', explication: "Explication d'essai.", points: ['Point un', 'Point deux'], divergence: 'Les deux séances diffèrent ici.', lecture: 'Rapprochement non écrit.', sources: [{ seance: 1, page: 1, extrait: SENS }, { seance: 2, page: 2, extrait: SENS }] },
+    { id: 'absente', genre: 'qcm', niveau: 3, notions: ['Sawm'], enonce: 'Que dit le livre de ce sujet ?', attendu: 'Cette information ne figure pas dans tes cours.', explication: "Explication d'essai.", absente: true, sources: [{ seance: 2, page: 2, extrait: SENS }], choix: [{ texte: 'Cette information ne figure pas dans tes cours.', juste: true, pourquoi: 'Motif un.' }, { texte: 'Autre réponse', juste: false, pourquoi: 'Motif deux.' }] },
+  ],
+});

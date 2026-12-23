@@ -123,16 +123,20 @@ Version sans compte seulement. Siloto ne rédige aucune question. Elles ont deux
 | `src/partage/revisions.ts` | Schéma du carnet, contrôle des extraits, définitions, correction, tirage, bilan, recherche de passages |
 | `ouvrages.carnet` | Le carnet, rangé avec son livre et compris dans les copies. Une édition plus récente remplace l'ancienne, jamais l'inverse |
 | Fiches `sessionRevision`, `reponseRevision`, `questionDeCote` | Sessions, réponses et questions mises de côté |
-| `src/web/ecrans/revisions/` | Accueil, session, correction et retour depuis le livre |
+| `src/web/ecrans/revisions/` | Accueil, session, consultation, correction et retour depuis le livre |
 
 - Chaque question du carnet cite un ou plusieurs extraits, avec séance et page. Un seul extrait introuvable fait refuser le carnet à l'import. Le contrôle est refait à chaque ouverture : une question non vérifiée n'est jamais posée.
 - Le carnet porte l'empreinte du livre. Il ne contient aucune consigne exécutable : tout est affiché comme du texte.
 - `divergence` : des séances ne disent pas la même chose, aucune n'est choisie. `lecture` : part de la correction qui n'est pas écrite telle quelle. `absente` : le livre ne répond pas.
 - Les choix multiples sont notés par Siloto. Une réponse courte n'est jamais déclarée fausse : les mots attendus sont reconnus, sinon la personne décide. Une réponse rédigée est toujours évaluée par la personne.
 - La progression retient la dernière réponse évaluée de chaque question. Une question non posée n'est ni acquise, ni ratée.
+- Deux origines, toujours nommées à l'écran : `definition` est extraite mot pour mot, tout autre genre est rédigé à partir des séances et n'est jamais présenté comme une citation.
+- « À reprendre » et « Déjà traitées » ne tirent que des questions déjà évaluées (`evaluees`), d'après la dernière réponse.
+- `religion/revisions/historique/<session>/<place>` consulte une session sans rien enregistrer. Une session finie s'ouvre toujours ainsi. Seul « Modifier mon évaluation » écrit, sur la réponse existante : aucune réponse n'est ajoutée, et sa date ne change pas. Si la question a été reposée depuis, la progression suit la réponse la plus récente, et l'écran le dit.
+- Une session compte une seule réponse par question, la dernière (`reponsesDe`).
 - Corriger une question garde son `id`. Un nouvel `id` est une nouvelle question, sans historique.
 
-Essais : `tests/revisions.test.ts` et `e2e/revisions.spec.ts` utilisent un livre et un carnet inventés. `COURS_PDF` et `COURS_CARNET` lancent en plus `e2e/revisions-reel.spec.ts`. Le vrai carnet cite le livre : il ne doit jamais entrer dans le dépôt.
+Essais : `tests/revisions.test.ts`, `e2e/revisions.spec.ts` et `e2e/revisions-reprise.spec.ts` utilisent un livre et un carnet inventés. `COURS_PDF` et `COURS_CARNET` lancent en plus `e2e/revisions-reel.spec.ts`. Le vrai carnet cite le livre : il ne doit jamais entrer dans le dépôt.
 
 Essais : `e2e/livre-cours.spec.ts` imprime un livre inventé. `COURS_PDF=chemin/du/livre.pdf` lance en plus `e2e/livre-reel.spec.ts` sur le vrai livre, qui ne doit jamais entrer dans le dépôt.
 

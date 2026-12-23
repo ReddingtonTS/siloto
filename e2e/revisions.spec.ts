@@ -1,19 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { imprimerLivre, lire, poserLivre } from './livre-invente.ts';
+import { carnetInvente as carnet, imprimerLivre, lire, POINT, poserLivre, SENS } from './livre-invente.ts';
 import { commencer, ouvrir } from './sans-compte.ts';
 
-const POINT = "Un point inventé pour l'essai.", SENS = 'Explication inventée de ce terme.';
-/** Carnet inventé, écrit pour le livre inventé. */
-const carnet = (empreinte: string) => ({
-  format: 'siloto-questions', version: 1, edition: 1, empreinte, questions: [
-    { id: 'choix', genre: 'qcm', niveau: 1, notions: ['Salat'], enonce: 'Quels choix sont justes ?', attendu: 'Le premier et le deuxième.', explication: "Explication d'essai.", sources: [{ seance: 1, page: 1, extrait: POINT }], choix: [{ texte: 'Premier choix', juste: true, pourquoi: 'Motif un.' }, { texte: 'Deuxième choix', juste: true, pourquoi: 'Motif deux.' }, { texte: 'Troisième choix', juste: false, pourquoi: 'Motif trois.' }] },
-    { id: 'court', genre: 'courte', niveau: 2, notions: ['Wudu'], enonce: 'Quel mot est attendu ?', attendu: 'Exemple.', explication: "Explication d'essai.", sources: [{ seance: 2, page: 2, extrait: POINT }], accepte: ['exemple'] },
-    { id: 'relie', genre: 'synthese', niveau: 3, notions: ['Sawm'], enonce: 'Que relient ces deux séances ?', attendu: 'Le même point.', explication: "Explication d'essai.", points: ['Point un', 'Point deux'], divergence: 'Les deux séances diffèrent ici.', lecture: 'Rapprochement non écrit.', sources: [{ seance: 1, page: 1, extrait: SENS }, { seance: 2, page: 2, extrait: SENS }] },
-    { id: 'absente', genre: 'qcm', niveau: 3, notions: ['Sawm'], enonce: 'Que dit le livre de ce sujet ?', attendu: 'Cette information ne figure pas dans tes cours.', explication: "Explication d'essai.", absente: true, sources: [{ seance: 2, page: 2, extrait: SENS }], choix: [{ texte: 'Cette information ne figure pas dans tes cours.', juste: true, pourquoi: 'Motif un.' }, { texte: 'Autre réponse', juste: false, pourquoi: 'Motif deux.' }] },
-  ],
-});
 type Reponse = { type: string; supprimeLe: string | null; champs: { question: string; resultat: string | null; reponse: string | null } };
 
 test('révisions : carnet contrôlé, session, correction, résultat, reprise, historique, hors ligne et copie', async ({ browser }) => {
@@ -46,8 +36,8 @@ test('révisions : carnet contrôlé, session, correction, résultat, reprise, h
 
   // Chaque réglage restreint les questions, et le dit quand il n'en reste aucune.
   const etat = preparer.getByRole('status');
-  await preparer.getByRole('button', { name: 'À retravailler' }).click();
-  await expect(etat).toHaveText('Aucune question à retravailler pour le moment.');
+  await preparer.getByRole('button', { name: /^À reprendre/ }).click();
+  await expect(etat).toHaveText('Aucune question « À retravailler et en partie » pour le moment.');
   await preparer.getByRole('button', { name: 'Une séance' }).click();
   await expect(preparer.getByRole('button', { name: 'Commencer' })).toBeDisabled();
   await preparer.getByRole('combobox', { name: 'Séance' }).selectOption('3');
@@ -125,7 +115,7 @@ test('révisions : carnet contrôlé, session, correction, résultat, reprise, h
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.reload();
   await contexte.setOffline(true);
-  await page.getByRole('link', { name: 'Retour aux révisions' }).click();
+  await page.getByRole('link', { name: 'Retour aux révisions' }).first().click();
   await page.reload();
   const chiffre = (nom: string, p = page) => p.locator('.legende-revision div').filter({ hasText: nom }).locator('dd');
   for (const [nom, n] of [['Réussies', 4], ['En partie', 1], ['À retravailler', 1], ['Pas encore posées', 1]] as const) await expect(chiffre(nom)).toHaveText(String(n));

@@ -111,7 +111,7 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
   useEffect(() => {
     // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.
     scrollTo(0, 0);
-  }, [page, seance, dons, revision]);
+  }, [page, seance, dons, revision?.id]);
   const ecran = () => {
     switch (page) {
       case 'salat': return <Salat />;
@@ -130,7 +130,7 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
   };
   if (page === 'lire') return <div className="cadre" data-m="religion"><Suspense fallback={null}><Lecteur adresse={detail} /></Suspense></div>;
   if (livre) return <div className="cadre livre-ouvert" data-m="religion"><Suspense fallback={null}><LecteurCours key={livre.cle} cle={livre.cle} page={livre.page} haut={livre.haut} /></Suspense><RetourRevision /></div>;
-  if (revision) return <div className="cadre session-ouverte" data-m="religion"><Suspense fallback={null}><SessionRevision key={revision} id={revision} /></Suspense></div>;
+  if (revision) return <div className="cadre session-ouverte" data-m="religion"><Suspense fallback={null}><SessionRevision key={revision.id} {...revision} /></Suspense></div>;
   if (seance) return <div className="cadre immersif" data-m="religion"><Memorisation /></div>;
   return (
     <div className="cadre" data-m={moduleDe(page).teinte}>

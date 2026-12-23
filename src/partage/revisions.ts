@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { divergences, plat, type IndexOuvrage, type Lieu, type RegleDivergence, type Seance } from './ouvrage.ts';
 import { themesDes } from './themes-cours.ts';
-import type { ReponseRevision, Resultat } from './types-fiches.ts';
+import { RESULTATS, type ReponseRevision, type Resultat } from './types-fiches.ts';
 
 /**
  * Questions de révision d'un ouvrage. Deux origines, et aucune autre : les définitions du livre, reprises mot pour mot, et un carnet importé à côté du livre.
@@ -129,11 +129,12 @@ export function aRetravailler(questions: readonly Question[], dernier: Map<strin
   for (const q of questions) { const x = dernier.get(q.id)?.resultat; if (x && x !== 'reussie') for (const n of q.notions) { const k = mots(n), e = r.get(k) ?? { nom: n, questions: [] }; e.questions.push(q); r.set(k, e); } }
   return [...r.values()].sort((a, b) => b.questions.length - a.questions.length || a.nom.localeCompare(b.nom, 'fr'));
 }
-/** Questions sur une notion déjà rencontrée en révision. */
-export function dejaTravaillees(questions: readonly Question[], reponses: readonly Reponse[]): Question[] {
-  const vues = new Set(reponses.filter((r) => r.resultat).flatMap((r) => r.notions.map(mots)));
-  return questions.filter((q) => q.notions.some((n) => vues.has(mots(n))));
+/** Questions dont la dernière évaluation est l'une de celles demandées. Une question jamais posée n'y est jamais. */
+export function evaluees(questions: readonly Question[], dernier: Map<string, Reponse>, voulues: readonly Resultat[] = RESULTATS): Question[] {
+  return questions.filter((q) => { const r = dernier.get(q.id)?.resultat; return !!r && voulues.includes(r); });
 }
+/** Deux origines : une définition reprise mot pour mot du livre, ou une question rédigée à partir des séances. */
+export const estExtraite = (q: Pick<Question, 'genre'>) => q.genre === 'definition';
 
 const melanger = <T,>(l: readonly T[], alea: () => number) => { const r = [...l]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(alea() * (i + 1)); [r[i], r[j]] = [r[j]!, r[i]!]; } return r; };
 /** Tire `n` questions : d'abord les moins posées, en alternant les formats, puis de la plus facile à la plus difficile. */

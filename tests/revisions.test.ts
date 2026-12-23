@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { indexer, type Fragment, type PageLue } from '../src/partage/ouvrage.ts';
-import { aRetravailler, bilan, correspond, dejaTravaillees, derniers, interroger, noterChoix, ordreDesChoix, questionsDeDefinition, schemaCarnet, tirer, verifierCarnet, type Carnet } from '../src/partage/revisions.ts';
+import { aRetravailler, bilan, correspond, derniers, estExtraite, evaluees, interroger, noterChoix, ordreDesChoix, questionsDeDefinition, schemaCarnet, tirer, verifierCarnet, type Carnet } from '../src/partage/revisions.ts';
 import { verifierFiche, type ReponseRevision } from '../src/partage/types-fiches.ts';
 import { BaseLocale } from '../src/web/base-locale.ts';
 import { creerCopie, empreinte, reprendreCopie } from '../src/web/sans-compte/sauvegarde.ts';
@@ -59,7 +59,14 @@ describe('questions de révision', () => {
     expect(bilan(questions, derniers(l))).toEqual({ total: 3, posees: 1, reussie: 1, partielle: 0, aRevoir: 0, jamais: 2 });
     expect(aRetravailler(questions, derniers(l))).toEqual([]);
     expect(aRetravailler(questions, derniers([...l, rep('c', 'partielle', '2026-01-04')])).map((n) => [n.nom, n.questions.length])).toEqual([['Wudu', 1]]);
-    expect(dejaTravaillees(questions, l).map((q) => q.id)).toEqual(['a', 'c']);
+    // Une question jamais posée ne se mêle jamais à une reprise, même sur une notion déjà vue.
+    const vus = derniers([...l, rep('c', 'partielle', '2026-01-04')]), ids = (r?: ('reussie' | 'partielle' | 'aRevoir')[]) => evaluees(questions, vus, r).map((q) => q.id);
+    expect([ids(), ids(['aRevoir']), ids(['partielle']), ids(['aRevoir', 'partielle']), ids([])]).toEqual([['a', 'c'], [], ['c'], ['c'], []]);
+    // Changer l'évaluation d'une réponse change le bilan, pas le nombre de réponses.
+    const avant = [rep('a', 'aRevoir', '2026-01-01'), rep('b', null, '2026-01-02')], apres = avant.map((x) => (x.question === 'a' ? { ...x, resultat: 'reussie' as const } : x));
+    expect([avant, apres].map((x) => { const b = bilan(questions, derniers(x)); return [b.posees, b.reussie, b.aRevoir, b.jamais]; })).toEqual([[1, 0, 1, 2], [1, 1, 0, 2]]);
+    expect(questions.some(estExtraite)).toBe(false);
+    expect(questionsDeDefinition(index).every(estExtraite)).toBe(true);
   });
   it("tire d'abord les questions les moins posées, sans doublon, de la plus facile à la plus difficile", () => {
     const { questions } = verifierCarnet(index, bon);

@@ -86,6 +86,26 @@ test('le vrai livre : carnet vérifié, session, divergence, absence, passage, h
     await page.getByRole('region', { name: 'Votre progression' }).scrollIntoViewIfNeeded();
     await page.getByRole('region', { name: 'Votre progression' }).evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 70));
     await photo(page, `rev-progression-${nom}`);
+    // Reprise, questions traitées, bas de page, puis une ancienne session et son évaluation.
+    const cadrer = (nomRegion: string) => page.getByRole('region', { name: nomRegion }).evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 70));
+    await expect(preparer).toContainText('186 définitions extraites du cours et 151 questions rédigées');
+    await preparer.getByRole('button', { name: /^À reprendre/ }).click();
+    await preparer.getByText('Votre dernière évaluation').evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 190));
+    await photo(page, `rev-reprise-${nom}`);
+    await cadrer('Questions déjà traitées');
+    await photo(page, `rev-traitees-${nom}`);
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await photo(page, `rev-bas-${nom}`);
+    await page.getByRole('region', { name: 'Questions déjà traitées' }).getByRole('link', { name: /tayammum/ }).click();
+    const ancienne = page.getByRole('region', { name: 'Questions de la session' });
+    await expect(ancienne).toContainText('Vos cours ne disent pas tous la même chose');
+    await expect(ancienne.getByRole('link', { name: /^Séance 2[68], page/ })).toHaveCount(2);
+    await photo(page, `rev-historique-${nom}`);
+    await ancienne.getByRole('button', { name: 'Modifier mon évaluation' }).click();
+    await ancienne.getByRole('button', { name: 'Modifier mon évaluation' }).or(ancienne.getByRole('button', { name: 'Annuler' })).evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY - 160));
+    await photo(page, `rev-evaluation-${nom}`);
+    expect(await large(page), nom).toBe(true);
+    await page.goto('./#/religion/revisions');
     expect(await large(page), nom).toBe(true);
   }
   // Chaque lien du carnet mène à la page annoncée : contrôlé pour tous les extraits par le module, et ici pour quelques-uns à l'écran.
