@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
-import { indexer, VERSION_INDEX, type IndexOuvrage, type Lieu } from '../../../partage/ouvrage.ts';
+import { divergences, indexer, VERSION_INDEX, type Divergence, type IndexOuvrage, type Lieu, type RegleDivergence } from '../../../partage/ouvrage.ts';
 import type { LectureOuvrage } from '../../../partage/types-fiches.ts';
 import { local, type OuvrageLocal } from '../../base-locale.ts';
 import { visibles } from '../../composants.tsx';
@@ -11,7 +11,12 @@ import { empreinte } from '../../sans-compte/sauvegarde.ts';
  * Livres reconnus par Siloto. Le site est public et ces livres sont personnels : le code n'en garde que l'empreinte, jamais le contenu.
  * Un nouveau livre s'ajoute ici.
  */
-const CATALOGUE = [{ cle: 'sciences-islamiques', empreinte: '2766943bcd2d488683c4d80f0846a5d5ed7f3648b761361fe38f0db3128b5064', pages: 80, seances: 29 }];
+const CATALOGUE: { cle: string; empreinte: string; pages: number; seances: number; divergences: RegleDivergence[] }[] = [{
+  cle: 'sciences-islamiques', empreinte: '2766943bcd2d488683c4d80f0846a5d5ed7f3648b761361fe38f0db3128b5064', pages: 80, seances: 29,
+  // Signalé à la demande de la personne. Les deux passages restent tels quels et aucun n'est préféré.
+  divergences: [{ sur: 'le volume des deux qullahs', seances: [21, 25], terme: /\bqulla/, indication: /\blitres?\b|\d l\b/ }],
+}];
+export const divergencesDe = (cle: string, index: IndexOuvrage): Divergence[] => divergences(index, CATALOGUE.find((o) => o.cle === cle)?.divergences ?? []);
 
 /** Message destiné à la personne. */
 export class ErreurOuvrage extends Error {}

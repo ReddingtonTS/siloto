@@ -1,11 +1,11 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { seanceA, type Lieu } from '../../../partage/ouvrage.ts';
+import { seanceA, type Divergence, type Lieu } from '../../../partage/ouvrage.ts';
 import { Boite } from '../../composants.tsx';
 import { saisir } from '../../etat.ts';
 import { Icone } from '../../icones.tsx';
 import { telecharger } from './Bibliotheque.tsx';
-import { Explorer, type Onglet } from './Explorer.tsx';
-import { useOuvrage, useReprise, type OuvragePret } from './ouvrages.ts';
+import { AvisDivergence, Explorer, type Onglet } from './Explorer.tsx';
+import { divergencesDe, useOuvrage, useReprise, type OuvragePret } from './ouvrages.ts';
 import { ouvrirPdf, TextLayer, type PDFDocumentProxy } from './pdf.ts';
 
 const LARGE = matchMedia('(min-width: 760px) and (min-height: 480px)');
@@ -26,7 +26,8 @@ const borner = (l: Lieu, pages: number): Lieu => ({ page: Math.min(pages, Math.m
 function Pages({ ouvrage, idReprise, depart, demande }: { ouvrage: OuvragePret; idReprise: string | undefined; depart: Lieu; demande: Lieu | null }) {
   const { index, cle } = ouvrage, total = index.formats.length, large = useSyncExternalStore(surLargeur, () => LARGE.matches);
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null), [erreur, setErreur] = useState(''), [place, setPlace] = useState(0), [niveau, setNiveau] = useState(large ? 0 : 1);
-  const [ici, setIci] = useState<Lieu>(() => borner(demande ?? depart, total)), [repere, setRepere] = useState<Lieu | null>(demande), [boite, setBoite] = useState<Onglet | null>(null);
+  const [ici, setIci] = useState<Lieu>(() => borner(demande ?? depart, total)), [repere, setRepere] = useState<Lieu | null>(demande), [boite, setBoite] = useState<Onglet | null>(null), [avis, setAvis] = useState<Divergence | null>(null);
+  const signales = useMemo(() => divergencesDe(cle, index), [cle, index]);
   const zone = useRef<HTMLDivElement>(null), position = useRef(ici), id = useRef(idReprise ?? crypto.randomUUID()), attente = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -75,6 +76,7 @@ function Pages({ ouvrage, idReprise, depart, demande }: { ouvrage: OuvragePret; 
   const aller = (l: Lieu, montrer = true) => {
     const b = borner(l, total);
     setBoite(null);
+    setAvis(null);
     setRepere(montrer ? b : null);
     bouger(b);
     placer(b);
@@ -127,6 +129,8 @@ function Pages({ ouvrage, idReprise, depart, demande }: { ouvrage: OuvragePret; 
           <div style={{ height: `calc(${fin}px + 80dvh)`, width: coque }}>{index.formats.map((_, i) => (
             <div key={i} className="page-livre" data-page={i + 1} style={{ top: debuts[i], width: coque, height: hauteurs[i] }}>
               {pdf && place > 0 && Math.abs(i + 1 - ici.page) <= 2 && <Page pdf={pdf} n={i + 1} largeur={largeur} hauteur={hauteurs[i]!} decalage={(coque - largeur) / 2} />}
+              {/* Posé dans la marge, par-dessus la page affichée : le PDF n'est pas touché. */}
+              {signales.flatMap((d) => d.passages.filter((p) => p.page === i + 1).map((p) => <button key={`${d.sur}-${p.haut}`} type="button" className="marque-livre" style={{ top: `${p.haut * 100}%`, left: (coque - largeur) / 2 + largeur * 0.9 }} aria-label={`Divergence entre les séances ${d.seances.join(' et ')}`} onClick={() => setAvis(d)}><Icone nom="info" taille={15} /></button>))}
               {repere?.page === i + 1 && <span className="repere-livre" style={{ top: `${repere.haut * 100}%` }} />}
             </div>
           ))}</div>
@@ -138,6 +142,7 @@ function Pages({ ouvrage, idReprise, depart, demande }: { ouvrage: OuvragePret; 
         </nav>
         {!large && <nav className="outils-livre" aria-label="Outils de lecture">{([['sommaire', 'Sommaire', 'liste'], ['themes', 'Thèmes', 'couches'], ['definitions', 'Définitions', 'papier'], ['recherche', 'Recherche', 'recherche']] as const).map(([k, t, i]) => <button key={k} type="button" onClick={() => setBoite(k)}><Icone nom={i} taille={21} />{t}</button>)}</nav>}
       </div>
+      {avis && <Boite titre="Divergence dans le livre" fermer={() => setAvis(null)}><AvisDivergence d={avis} index={index} cle={cle} aller={aller} /><p className="discret">Les deux passages sont conservés tels quels. Siloto n'en choisit aucun.</p></Boite>}
       {boite && !large && <Boite titre="Parcourir le livre" fermer={() => setBoite(null)}>{explorer(boite)}</Boite>}
     </main>
   );

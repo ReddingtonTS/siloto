@@ -34,7 +34,7 @@
 
 - Le PDF reste sur l'appareil, dans la base locale, comme les autres saisies : lisible par qui ouvre Siloto sur cet appareil, jamais envoyé.
 - Son empreinte est contrôlée à l'import, à l'ouverture, au téléchargement et à la reprise d'une copie.
-- Il part chiffré dans les copies de sauvegarde. « Effacer Siloto de cet appareil » l'efface aussi.
+- Il part chiffré, avec son index, dans les copies de sauvegarde. « Effacer Siloto de cet appareil » l'efface aussi.
 - Seule son empreinte est publique. Elle ne permet pas de retrouver le contenu.
 
 ## Documents conservés, dans la version sans compte

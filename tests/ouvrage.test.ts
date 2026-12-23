@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { chercher, indexer, notionsReunies, seanceA, type Fragment, type PageLue } from '../src/partage/ouvrage.ts';
+import { chercher, divergences, fusionner, indexer, notionsReunies, seanceA, type Fragment, type PageLue } from '../src/partage/ouvrage.ts';
 import { classer } from '../src/partage/themes-cours.ts';
 import { BaseLocale, viderAppareil } from '../src/web/base-locale.ts';
 import { creerCopie, empreinte, reprendreCopie } from '../src/web/sans-compte/sauvegarde.ts';
@@ -16,7 +16,7 @@ const LIVRE = [
     f('Définitions', 370, 11.9), f('Wudu', 350, 9.9, 66), f('Petites ablutions.', 350, 9.9, 150), f("L'intention", 324, 9.9, 66), f('(niyyah)', 308, 9.9, 66), f('Dans le cœur.', 324, 9.9, 150),
     f('Une ligne coupée en deux', 24)),
   // Même ligne, écrite de nouveau en haut de la page suivante.
-  page(f('ne p', 24 + H * 0.9332), f('suite du texte sans rapport.', 780),
+  page(f('Une ligne  cou ée, en', 24 + H * 0.9332), f('suite du texte sans rapport.', 780),
     f('Chapitre 2. Séance 2 — Report du cours de Fiqh', 700, 16.2), f('Récapitulatif', 660, 11.9), f('Nouvel horaire', 640), f('- Un autre jour.', 624)),
   page(f('Glossaire', 780, 16.2), f('Wudu', 750, 9.9, 66), f('Petites ablutions.', 750, 9.9, 150), f('Index', 700, 16.2), f('ablutions : ch. 1', 680), f('Wudu : ch. 1,', 664), f('2', 648), f('wudu : ch. 1', 680, 10.6, 303), f('sans chapitre', 664, 10.6, 303)),
 ];
@@ -32,11 +32,13 @@ describe("index d'un livre de cours", () => {
     expect(s.definitions.map((d) => [d.terme, d.texte, d.page])).toEqual([['Wudu', 'Petites ablutions.', 1], ["L'intention (niyyah)", 'Dans le cœur.', 1]]);
     expect(index.annexes.map((a) => a.nom)).toEqual(['Glossaire', 'Index']);
   });
-  it("écarte l'en-tête, le pied et la moitié illisible d'une ligne coupée, et signale les doutes", () => {
-    expect(index.textes[0]!.map((l) => l.t)).toContain('Une ligne coupée en deux');
+  it("écarte l'en-tête et le pied, réunit une ligne coupée, et signale les doutes", () => {
+    // La moitié du haut avait perdu des lettres, celle du bas une virgule : la ligne est entière, une seule fois.
+    expect(index.textes[0]!.map((l) => l.t)).toContain('Une ligne coupée, en deux');
+    expect(chercher(index, 'coupee en deux')).toHaveLength(1);
     expect(index.textes[1]![0]!.t).toBe('suite du texte sans rapport.');
     expect(index.textes.flat().some((l) => /exemple\.test|10:00/.test(l.t))).toBe(false);
-    expect(index.signalements.join('\n')).toMatch(/1 lignes? /);
+    expect(index.signalements.join('\n')).toContain('1 ligne est coupée');
     expect(index.signalements.join('\n')).toContain('« sans chapitre »');
   });
   it("suit l'index imprimé sans inventer d'endroit", () => {
@@ -48,6 +50,17 @@ describe("index d'un livre de cours", () => {
     expect(chercher(index, 'resume invente')[0]).toMatchObject({ page: 1, mot: 'résumé inventé' });
     expect(chercher(index, 'blutions')).toEqual([]);
     expect(chercher(index, 'a')).toEqual([]);
+  });
+  it("réunit deux moitiés sans perdre ni inventer un signe, ni une espace", () => {
+    expect(fusionner("tiré d'un cas similaire (exemple prise en", 'tiré d un cas similaire (exemple, prise en')).toEqual({ texte: "tiré d'un cas similaire (exemple, prise en", ajouts: ',' });
+    expect(fusionner('mot du bas Ceux-ci', 'mot du bas. Ceux ci').texte).toBe('mot du bas. Ceux-ci');
+    expect(fusionner("L'eau : ch. 13, 14", "L eau ch 13 14")).toEqual({ texte: "L'eau : ch. 13, 14", ajouts: '' });
+    expect(fusionner('abc', 'abd').ajouts).toBe('d');
+  });
+  it('mène aux deux passages qui divergent, sans en choisir un', () => {
+    const regle = { sur: 'un essai', seances: [1, 2] as [number, number], terme: /x/, indication: /un point|autre jour/ };
+    expect(divergences(index, [regle])[0]?.passages.map((p) => p.n)).toEqual([1, 2]);
+    expect(divergences(index, [{ ...regle, indication: /un point/ }])).toEqual([]);
   });
   it('sait dans quelle séance on se trouve', () => {
     expect(seanceA(index, { page: 1, haut: 0.9 })?.n).toBe(1);
@@ -74,9 +87,17 @@ describe('livre gardé sur l’appareil', () => {
     await reprendreCopie(b, copie, 'une phrase secrète');
     const recu = (await b.ouvrages.get('essai'))!;
     expect(await empreinte(recu.octets)).toBe((await livre()).empreinte);
-    expect(recu.index).toBeUndefined();
+    expect(recu.index).toEqual(index);
     await viderAppareil(b, true);
     expect(await b.ouvrages.count()).toBe(0);
+  });
+  it("laisse de côté un index ancien ou abîmé : il sera refait à partir du livre", async () => {
+    for (const [nom, mauvais] of [['vieux', { ...index, version: 0 }], ['abime', { ...index, seances: 'x' }]] as const) {
+      const a = new BaseLocale(`livre-a-${nom}`), b = new BaseLocale(`livre-b-${nom}`);
+      await a.ouvrages.put({ ...(await livre()), index: mauvais as unknown as typeof index });
+      await reprendreCopie(b, await creerCopie(a, 'phrase'), 'phrase');
+      expect((await b.ouvrages.get('essai'))!.index).toBeUndefined();
+    }
   });
   it('refuse toute la copie si un livre a changé', async () => {
     const a = new BaseLocale('livre-c'), b = new BaseLocale('livre-d');

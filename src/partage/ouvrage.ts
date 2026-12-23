@@ -3,6 +3,8 @@
  * d'où cela vient. Le PDF n'est jamais modifié ni remplacé : il fait foi.
  */
 
+import { pluriel } from './bilans.ts';
+
 /** Morceau de texte tel que le PDF le pose. `y` part du bas de la page. `corps` : taille du caractère. */
 export interface Fragment { texte: string; x: number; y: number; corps: number; largeur: number; fin: boolean }
 export interface PageLue { largeur: number; hauteur: number; fragments: Fragment[] }
@@ -29,7 +31,7 @@ export interface IndexOuvrage {
 export interface LigneTexte { t: string; haut: number }
 
 /** À augmenter quand l'extraction change : l'index gardé sur l'appareil est alors refait à partir du PDF. */
-export const VERSION_INDEX = 1;
+export const VERSION_INDEX = 2;
 
 export const plat = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[ʼ’‘`´]/g, "'").toLowerCase();
 const serre = (t: string) => t.replace(/\s+/g, ' ').trim();
@@ -54,7 +56,7 @@ function lignesDe({ hauteur, fragments }: PageLue, page: number): Ligne[] {
   for (const f of fragments) {
     const haut = 1 - f.y / hauteur;
     if (!f.texte.trim()) { if (ouverte && f.texte && f.x >= droite - 1) ouverte.t += ' '; if (f.fin) ouverte = null; continue; }
-    if (f.corps < 8.3 && (haut < TETE || haut > 1 - PIED)) { ouverte = null; continue; }
+    if (horsCorps(f, hauteur)) { ouverte = null; continue; }
     // Dans un tableau, la définition commence une nouvelle ligne à côté de son terme.
     const cellule = proche(f.corps, TABLEAU) && f.x > 75;
     if (ouverte && Math.abs(ouverte.y - f.y) < 2 && ouverte.cellule === (ouverte.cellule || (proche(f.corps, TABLEAU) && f.x - droite > 6 && f.x > 75))) ouverte.t += f.texte;
@@ -69,19 +71,53 @@ function lignesDe({ hauteur, fragments }: PageLue, page: number): Ligne[] {
 /** Part de la hauteur de page qui sépare les deux moitiés d'une même ligne coupée par l'impression. */
 const COUPE = [0.9327, 0.9338] as const;
 
-/** L'impression coupe parfois une ligne en deux : elle est alors écrite en bas d'une page et en haut de la suivante. La moitié la plus lisible est gardée. */
-function reunir(parPage: Ligne[][], hauteurs: number[]) {
-  const lettresDe = (l: Ligne[]) => l.reduce((n, x) => n + x.t.replace(/\s/g, '').length, 0), pages: number[] = [];
-  for (let i = 1; i < parPage.length; i++) {
-    const a = parPage[i - 1]!, b = parPage[i]!;
-    if (!a.length || !b.length) continue;
-    const bas = Math.min(...a.map((l) => l.y)), haut = Math.max(...b.map((l) => l.y)), part = (haut - bas) / hauteurs[i]!;
-    if (part < COUPE[0] || part > COUPE[1]) continue;
-    const enBas = a.filter((l) => l.y - bas < 1), enHaut = b.filter((l) => haut - l.y < 1), garderHaut = lettresDe(enHaut) >= lettresDe(enBas);
-    if (garderHaut) parPage[i - 1] = a.filter((l) => !enBas.includes(l)); else parPage[i] = b.filter((l) => !enHaut.includes(l));
-    pages.push(i);
+/**
+ * Réunit les deux moitiés d'une ligne. Chacune a perdu les signes qui tombaient de l'autre côté de la coupe (« l'eau, » et « l eau »),
+ * mais les garde dans le même ordre : la plus courte suite qui contient les deux est la ligne entière. `ajouts` : ce que la moitié la plus complète n'avait pas.
+ */
+export function fusionner(complete: string, autre: string): { texte: string; ajouts: string } {
+  const lire = (t: string) => { const c: string[] = [], espace: boolean[] = []; let e = false; for (const x of t.trim()) if (/\s/.test(x)) e = true; else { c.push(x); espace.push(e); e = false; } return { c, espace }; };
+  const a = lire(complete), b = lire(autre), n = a.c.length, m = b.c.length;
+  const commun = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) commun[i]![j] = a.c[i] === b.c[j] ? 1 + commun[i + 1]![j + 1]! : Math.max(commun[i + 1]![j]!, commun[i]![j + 1]!);
+  const suite: { x: string; i: number; j: number }[] = [];
+  for (let i = 0, j = 0; i < n || j < m;) {
+    if (i < n && j < m && a.c[i] === b.c[j] && commun[i]![j] === 1 + commun[i + 1]![j + 1]!) suite.push({ x: a.c[i]!, i: i++, j: j++ });
+    else if (j < m && (i === n || commun[i]![j + 1]! >= commun[i + 1]![j]!)) suite.push({ x: b.c[j]!, i: -1, j: j++ });
+    else suite.push({ x: a.c[i]!, i: i++, j: -1 });
   }
-  return pages;
+  let texte = '';
+  suite.forEach((s, k) => {
+    const p = suite[k - 1];
+    // Une espace n'est sûre que dans une moitié où les deux signes se suivent : ailleurs, elle peut n'être qu'un signe perdu.
+    const espace = !p ? false : p.i >= 0 && s.i === p.i + 1 ? a.espace[s.i]! : p.j >= 0 && s.j === p.j + 1 ? b.espace[s.j]! : false;
+    texte += (espace ? ' ' : '') + s.x;
+  });
+  return { texte, ajouts: suite.filter((s) => s.i < 0).map((s) => s.x).join('') };
+}
+
+const horsCorps = (f: Fragment, hauteur: number) => { const haut = 1 - f.y / hauteur; return f.corps < 8.3 && (haut < TETE || haut > 1 - PIED); };
+/** L'impression coupe parfois une ligne en deux : elle est alors écrite en bas d'une page et en haut de la suivante. Rend une copie des pages où chacune est entière, une seule fois, du côté le plus lisible. */
+function reconstituer(pages: PageLue[]): { pages: PageLue[]; coupees: number; incertaines: number[] } {
+  const r = pages.map((p) => ({ ...p })), incertaines: number[] = [];
+  let coupees = 0;
+  for (let i = 1; i < r.length; i++) {
+    const a = r[i - 1]!, b = r[i]!, corps = (p: PageLue) => p.fragments.filter((f) => f.texte.trim() && !horsCorps(f, p.hauteur)), ca = corps(a), cb = corps(b);
+    if (!ca.length || !cb.length) continue;
+    const bas = Math.min(...ca.map((f) => f.y)), haut = Math.max(...cb.map((f) => f.y)), part = (haut - bas) / b.hauteur;
+    if (part < COUPE[0] || part > COUPE[1]) continue;
+    coupees++;
+    const enBas = ca.filter((f) => f.y - bas < 1), enHaut = cb.filter((f) => haut - f.y < 1), compte = (l: Fragment[]) => l.reduce((n, f) => n + f.texte.replace(/\s/g, '').length, 0);
+    const gardeHaut = compte(enHaut) >= compte(enBas), garde = gardeHaut ? enHaut : enBas, autre = [...(gardeHaut ? enBas : enHaut)].sort((x, y) => x.x - y.x);
+    // Chaque morceau va avec la colonne sous laquelle il tombe : terme ou définition, colonne de gauche ou de droite.
+    const parts = new Map<Fragment, string[]>(garde.map((f) => [f, []]));
+    for (const f of autre) parts.get([...garde].sort((x, y) => x.x - y.x).findLast((g) => g.x <= f.x + 1) ?? garde[0]!)!.push(f.texte);
+    const nouveaux = new Map(garde.map((g) => { const { texte, ajouts } = fusionner(g.texte, parts.get(g)!.join(' ')); if (/[\p{L}\p{N}]/u.test(ajouts)) incertaines.push(i, i + 1); return [g, { ...g, texte }]; }));
+    const ote = new Set(autre), [cote, reste] = gardeHaut ? [b, a] : [a, b];
+    cote.fragments = cote.fragments.map((f) => nouveaux.get(f) ?? f);
+    reste.fragments = reste.fragments.filter((f) => !ote.has(f));
+  }
+  return { pages: r, coupees, incertaines: [...new Set(incertaines)] };
 }
 
 const FIN_ENTREE = /^(.*?)\s*:\s*ch\.?\s*(\d+(?:\s*,\s*\d+)*)$/;
@@ -124,9 +160,9 @@ function intitule(t: string, listeEnsuite: boolean): string | null {
 }
 
 export function indexer(pages: PageLue[]): IndexOuvrage {
-  const parPage = pages.map((p, i) => lignesDe(p, i + 1)), signalements: string[] = [];
-  const coupees = reunir(parPage, pages.map((p) => p.hauteur));
-  if (coupees.length) signalements.push(`${coupees.length} lignes sont coupées entre deux pages dans le PDF. L'index garde la moitié la plus lisible.`);
+  const entieres = reconstituer(pages), parPage = entieres.pages.map((p, i) => lignesDe(p, i + 1)), signalements: string[] = [];
+  if (entieres.coupees) signalements.push(`${pluriel(entieres.coupees, 'ligne est coupée', 'lignes sont coupées')} entre deux pages dans le PDF. Leurs deux moitiés sont réunies dans la recherche et le sommaire. Le PDF reste tel quel.`);
+  if (entieres.incertaines.length) signalements.push(`Lignes coupées à vérifier dans le PDF, pages ${entieres.incertaines.join(', ')} : leurs deux moitiés ne concordent pas entièrement.`);
   for (const p of parPage) p.forEach((l, i) => { l.ecart = i ? p[i - 1]!.y - l.y : 0; });
   const lignes = parPage.flat(), lieu = (l: Ligne): Lieu => ({ page: l.page, haut: Math.round(l.haut * 1000) / 1000 });
 
@@ -238,4 +274,14 @@ export function chercher(index: IndexOuvrage, demande: string): Trouvaille[] {
     }
   });
   return r;
+}
+
+/** Deux séances qui ne disent pas la même chose. Siloto ne choisit pas et ne corrige rien : il mène aux deux passages. `terme` : mot concerné. `indication` : ce qui diffère. */
+export interface RegleDivergence { sur: string; seances: [number, number]; terme: RegExp; indication: RegExp }
+export interface Divergence { sur: string; seances: [number, number]; terme: RegExp; passages: ({ n: number } & Lieu)[] }
+export function divergences(index: IndexOuvrage, regles: readonly RegleDivergence[]): Divergence[] {
+  return regles.flatMap(({ sur, seances, terme, indication }) => {
+    const passages = index.textes.flatMap((lignes, p) => lignes.flatMap((l) => { const lieu = { page: p + 1, haut: l.haut }, n = seanceA(index, lieu)?.n; return n && seances.includes(n) && indication.test(plat(l.t)) ? [{ n, ...lieu }] : []; }));
+    return seances.every((n) => passages.some((p) => p.n === n)) ? [{ sur, seances, terme, passages }] : [];
+  });
 }

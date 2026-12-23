@@ -105,10 +105,12 @@ Version sans compte seulement. Le dépôt et le site sont publics, et le livre e
 |---|---|
 | `src/web/ecrans/cours/ouvrages.ts` | Catalogue : clé, empreinte SHA-256, pages et séances attendues. Un fichier différent d'un seul octet est refusé. Un nouveau livre s'ajoute ici |
 | Table `ouvrages` (Dexie, version 3) | Octets d'origine, jamais modifiés, et index. L'index se refait à partir des octets quand `VERSION_INDEX` change |
-| `src/partage/ouvrage.ts` | Du texte des pages à l'index : séances, parties, sous-chapitres, définitions, index imprimé, chacun avec sa page et sa hauteur. Ce qui est douteux va dans `signalements` |
+| `src/partage/ouvrage.ts` | Du texte des pages à l'index : séances, parties, sous-chapitres, définitions, index imprimé, chacun avec sa page et sa hauteur. Une ligne coupée par l'impression est refaite à partir de ses deux moitiés. Ce qui est douteux va dans `signalements` |
 | `src/partage/themes-cours.ts` | Mots reconnus par thème. Calculé à l'affichage, jamais enregistré |
 | Fiche `lectureOuvrage` | Dernière position de lecture |
 | `LecteurCours.tsx`, `pdf.ts` | Pages dessinées par pdf.js (Apache 2.0), servi par Siloto et chargé à la demande |
+
+Deux passages du livre qui se contredisent se signalent dans le catalogue (`divergences`). Les deux restent tels quels, avec un lien vers chacun.
 
 Les fiches `cours` et leurs questions sont indépendantes du livre et n'ont pas changé.
 

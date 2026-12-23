@@ -10,7 +10,7 @@ const message = (e: unknown) => (e instanceof ErreurCopie ? e.message : 'Une err
 function useCopie() {
   return useLiveQuery(async () => {
     const le = await lireMeta<string>(local, 'copieLe');
-    return { le, nouveautes: await local.fiches.filter((f) => !le || (f.modifieLe ?? '') > le).count() };
+    return { le, nouveautes: (await local.fiches.filter((f) => !le || (f.modifieLe ?? '') > le).count()) + (await local.ouvrages.filter((o) => !le || o.ajouteLe > le).count()) };
   }, []);
 }
 
@@ -62,7 +62,7 @@ export function FaireCopie() {
     <form className="carte" onSubmit={(e) => void envoi(e)}>
       <p>{c?.le ? `Dernière copie : ${jour(c.le)}.` : 'Aucune copie pour le moment.'} Le fichier est chiffré avec votre phrase secrète. <strong>Sans elle, personne ne pourra le rouvrir, pas même vous.</strong></p>
       <Protection />
-      <p className="discret">Vos documents sont compris. Ils gardent en plus la phrase du coffre-fort.</p>
+      <p className="discret">Votre livre de cours et vos documents sont compris. Les documents gardent en plus la phrase du coffre-fort.</p>
       <label>Phrase secrète<input name="phrase" type="password" required minLength={12} autoComplete="new-password" /></label>
       <label>La même phrase, encore une fois<input name="encore" type="password" required autoComplete="new-password" /></label>
       <p className="discret">Au moins 12 caractères. Plusieurs mots sans lien entre eux conviennent très bien.</p>
