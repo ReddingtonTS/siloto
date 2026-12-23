@@ -26,7 +26,7 @@ const QUOI: Partial<Record<TypeFiche, Lecture>> = {
   habitude: ['Planning', 'calendrier', (c) => t(c.nom), []],
   etape: ['Étapes', 'projets', (c, nom) => [t(c.titre), nom(c.parentId)].filter(Boolean).join(', '), []],
   lecture: ['Religion', 'religion/coran', (c) => `Lecture, ${nomSourate(Number(c.sourate))}`, []],
-  dhikr: ['Invocations conservées', 'reglages', (c) => t(c.nom), ['texte', 'source']],
+  dhikr: ['Ancienne rubrique Adhkar', 'reglages', (c) => t(c.nom), ['texte', 'source']],
   cours: ['Religion', 'religion/cours', (c) => t(c.titre), ['texte', 'source']],
   carte: ['Religion', 'religion/revisions', (c) => t(c.question), ['reponse', 'source']],
   document: ['Ancienne rubrique Documents', 'reglages', (c) => t(c.nom), ['note', 'fichierNom']],
@@ -34,7 +34,7 @@ const QUOI: Partial<Record<TypeFiche, Lecture>> = {
 };
 
 /** Rubriques retirées : leurs fiches sont archivées dans les Réglages. Seule la corbeille les montre, pour pouvoir les restaurer. */
-const ARCHIVEES: TypeFiche[] = ['idee', 'objectif', 'document'];
+const ARCHIVEES: TypeFiche[] = ['idee', 'objectif', 'document', 'dhikr'];
 
 const plat = (x: string) => x.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 

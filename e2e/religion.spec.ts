@@ -1,12 +1,16 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { commencer, photo } from './sans-compte.ts';
 
 const LE = '2026-08-10T10:00:00.000Z', id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+/** Première invocation que l'ancienne rubrique Adhkar proposait. */
+const PROPOSEE = '00000000-0000-8000-8002-000000000001';
 /** Des fiches telles que la version d'avant les enregistrait. */
 const AVANT = [
   [id(1), 'mouvement', { sens: 'depense', montantCentimes: 2_000, jour: '2026-08-10', libelle: 'Ancien don', don: 'sadaqa', creeLe: LE }],
   [id(2), 'dhikr', { nom: 'Mon invocation', texte: 'Le matin', compte: 3, source: 'Mon livre, page 12', creeLe: LE }],
   [id(3), 'dhikrJour', { dhikr: id(2), jour: '2026-08-10', compte: 3 }],
+  [id(5), 'dhikrJour', { dhikr: PROPOSEE, jour: '2026-08-11', compte: 33 }],
   [id(4), 'carte', { matiere: 'tajwid', question: 'Ancienne question', reponse: 'Ancienne réponse', source: 'Ancienne source', boite: 2, prochaine: '2026-08-12', creeLe: LE }],
   ['00000000-0000-8000-8004-000000000001', 'reglageAccueil', { blocs: ['jour'], raccourcis: ['adhkar', 'depense'] }],
 ] as const;
@@ -43,13 +47,30 @@ test('cinq rubriques, dons dans Finances, et rien de perdu', async ({ browser })
   await expect(parties).toHaveText(['Lecture', 'Mémorisation', 'Jeûnes', 'Mes cours', 'Révisions']);
   await expect(parties.first()).toHaveAttribute('aria-current', 'page');
 
-  // L'invocation personnelle se retrouve par la recherche et s'exporte.
+  // Adhkar : aucun accès ni lien nulle part. Ses anciennes fiches se récupèrent seulement par l'archive des Réglages.
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const p of ['', 'plus', 'religion/coran', 'religion/memorisation', 'religion/jeunes', 'religion/cours', 'religion/revisions', 'calendrier', 'bilans', 'recherche', 'reglages']) {
+      await page.goto(`./#/${p}`);
+      await page.getByRole('main').waitFor();
+      await page.waitForTimeout(80);
+      await expect(page.locator('a[href*="adhkar"]'), p).toHaveCount(0);
+      await expect(page.getByText(/adhkar|invocation/i).filter({ visible: true }), p).toHaveCount(0);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./#/recherche');
   await page.getByLabel('Rechercher partout').fill('invocation');
-  await page.getByRole('link', { name: /Mon invocation/ }).click();
-  const fichier = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Invocations' }).click();
-  expect((await fichier).suggestedFilename()).toMatch(/^siloto-invocations/);
+  await expect(page.getByText('Rien ne correspond.')).toBeVisible();
+  await page.goto('./#/reglages');
+  await expect(page.getByRole('button', { name: 'Invocations' })).toHaveCount(0);
+  const archive = page.getByRole('group', { name: 'Archive des anciennes rubriques' });
+  await archive.getByText('Archive des anciennes rubriques').click();
+  await expect(archive).toContainText('1 invocation, 2 comptes d’invocations');
+  const attente = page.waitForEvent('download');
+  await archive.getByRole('button', { name: "Enregistrer l'archive" }).click();
+  const texte = readFileSync(await (await attente).path(), 'utf8');
+  for (const t of ['Mon invocation', 'Source : Mon livre, page 12', 'Compté le 10/08/2026 : 3', 'Subḥāna Llāh', 'Compté le 11/08/2026 : 33']) expect(texte).toContain(t);
 
   // Mes cours, puis une question liée, à côté des anciennes.
   const boite = page.getByRole('dialog'), enregistrer = async () => { await boite.getByRole('button', { name: 'Enregistrer' }).click(); await expect(boite).toBeHidden(); };

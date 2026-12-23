@@ -212,7 +212,7 @@ const heureRappel = z.iso.time({ precision: -1 }).nullable().optional();
 /** Rappel pour un jour de jeûne choisi, la veille au soir. Une fiche par jour ; `heure` à `null` : rappel supprimé. Indépendant de `reglageJeune` et du carnet. */
 const rappelJeune = z.strictObject({ jour, heure: z.iso.time({ precision: -1 }).nullable() });
 const reglageJeune = z.strictObject({ dimanche: z.boolean().optional(), mercredi: z.boolean().optional(), dimancheHeure: heureRappel, mercrediHeure: heureRappel, pause: z.boolean().optional() });
-/** La rubrique Adhkar est retirée. Les invocations ajoutées et les comptes restent conservés, dans les copies aussi. */
+/** La rubrique Adhkar est retirée. Les invocations ajoutées et les comptes restent dans la base, les copies et l'archive des Réglages. */
 const dhikr = z.strictObject({ nom: titre, texte: long, compte: z.number().int().min(1).max(10_000), source: titre, creeLe: cree });
 const dhikrJour = z.strictObject({ dhikr: z.string().min(1).max(60), jour, compte: z.number().int().min(0).max(100_000) });
 /** Un cours de la bibliothèque personnelle, avec ses propres notes. La source est obligatoire. */

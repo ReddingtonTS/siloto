@@ -81,6 +81,7 @@ Objectifs, Idées, Documents, Noter vite, Vue d'ensemble et Corps n'ont plus de 
 | `idee` | Archivées. Seul leur nombre reste dans les bilans d'une période qui en contient |
 | `document` et `fichiers` | Archivés. L'échéance reste une date du planning et de la cloche, sans lien vers le document |
 | `mesure` | Le poids (`poidsG`) se suit dans Sport (`Poids.tsx`), même fiche et même identifiant par jour. Sommeil, mensurations et notes sont archivés ; le sommeil reste dans les bilans d'une période qui en contient |
+| `dhikr`, `dhikrJour` | Archivées, avec les comptes par jour |
 | `reglageAccueil` | Ni lu ni écrit, conservé |
 
 L'archive est un bloc replié au bas des Réglages (`AnciennesRubriques.tsx`), absent s'il n'y a rien à récupérer. Elle remet un texte lisible (`src/partage/archive.ts`) et ouvre les fichiers chiffrés un par un. La corbeille montre encore ce qui y était, pour le restaurer. Les copies chiffrées emportent tout.
@@ -90,7 +91,7 @@ L'archive est un bloc replié au bas des Réglages (`AnciennesRubriques.tsx`), a
 Les repères sur les sourates viennent de `quran-meta` (licence MIT). Le texte du Coran vient des pages officielles du Complexe du Roi Fahd, rangées à part du code : provenance, contrôles et progression sont décrits dans `docs/coran.md`. L'écoute et le suivi par verset : `docs/memorisation.md`. La zakat et le quiz portent leur source.
 
 - Cinq rubriques : Lecture, Mémorisation, Jeûnes, Mes cours, Révisions. Un cours (`cours`) a un titre, des notes, une source et un lien. Une carte peut lui être liée par `coursId`, facultatif.
-- Adhkar est retirée. Les fiches `dhikr` et `dhikrJour` restent valables et conservées : base, copies, recherche et tableau « Invocations ». Rien ne les efface.
+- Adhkar est retirée. Les fiches `dhikr` et `dhikrJour` n'alimentent aucun autre module. Elles restent valables et conservées : base, copies et archive des Réglages (« Rubriques retirées »). Rien ne les efface.
 - Dons et zakat vit dans `src/web/ecrans/finances/Dons.tsx`, à l'adresse `finances/dons`. Seule la place a changé : un don reste un mouvement avec un champ `don`, sans conversion ni copie. Le calcul de la zakat n'enregistre rien.
 - `adresseActuelle` (`src/web/modules.ts`) mène les anciennes adresses au bon endroit.
 
