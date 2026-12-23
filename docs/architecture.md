@@ -138,6 +138,25 @@ Version sans compte seulement. Siloto ne rédige aucune question. Elles ont deux
 
 Essais : `tests/revisions.test.ts`, `e2e/revisions.spec.ts` et `e2e/revisions-reprise.spec.ts` utilisent un livre et un carnet inventés. `COURS_PDF` et `COURS_CARNET` lancent en plus `e2e/revisions-reel.spec.ts`. Le vrai carnet cite le livre : il ne doit jamais entrer dans le dépôt.
 
+### Inventaire des cours
+
+Version sans compte seulement. L'inventaire est un JSON personnel, importé une fois à côté du livre. Il range son contenu par matière, thème, sous-thème et notion. Sans lui, l'ancien classement automatique (`themes-cours.ts`) reste affiché ; Révisions s'en sert toujours.
+
+| Où | Rôle |
+|---|---|
+| `src/partage/inventaire.ts` | Schéma, contrôle des passages, notions liées, questions d'une notion, recherche |
+| `ouvrages.inventaire` | L'inventaire, rangé avec son livre et compris dans les copies. Une édition plus récente remplace l'ancienne, jamais l'inverse |
+| `src/web/ecrans/cours/Parcours.tsx` | Thèmes, Séances, Vocabulaire, À vérifier et recherche, dans la bibliothèque et à côté des pages |
+| `src/web/ecrans/cours/vues.ts` | Adresses `religion/cours/voir/livre/…`, et l'endroit où revenir en quittant le lecteur |
+| fiche `reponseCours` | Ce que la personne note sur un point à vérifier. Ni le livre ni l'inventaire ne changent |
+
+- Chaque élément cite un passage, avec séance et page. Un seul passage introuvable fait refuser l'inventaire. Le contrôle est refait à chaque ouverture.
+- `enonce` est une description : elle n'est jamais mise entre guillemets. Seuls les passages et les définitions le sont.
+- Une divergence montre tous ses passages. Aucun n'est préféré.
+- Une question est rattachée à une notion quand un de ses extraits recouvre un passage de cette notion.
+
+Essais : `tests/inventaire.test.ts` et `e2e/inventaire-cours.spec.ts` utilisent un livre et un inventaire inventés. `COURS_PDF` et `COURS_INVENTAIRE` lancent en plus `e2e/inventaire-reel.spec.ts`. Le vrai inventaire cite le livre : il ne doit jamais entrer dans le dépôt.
+
 Essais : `e2e/livre-cours.spec.ts` imprime un livre inventé. `COURS_PDF=chemin/du/livre.pdf` lance en plus `e2e/livre-reel.spec.ts` sur le vrai livre, qui ne doit jamais entrer dans le dépôt.
 
 ### Ma bibliothèque

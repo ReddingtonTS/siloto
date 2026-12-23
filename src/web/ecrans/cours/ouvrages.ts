@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { pluriel } from '../../../partage/bilans.ts';
+import { preparer, schemaInventaire, type InventairePret } from '../../../partage/inventaire.ts';
 import { divergences, indexer, VERSION_INDEX, type Divergence, type IndexOuvrage, type Lieu, type RegleDivergence } from '../../../partage/ouvrage.ts';
 import type { LectureOuvrage } from '../../../partage/types-fiches.ts';
 import { local, type OuvrageLocal } from '../../base-locale.ts';
@@ -38,8 +40,8 @@ export async function importer(fichier: File) {
   if (!attendu) throw new ErreurOuvrage("Ce fichier n'est pas identique au livre attendu : son empreinte numérique est différente. Rien n'a été enregistré. Choisissez le PDF d'origine, sans l'avoir réenregistré ni modifié.");
   const { index, titre } = await lireIndex(octets);
   if (index.formats.length !== attendu.pages || index.seances.length !== attendu.seances) throw new ErreurOuvrage(`La lecture du livre est incomplète : ${index.seances.length} séances trouvées sur ${attendu.seances}. Rien n'a été enregistré.`);
-  const carnet = (await local.ouvrages.get(attendu.cle))?.carnet;
-  await local.ouvrages.put({ ...(carnet ? { carnet } : {}), cle: attendu.cle, titre: titre || fichier.name.replace(/\.pdf$/i, ''), nomFichier: fichier.name.slice(0, 300), empreinte: e, octets, ajouteLe: new Date().toISOString(), index });
+  const { carnet, inventaire } = (await local.ouvrages.get(attendu.cle)) ?? {};
+  await local.ouvrages.put({ ...(carnet ? { carnet } : {}), ...(inventaire ? { inventaire } : {}), cle: attendu.cle, titre: titre || fichier.name.replace(/\.pdf$/i, ''), nomFichier: fichier.name.slice(0, 300), empreinte: e, octets, ajouteLe: new Date().toISOString(), index });
 }
 
 export type OuvragePret = OuvrageLocal & { index: IndexOuvrage };
@@ -61,6 +63,29 @@ export function useOuvrage(cle: string): { ouvrage: OuvragePret | null | undefin
   }, [cle, e, afaire]);
   return { ouvrage: o && (afaire ? undefined : (o as OuvragePret)), altere };
 }
+/** Contrôle l'inventaire choisi et chacun de ses passages, puis le range avec le livre. En cas de doute, rien n'est enregistré. */
+export async function importerInventaire(fichier: File, ouvrage: OuvragePret) {
+  let brut: unknown;
+  try { brut = JSON.parse(await fichier.text()); } catch { throw new ErreurOuvrage("Ce fichier n'est pas un inventaire de cours de Siloto. Rien n'a été enregistré."); }
+  const i = schemaInventaire.safeParse(brut);
+  if (!i.success) throw new ErreurOuvrage("Ce fichier n'est pas un inventaire de cours de Siloto, ou il est incomplet. Rien n'a été enregistré.");
+  if (i.data.empreinte !== ouvrage.empreinte) throw new ErreurOuvrage("Cet inventaire a été écrit pour un autre livre. Rien n'a été enregistré.");
+  if (i.data.edition < (ouvrage.inventaire?.edition ?? 0)) throw new ErreurOuvrage("Cet inventaire est plus ancien que celui de cet appareil. Rien n'a été enregistré.");
+  const { refuses } = preparer(ouvrage.index, i.data);
+  if (refuses.length) throw new ErreurOuvrage(`${pluriel(refuses.length, 'élément cite', 'éléments citent')} un passage introuvable dans votre livre. Rien n'a été enregistré.`);
+  await local.ouvrages.update(ouvrage.cle, { inventaire: { ...i.data, ajouteLe: new Date().toISOString() } });
+}
+
+/** L'inventaire du livre, prêt à lire. `null` : absent, ou un de ses passages n'est plus dans le livre. Les passages sont contrôlés à chaque ouverture. */
+export function useInventaire(o: OuvragePret | null | undefined): InventairePret | null {
+  return useMemo(() => {
+    if (!o?.inventaire) return null;
+    const { inventaire, refuses } = preparer(o.index, o.inventaire);
+    return refuses.length ? null : inventaire;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [o?.empreinte, o?.index.version, o?.inventaire?.edition, o?.inventaire?.ajouteLe]);
+}
+
 export const useCles = () => useLiveQuery(async () => local.ouvrages.toCollection().primaryKeys(), []);
 
 /** Dernière position connue. `undefined` : pas encore lue dans la base. */

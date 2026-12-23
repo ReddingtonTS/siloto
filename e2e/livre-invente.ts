@@ -34,3 +34,22 @@ export const carnetInvente = (empreinte: string) => ({
     { id: 'absente', genre: 'qcm', niveau: 3, notions: ['Sawm'], enonce: 'Que dit le livre de ce sujet ?', attendu: 'Cette information ne figure pas dans tes cours.', explication: "Explication d'essai.", absente: true, sources: [{ seance: 2, page: 2, extrait: SENS }], choix: [{ texte: 'Cette information ne figure pas dans tes cours.', juste: true, pourquoi: 'Motif un.' }, { texte: 'Autre réponse', juste: false, pourquoi: 'Motif deux.' }] },
   ],
 });
+
+/** Inventaire inventé, écrit pour le livre inventé. */
+export const inventaireInvente = (empreinte: string) => ({
+  format: 'siloto-inventaire', version: 1, edition: 1, empreinte,
+  matieres: [
+    { nom: 'Fiqh', themes: [{ nom: 'Pureté', sous: [{ nom: 'Ablutions', notions: [{ cle: 'wudu', nom: 'Wudu' }, { cle: 'etapes', nom: 'Étapes du wudu' }] }] }, { nom: 'Prière', sous: [{ nom: 'Prière', notions: [{ cle: 'salat', nom: 'Salat' }] }] }] },
+    { nom: 'Vie du cours', themes: [{ nom: 'Jeûne', sous: [{ nom: 'Mois', notions: [{ cle: 'sawm', nom: 'Sawm' }] }] }] },
+  ],
+  elements: [
+    ...([['salat', 'Salat'], ['wudu', 'Wudu'], ['sawm', 'Sawm']] as const).flatMap(([cle, nom], i) => [
+      { id: `s${i + 1}-001`, seance: i + 1, type: 'Définition', notions: [cle], enonce: nom, definition: SENS, passages: [{ page: [1, 2, 4][i]!, texte: SENS }] },
+      { id: `s${i + 1}-002`, seance: i + 1, type: 'Règle', notions: i === 1 ? ['etapes', 'wudu'] : [cle], enonce: `Description inventée ${i + 1}`, passages: [{ page: [1, 2, 4][i]!, texte: POINT }] },
+    ]),
+  ],
+  vocabulaire: [{ nom: 'Wudu', formes: ['Woudou'], definitions: ['s2-001'], presences: [{ seance: 2, pages: [2] }] }, { nom: 'Salat', formes: [], definitions: ['s1-001'], presences: [] }],
+  divergences: [{ id: 'd01', sujet: 'Point inventé', nature: 'Contradiction', notion: 'wudu', ecart: 'Écart inventé.', question: 'Laquelle retenir ?', passages: [{ libelle: 'Séance 1', seance: 1, page: 1, texte: POINT }, { libelle: 'Séance 2', seance: 2, page: 2, texte: POINT }] }],
+  aVerifier: [{ id: 'v01', sujet: 'Terme incertain inventé', raison: 'Orthographe douteuse.', passages: [{ seance: 3, page: 4, texte: SENS }] }],
+  absents: [{ ou: 'Séance 1', sujet: 'Annexe inventée', constat: 'Annoncée, absente.' }], voisins: [{ un: 'Salat', autre: 'Salam', difference: 'Différence inventée.' }], orthographes: 'Woudou et Wudu.',
+});

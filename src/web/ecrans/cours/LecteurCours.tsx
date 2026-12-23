@@ -1,12 +1,16 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { seanceA, type Divergence, type Lieu } from '../../../partage/ouvrage.ts';
+import type { Divergence as Signale } from '../../../partage/inventaire.ts';
 import { Boite } from '../../composants.tsx';
 import { saisir } from '../../etat.ts';
 import { Icone } from '../../icones.tsx';
 import { telecharger } from './Bibliotheque.tsx';
 import { AvisDivergence, Explorer, type Onglet } from './Explorer.tsx';
-import { divergencesDe, useOuvrage, useReprise, type OuvragePret } from './ouvrages.ts';
+import { divergencesDe, useInventaire, useOuvrage, useReprise, type OuvragePret } from './ouvrages.ts';
+import { Parcours, UneDivergence } from './Parcours.tsx';
 import { ouvrirPdf, TextLayer, type PDFDocumentProxy } from './pdf.ts';
+import { useQuestions } from '../revisions/donnees.ts';
+import { derniereVue, retourDuLivre, type Vue } from './vues.ts';
 
 const LARGE = matchMedia('(min-width: 760px) and (min-height: 480px)');
 const surLargeur = (f: () => void) => (LARGE.addEventListener('change', f), () => LARGE.removeEventListener('change', f));
@@ -21,13 +25,25 @@ export default function LecteurCours({ cle, page, haut }: { cle: string; page?: 
   return <Pages ouvrage={ouvrage} idReprise={reprise?.id} depart={reprise ?? debut ?? { page: 1, haut: 0 }} demande={page ? { page, haut: haut ?? 0 } : null} />;
 }
 
+/** Une marque par endroit, même quand plusieurs points s'y rapportent. */
+function marquer(points: readonly Signale[]) {
+  const l: { page: number; haut: number; points: Signale[] }[] = [];
+  for (const d of points) for (const p of d.passages) {
+    const ici = l.find((m) => m.page === p.page && Math.abs(m.haut - p.haut) < 0.025);
+    if (!ici) l.push({ page: p.page, haut: p.haut, points: [d] });
+    else if (!ici.points.includes(d)) ici.points.push(d);
+  }
+  return l;
+}
+
 const borner = (l: Lieu, pages: number): Lieu => ({ page: Math.min(pages, Math.max(1, l.page)), haut: Math.min(1, Math.max(0, l.haut)) });
 
 function Pages({ ouvrage, idReprise, depart, demande }: { ouvrage: OuvragePret; idReprise: string | undefined; depart: Lieu; demande: Lieu | null }) {
   const { index, cle } = ouvrage, total = index.formats.length, large = useSyncExternalStore(surLargeur, () => LARGE.matches);
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null), [erreur, setErreur] = useState(''), [place, setPlace] = useState(0), [niveau, setNiveau] = useState(large ? 0 : 1);
   const [ici, setIci] = useState<Lieu>(() => borner(demande ?? depart, total)), [repere, setRepere] = useState<Lieu | null>(demande), [boite, setBoite] = useState<Onglet | null>(null), [avis, setAvis] = useState<Divergence | null>(null);
-  const signales = useMemo(() => divergencesDe(cle, index), [cle, index]);
+  const inv = useInventaire(ouvrage), q = useQuestions(ouvrage), [vue, setVue] = useState<Vue>(() => derniereVue(cle) ?? { o: 'seances' }), [aVoir, setAVoir] = useState<Signale[] | null>(null);
+  const signales = useMemo(() => (inv ? [] : divergencesDe(cle, index)), [inv, cle, index]), marques = useMemo(() => (inv ? marquer(inv.divergences) : []), [inv]);
   const zone = useRef<HTMLDivElement>(null), position = useRef(ici), id = useRef(idReprise ?? crypto.randomUUID()), attente = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
@@ -77,6 +93,7 @@ function Pages({ ouvrage, idReprise, depart, demande }: { ouvrage: OuvragePret; 
     const b = borner(l, total);
     setBoite(null);
     setAvis(null);
+    setAVoir(null);
     setRepere(montrer ? b : null);
     bouger(b);
     placer(b);
@@ -102,7 +119,7 @@ function Pages({ ouvrage, idReprise, depart, demande }: { ouvrage: OuvragePret; 
     const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (d) { e.preventDefault(); aller({ page: ici.page + d, haut: 0 }, false); }
   };
-  const explorer = (depart: Onglet) => <Explorer index={index} cle={cle} ici={{ page: ici.page, haut: Math.min(1, ici.haut + 0.05) }} aller={aller} depart={depart} />;
+  const explorer = (depart: Onglet) => inv ? <Parcours index={index} cle={cle} inv={inv} vue={vue} voir={setVue} aller={aller} seanceLue={seance?.n} questions={q?.questions} chercherDabord={depart === 'recherche'} /> : <Explorer index={index} cle={cle} ici={{ page: ici.page, haut: Math.min(1, ici.haut + 0.05) }} aller={aller} depart={depart} />;
   const pages = (
     <div className="pages-nav" role="group" aria-label="Pages">
       <button type="button" className="rond" aria-label="Page précédente" disabled={ici.page <= 1} onClick={() => aller({ page: ici.page - 1, haut: 0 }, false)}><Icone nom="avant" /></button>
@@ -114,7 +131,7 @@ function Pages({ ouvrage, idReprise, depart, demande }: { ouvrage: OuvragePret; 
   return (
     <main className="lecteur-livre">
       <header>
-        <a className="rond" href="#/religion/cours" aria-label="Retour à Mes cours"><Icone nom="avant" /></a>
+        <a className="rond" href={retourDuLivre(cle)} aria-label="Retour à Mes cours"><Icone nom="avant" /></a>
         <h1><span>{seance ? `Séance ${seance.n}` : ouvrage.titre}</span>{nom}</h1>
         {large && pages}
         <button type="button" className="rond" aria-label="Réduire" disabled={niveau === 0} onClick={() => setNiveau(niveau - 1)}><Icone nom="reduire" /></button>
@@ -131,6 +148,7 @@ function Pages({ ouvrage, idReprise, depart, demande }: { ouvrage: OuvragePret; 
               {pdf && place > 0 && Math.abs(i + 1 - ici.page) <= 2 && <Page pdf={pdf} n={i + 1} largeur={largeur} hauteur={hauteurs[i]!} decalage={(coque - largeur) / 2} />}
               {/* Posé dans la marge, par-dessus la page affichée : le PDF n'est pas touché. */}
               {signales.flatMap((d) => d.passages.filter((p) => p.page === i + 1).map((p) => <button key={`${d.sur}-${p.haut}`} type="button" className="marque-livre" style={{ top: `${p.haut * 100}%`, left: (coque - largeur) / 2 + largeur * 0.9 }} aria-label={`Divergence entre les séances ${d.seances.join(' et ')}`} onClick={() => setAvis(d)}><Icone nom="info" taille={15} /></button>))}
+              {marques.filter((m) => m.page === i + 1).map((m) => <button key={m.haut} type="button" className="marque-livre" style={{ top: `${m.haut * 100}%`, left: Math.min((coque - largeur) / 2 + largeur * 0.9, coque - 22) }} aria-label={`À vérifier : ${m.points.map((d) => d.sujet).join(' ; ')}`} onClick={() => setAVoir(m.points)}><Icone nom="info" taille={15} /></button>)}
               {repere?.page === i + 1 && <span className="repere-livre" style={{ top: `${repere.haut * 100}%` }} />}
             </div>
           ))}</div>
@@ -140,9 +158,10 @@ function Pages({ ouvrage, idReprise, depart, demande }: { ouvrage: OuvragePret; 
           {!large && pages}
           <button type="button" disabled={!suivante} onClick={() => suivante && aller(suivante, false)}>{suivante ? `Séance ${suivante.n}` : 'Fin'}<Icone nom="apres" taille={18} /></button>
         </nav>
-        {!large && <nav className="outils-livre" aria-label="Outils de lecture">{([['sommaire', 'Sommaire', 'liste'], ['themes', 'Thèmes', 'couches'], ['definitions', 'Définitions', 'papier'], ['recherche', 'Recherche', 'recherche']] as const).map(([k, t, i]) => <button key={k} type="button" onClick={() => setBoite(k)}><Icone nom={i} taille={21} />{t}</button>)}</nav>}
+        {!large && <nav className="outils-livre" aria-label="Outils de lecture">{([['sommaire', 'Sommaire', 'liste'], ['themes', 'Thèmes', 'couches'], ['definitions', inv ? 'Vocabulaire' : 'Définitions', 'papier'], ['recherche', 'Recherche', 'recherche']] as const).map(([k, t, i]) => <button key={k} type="button" onClick={() => { if (k !== 'recherche') setVue({ o: k === 'sommaire' ? 'seances' : k === 'themes' ? 'themes' : 'vocabulaire' }); setBoite(k); }}><Icone nom={i} taille={21} />{t}</button>)}</nav>}
       </div>
       {avis && <Boite titre="Divergence dans le livre" fermer={() => setAvis(null)}><AvisDivergence d={avis} index={index} cle={cle} aller={aller} /><p className="discret">Les deux passages sont conservés tels quels. Siloto n'en choisit aucun.</p></Boite>}
+      {aVoir && <Boite titre="À vérifier" fermer={() => setAVoir(null)}><div className="explorer">{aVoir.map((d) => <UneDivergence key={d.id} c={{ index, cle, aller }} d={d} titre />)}</div></Boite>}
       {boite && !large && <Boite titre="Parcourir le livre" fermer={() => setBoite(null)}>{explorer(boite)}</Boite>}
     </main>
   );

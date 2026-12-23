@@ -1,17 +1,13 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { pluriel } from '../../../partage/bilans.ts';
 import { chercher, notionsReunies, plat, seanceA, type Divergence, type IndexOuvrage, type Lieu, type Seance } from '../../../partage/ouvrage.ts';
 import { classer, type SeanceDuTheme, type Theme } from '../../../partage/themes-cours.ts';
 import { Icone } from '../../icones.tsx';
-import { adresseDe, divergencesDe } from './ouvrages.ts';
+import { divergencesDe } from './ouvrages.ts';
+import { Vers, type Commun } from './Vers.tsx';
 
 export type Onglet = 'sommaire' | 'themes' | 'definitions' | 'recherche';
 const ONGLETS: [Onglet, string][] = [['sommaire', 'Séances'], ['themes', 'Thèmes'], ['definitions', 'Définitions'], ['recherche', 'Recherche']];
-
-interface Commun { index: IndexOuvrage; cle: string; /** Dans le lecteur : va à l'endroit sans quitter le livre. */ aller?: ((l: Lieu) => void) | undefined }
-function Vers({ c, lieu, children, ...reste }: { c: Commun; lieu: Lieu; children: ReactNode; className?: string; 'aria-current'?: 'location' | undefined }) {
-  return <a {...reste} href={adresseDe(c.cle, lieu)} onClick={c.aller && ((e) => { e.preventDefault(); c.aller!({ page: lieu.page, haut: lieu.haut }); })}>{children}</a>;
-}
 
 /** Signale que deux séances ne disent pas la même chose, et mène aux deux passages. Aucun n'est corrigé ni préféré. */
 export function AvisDivergence({ d, ...c }: Commun & { d: Divergence }) {
@@ -23,7 +19,7 @@ function useDivergences(c: Commun) {
   return (mot: string, seances: number[]) => l.filter((d) => d.terme.test(plat(mot)) && seances.some((n) => d.seances.includes(n))).map((d) => <AvisDivergence key={d.sur} d={d} {...c} />);
 }
 
-/** Tout ce qui mène au livre : séances, thèmes, définitions et recherche. Le même dans la bibliothèque et à côté des pages. */
+/** Tout ce qui mène au livre tant qu'il n'a pas d'inventaire : séances, thèmes, définitions et recherche. Le même dans la bibliothèque et à côté des pages. */
 export function Explorer({ ici, depart = 'sommaire', ...c }: Commun & { ici?: Lieu; depart?: Onglet }) {
   const [onglet, setOnglet] = useState(depart);
   return (

@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
+import type { Inventaire } from '../partage/inventaire.ts';
 import type { IndexOuvrage } from '../partage/ouvrage.ts';
 import type { Carnet } from '../partage/revisions.ts';
 import type { FicheServeur, Operation } from '../partage/protocole.ts';
@@ -36,7 +37,7 @@ export type FicheLocale = FicheServeur & { modifieLe?: string };
 export interface FichierChiffre { id: string; sel: Uint8Array<ArrayBuffer>; iterations: number; iv: Uint8Array<ArrayBuffer>; donnees: ArrayBuffer }
 
 /** Un livre importé : ses octets d'origine, jamais modifiés, et l'index qui en est tiré. L'index peut toujours être refait à partir des octets. */
-export interface OuvrageLocal { cle: string; titre: string; nomFichier: string; /** SHA-256 des octets. */ empreinte: string; octets: ArrayBuffer; ajouteLe: string; index?: IndexOuvrage; /** Questions de révision, importées à part. */ carnet?: Carnet & { ajouteLe: string } }
+export interface OuvrageLocal { cle: string; titre: string; nomFichier: string; /** SHA-256 des octets. */ empreinte: string; octets: ArrayBuffer; ajouteLe: string; index?: IndexOuvrage; /** Questions de révision, importées à part. */ carnet?: Carnet & { ajouteLe: string }; /** Contenu classé par notion, importé à part. */ inventaire?: Inventaire & { ajouteLe: string } }
 
 /** Le PDF d'un ouvrage de « Ma bibliothèque », jamais modifié. L'identifiant est celui de sa fiche `livre`. */
 export interface LivreLocal { id: string; /** SHA-256 des octets. */ empreinte: string; octets: ArrayBuffer }

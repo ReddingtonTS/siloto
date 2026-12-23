@@ -5,7 +5,10 @@ import { Icone } from '../../icones.tsx';
 import { empreinte, ErreurCopie, remettre } from '../../sans-compte/sauvegarde.ts';
 import type { OuvrageLocal } from '../../base-locale.ts';
 import { Explorer } from './Explorer.tsx';
-import { ErreurOuvrage, importer, useCles, useOuvrage, useReprise } from './ouvrages.ts';
+import { useQuestions } from '../revisions/donnees.ts';
+import { ErreurOuvrage, importer, importerInventaire, useCles, useInventaire, useOuvrage, useReprise, type OuvragePret } from './ouvrages.ts';
+import { Parcours } from './Parcours.tsx';
+import { adresseVue, useHauteur, useVue } from './vues.ts';
 
 export function Bibliotheque() {
   const cles = useCles();
@@ -42,11 +45,36 @@ export async function telecharger(o: OuvrageLocal) {
   await remettre(o.nomFichier, o.octets, 'application/pdf');
 }
 
+/** Ajoute le classement par notion, ou le remplace par une édition plus récente. */
+function AjouterInventaire({ ouvrage, illisible }: { ouvrage: OuvragePret; illisible: boolean }) {
+  const [occupe, setOccupe] = useState(false), [erreur, setErreur] = useState(''), deja = !!ouvrage.inventaire;
+  const choisir = async (f: File | undefined) => {
+    if (!f) return;
+    setErreur(''); setOccupe(true);
+    try { await importerInventaire(f, ouvrage); } catch (e) { setErreur(e instanceof ErreurOuvrage ? e.message : "Cet inventaire n'a pas pu être enregistré. Rien n'a été modifié."); }
+    setOccupe(false);
+  };
+  return (
+    <section className="carte carnet-revision" aria-label="Inventaire de vos cours">
+      <h3>{deja ? "Remplacer l'inventaire" : "Ajouter l'inventaire de vos cours"}</h3>
+      {illisible && <p role="alert" className="alerte">L'inventaire gardé sur cet appareil ne correspond plus au livre. Il n'est pas utilisé.</p>}
+      <p>{deja ? 'Choisissez une édition plus récente. Vos notes et vos révisions sont conservées.' : "Il classe le livre par matière, thème et notion, avec le vocabulaire et les points à vérifier. Chaque passage cité est contrôlé dans votre livre."} Il reste sur cet appareil et dans vos copies de sauvegarde.</p>
+      <label>Fichier de l'inventaire<input type="file" accept="application/json,.json" disabled={occupe} onChange={(e) => { void choisir(e.target.files?.[0]); e.target.value = ''; }} /></label>
+      {occupe && <p role="status">Contrôle des passages…</p>}
+      {erreur && <p role="alert" className="alerte">{erreur}</p>}
+    </section>
+  );
+}
+
 function Livre({ cle }: { cle: string }) {
   const { ouvrage, altere } = useOuvrage(cle), reprise = useReprise(cle), [erreur, setErreur] = useState('');
+  const inv = useInventaire(ouvrage), q = useQuestions(ouvrage), ouverte = useVue(), vue = ouverte?.cle === cle ? ouverte.vue : null;
+  useHauteur(inv && reprise !== undefined && vue ? adresseVue(cle, vue) : null);
   if (altere) return <section className="section" aria-label="Livre de cours"><div className="carte"><h2>Livre à importer de nouveau</h2><p role="alert" className="alerte">Le livre gardé sur cet appareil ne peut plus être lu ou n'est plus identique à l'original. Vos autres données ne sont pas touchées.</p><Importer /></div></section>;
   if (!ouvrage || reprise === undefined) return <p role="status" className="discret">Préparation du livre…</p>;
   const { index } = ouvrage, ici = reprise && seanceA(index, reprise), dates = index.seances.flatMap((s) => s.date ?? []);
+  // Une vue ouverte occupe tout l'écran : la couverture attend à « Mes cours ».
+  if (inv && vue) return <section className="section" aria-label="Livre de cours"><p className="fil-livre retour-livre"><a href="#/religion/cours"><Icone nom="avant" taille={18} />{ouvrage.titre}</a></p><div className="carte"><Parcours index={index} cle={cle} inv={inv} vue={vue} questions={q?.questions} /></div></section>;
   return (
     <section className="section" aria-label="Livre de cours">
       <div className="carte livre">
@@ -61,11 +89,13 @@ function Livre({ cle }: { cle: string }) {
           </div>
           {erreur && <p role="alert" className="alerte">{erreur}</p>}</div>
       </div>
-      <div className="carte"><Explorer index={index} cle={cle} /></div>
+      <div className="carte">{inv ? <Parcours index={index} cle={cle} inv={inv} vue={{ o: 'themes' }} questions={q?.questions} /> : <Explorer index={index} cle={cle} />}</div>
+      {!inv && <AjouterInventaire ouvrage={ouvrage} illisible={!!ouvrage.inventaire} />}
       <details className="carte fiabilite-livre"><summary>Fiabilité du sommaire et des thèmes</summary>
         <p>Le PDF n'est jamais modifié et fait foi. Le sommaire, les définitions et les thèmes en sont tirés automatiquement : chacun mène à sa page, pour vérifier.</p>
         <ul>{index.signalements.map((s) => <li key={s}>{s}</li>)}</ul>
-        <p className="discret">Empreinte SHA-256 : <code>{ouvrage.empreinte}</code></p></details>
+        <p className="discret">Empreinte SHA-256 : <code>{ouvrage.empreinte}</code></p>
+        {inv && <><p>L'inventaire (édition {inv.source.edition}) range ce que dit le livre. Entre guillemets : le texte exact. Au-dessus : une description écrite pour s'y retrouver, qui n'est pas une citation.</p><AjouterInventaire ouvrage={ouvrage} illisible={false} /></>}</details>
     </section>
   );
 }

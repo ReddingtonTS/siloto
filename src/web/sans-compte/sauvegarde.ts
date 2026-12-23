@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { TYPES_FICHES, verifierFiche, type Champs, type TypeFiche } from '../../partage/types-fiches.ts';
+import { schemaInventaire } from '../../partage/inventaire.ts';
 import { schemaCarnet } from '../../partage/revisions.ts';
 import { VERSION_INDEX, type IndexOuvrage } from '../../partage/ouvrage.ts';
 import { lireMeta, type BaseLocale } from '../base-locale.ts';
@@ -23,6 +24,8 @@ const schemaIndex: z.ZodType<IndexOuvrage> = z.object({
 
 const schemaCarnetGarde = schemaCarnet.extend({ ajouteLe: z.iso.datetime() });
 
+const schemaInventaireGarde = schemaInventaire.safeExtend({ ajouteLe: z.iso.datetime() });
+
 const schemaContenu = z.object({
   nom: z.string().max(80),
   fiches: z.array(z.object({
@@ -32,7 +35,7 @@ const schemaContenu = z.object({
   /** Déjà chiffrés avec la phrase du coffre-fort. Absents des premières copies. */
   fichiers: z.array(z.object({ id: z.uuid(), iterations: z.number().int().min(100_000).max(5_000_000), sel: z.base64(), iv: z.base64(), donnees: z.base64() })).max(10_000).optional(),
   /** Livres importés, avec leur empreinte et leur index. Absents des premières copies. */
-  ouvrages: z.array(z.object({ cle: z.string().regex(/^[a-z0-9-]{1,60}$/), titre: z.string().max(300), nomFichier: z.string().max(300), empreinte: z.string().regex(/^[0-9a-f]{64}$/), ajouteLe: z.iso.datetime(), donnees: z.base64(), index: z.unknown().optional(), carnet: z.unknown().optional() })).max(100).optional(),
+  ouvrages: z.array(z.object({ cle: z.string().regex(/^[a-z0-9-]{1,60}$/), titre: z.string().max(300), nomFichier: z.string().max(300), empreinte: z.string().regex(/^[0-9a-f]{64}$/), ajouteLe: z.iso.datetime(), donnees: z.base64(), index: z.unknown().optional(), carnet: z.unknown().optional(), inventaire: z.unknown().optional() })).max(100).optional(),
   /** PDF de « Ma bibliothèque ». Absents des premières copies. */
   livres: z.array(z.object({ id: z.uuid(), empreinte: z.string().regex(/^[0-9a-f]{64}$/), donnees: z.base64() })).max(1_000).optional(),
 });
@@ -60,7 +63,7 @@ export const empreinte = async (o: BufferSource) => [...new Uint8Array(await cry
 export async function creerCopie(b: BaseLocale, phrase: string): Promise<string> {
   const fiches = (await b.fiches.toArray()).map(({ id, type, champs, supprimeLe, modifieLe }) => ({ id, type, champs, supprimeLe, modifieLe }));
   const fichiers = (await b.fichiers.toArray()).map((f) => ({ id: f.id, iterations: f.iterations, sel: versBase64(f.sel), iv: versBase64(f.iv), donnees: versBase64(new Uint8Array(f.donnees)) }));
-  const ouvrages = (await b.ouvrages.toArray()).map((o) => ({ cle: o.cle, titre: o.titre, nomFichier: o.nomFichier, empreinte: o.empreinte, ajouteLe: o.ajouteLe, donnees: versBase64(new Uint8Array(o.octets)), index: o.index, carnet: o.carnet }));
+  const ouvrages = (await b.ouvrages.toArray()).map((o) => ({ cle: o.cle, titre: o.titre, nomFichier: o.nomFichier, empreinte: o.empreinte, ajouteLe: o.ajouteLe, donnees: versBase64(new Uint8Array(o.octets)), index: o.index, carnet: o.carnet, inventaire: o.inventaire }));
   const livres = (await b.livres.toArray()).map((l) => ({ id: l.id, empreinte: l.empreinte, donnees: versBase64(new Uint8Array(l.octets)) }));
   const contenu = new TextEncoder().encode(JSON.stringify({ nom: (await lireMeta<string>(b, 'nom')) ?? '', fiches, fichiers, ouvrages, livres }));
   const sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
@@ -104,10 +107,11 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
   const presents = new Set(await b.fichiers.toCollection().primaryKeys());
   const fichiers = (contenu.data.fichiers ?? []).filter((f) => ids.has(f.id) && !presents.has(f.id))
     .map((f) => ({ id: f.id, iterations: f.iterations, sel: depuisBase64(f.sel), iv: depuisBase64(f.iv), donnees: depuisBase64(f.donnees).buffer }));
-  // Un livre déjà présent sur l'appareil n'est jamais remplacé. Il reçoit seulement le carnet de questions qui lui manque, ou une édition plus récente.
+  // Un livre déjà présent sur l'appareil n'est jamais remplacé. Il reçoit seulement le carnet de questions et l'inventaire qui lui manquent, ou une édition plus récente.
   const livres = new Set(await b.ouvrages.toCollection().primaryKeys());
   const carnets = (contenu.data.ouvrages ?? []).flatMap((o) => { const c = schemaCarnetGarde.safeParse(o.carnet); return c.success && c.data.empreinte === o.empreinte ? [{ cle: o.cle, carnet: c.data }] : []; });
-  const ouvrages = (contenu.data.ouvrages ?? []).filter((o) => !livres.has(o.cle)).map(({ donnees, index, carnet: _, ...o }) => { const i = schemaIndex.safeParse(index); return { ...o, octets: depuisBase64(donnees).buffer, ...(i.success ? { index: i.data } : {}) }; });
+  const inventaires = (contenu.data.ouvrages ?? []).flatMap((o) => { const i = schemaInventaireGarde.safeParse(o.inventaire); return i.success && i.data.empreinte === o.empreinte ? [{ cle: o.cle, inventaire: i.data }] : []; });
+  const ouvrages = (contenu.data.ouvrages ?? []).filter((o) => !livres.has(o.cle)).map(({ donnees, index, carnet: _, inventaire: __, ...o }) => { const i = schemaIndex.safeParse(index); return { ...o, octets: depuisBase64(donnees).buffer, ...(i.success ? { index: i.data } : {}) }; });
   for (const o of ouvrages) if ((await empreinte(o.octets)) !== o.empreinte) throw new ErreurCopie("Un livre de cette copie n'est pas identique à son original. Rien n'a été modifié.");
   // De même pour « Ma bibliothèque » : un PDF absent est ajouté, un PDF déjà là reste en place.
   const enPlace = new Set(await b.livres.toCollection().primaryKeys());
@@ -133,6 +137,7 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
     await b.ouvrages.bulkPut(ouvrages);
     await b.livres.bulkPut(livresBiblio);
     for (const { cle, carnet } of carnets) { const o = await b.ouvrages.get(cle); if (o?.empreinte === carnet.empreinte && (o.carnet?.edition ?? 0) < carnet.edition) await b.ouvrages.update(cle, { carnet }); }
+    for (const { cle, inventaire } of inventaires) { const o = await b.ouvrages.get(cle); if (o?.empreinte === inventaire.empreinte && (o.inventaire?.edition ?? 0) < inventaire.edition) await b.ouvrages.update(cle, { inventaire }); }
     if (!(await b.meta.get('nom'))) await b.meta.put({ cle: 'nom', valeur: contenu.data.nom });
   });
   return { ajoutees, remplacees };

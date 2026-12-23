@@ -7,6 +7,7 @@ import { SANS_COMPTE, useFiches } from '../../etat.ts';
 import { Titre, useEditeur, Vide, type Champ } from '../../formulaire.tsx';
 import { Icone } from '../../icones.tsx';
 import { Bibliotheque } from '../cours/Bibliotheque.tsx';
+import { useVue } from '../cours/vues.ts';
 import { champsCarte } from './Revisions.tsx';
 
 const CHAMPS: Champ[] = [
@@ -15,7 +16,10 @@ const CHAMPS: Champ[] = [
 ];
 const parTitre = (a: { champs: UnCours }, b: { champs: UnCours }) => a.champs.titre.localeCompare(b.champs.titre, 'fr', { numeric: true });
 
-export const Cours = () => <>{SANS_COMPTE && <Bibliotheque />}<FichesDeCours /></>;
+export function Cours() {
+  const vue = useVue();
+  return <>{SANS_COMPTE && <Bibliotheque />}{!(SANS_COMPTE && vue) && <FichesDeCours />}</>;
+}
 
 function FichesDeCours() {
   const cours = visibles<UnCours>(useFiches('cours')).sort(parTitre), cartes = visibles<Carte>(useFiches('carte'));

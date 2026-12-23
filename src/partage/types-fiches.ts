@@ -260,6 +260,9 @@ const reponseRevision = z.strictObject({
 });
 const questionDeCote = z.strictObject({ ouvrage: cleOuvrage, question: cleQuestion, creeLe: cree });
 
+/** Ce que la personne note sur un point à vérifier de son cours, comme la réponse de son professeur. `point` : identifiant dans l'inventaire du livre. */
+const reponseCours = z.strictObject({ ouvrage: cleOuvrage, point: z.string().regex(/^[a-z0-9-]{1,60}$/), sujet: z.string().min(1).max(300), texte: z.string().trim().min(1).max(5_000), creeLe: cree });
+
 export const CATEGORIES_LIVRE = ['hadith', 'sira', 'prophetes', 'autre'] as const;
 /**
  * Un ouvrage de « Ma bibliothèque ». Le PDF n'est pas dans la fiche : il reste à part, sur l'appareil, et `empreinte` le reconnaît.
@@ -271,7 +274,7 @@ const livre = z.strictObject({
 });
 
 export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
-  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, rappelJeune, dhikr, dhikrJour, cours, livre, lectureOuvrage, sessionRevision, reponseRevision, questionDeCote, carte, document, bilan, reglageAccueil,
+  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, rappelJeune, dhikr, dhikrJour, cours, livre, lectureOuvrage, sessionRevision, reponseRevision, questionDeCote, reponseCours, carte, document, bilan, reglageAccueil,
 } as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
@@ -323,6 +326,7 @@ export type LectureOuvrage = z.infer<typeof lectureOuvrage>;
 export type SessionRevision = z.infer<typeof sessionRevision>;
 export type ReponseRevision = z.infer<typeof reponseRevision>;
 export type QuestionDeCote = z.infer<typeof questionDeCote>;
+export type ReponseCours = z.infer<typeof reponseCours>;
 export type Resultat = (typeof RESULTATS)[number];
 export type ModeRevision = (typeof MODES_REVISION)[number];
 export type Carte = z.infer<typeof carte>;

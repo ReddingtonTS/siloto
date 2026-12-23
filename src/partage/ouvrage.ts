@@ -31,7 +31,7 @@ export interface IndexOuvrage {
 export interface LigneTexte { t: string; haut: number }
 
 /** À augmenter quand l'extraction change : l'index gardé sur l'appareil est alors refait à partir du PDF. */
-export const VERSION_INDEX = 2;
+export const VERSION_INDEX = 3;
 
 export const plat = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/[ʼ’‘`´]/g, "'").toLowerCase();
 const serre = (t: string) => t.replace(/\s+/g, ' ').trim();
@@ -214,7 +214,7 @@ export function indexer(pages: PageLue[]): IndexOuvrage {
     if (proche(l.corps, SECTION)) { if (s.sections.at(-1)?.nom !== l.t) s.sections.push({ nom: l.t, ...lieu(l) }); section = l.t; if (!SECTIONS.includes(l.t)) signalements.push(`Séance ${s.n}, page ${l.page} : section inattendue « ${l.t} ».`); continue; }
     if (proche(l.corps, TABLEAU)) { const { l: d, j } = tableau(i); s.definitions.push(...d); i = j - 1; continue; }
     if (section === 'Récapitulatif' && proche(l.corps, TEXTE)) {
-      const { t, j } = paragraphe(i), nom = debutDeParagraphe(l, lignes[i - 1]!) && intitule(t, !!lignes[j]?.t.startsWith('- '));
+      const { t, j } = paragraphe(i), nom = debutDeParagraphe(l, lignes[i - 1]!) && intitule(t, /^(?:- |1\) )/.test(lignes[j]?.t ?? ''));
       if (nom && !COURANTS.test(nom)) s.sousChapitres.push({ nom, ...lieu(l) });
       if (nom && nom.length >= t.length - 2) i = j - 1;
     }
