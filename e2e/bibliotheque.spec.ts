@@ -225,3 +225,41 @@ test('ma bibliothèque : copie chiffrée reprise sur un autre appareil, et mise 
   await a.contexte.close();
   await b.contexte.close();
 });
+
+test('ma bibliothèque : la barre du bas ne cache rien, du petit téléphone à la tablette', async ({ browser }) => {
+  const { contexte, page, problemes } = await commencer(browser), cdp = await contexte.newCDPSession(page);
+  await page.goto('./#/religion/bibliotheque');
+  await ajouterLivre(page, { name: 'a.pdf', buffer: await imprimer(browser, true) }, { Titre: 'Livre inventé au titre assez long', Auteur: 'Auteur inventé' }, 'Histoires des prophètes');
+  await ajouterLivre(page, { name: 'b.pdf', buffer: await imprimer(browser, false) }, { Titre: 'Deuxième', Auteur: 'Auteur' }, 'Hadith');
+  for (const nom of ['Livre inventé au titre assez long', 'Deuxième']) {
+    await page.getByRole('article', { name: nom }).getByRole('link', { name: 'Commencer la lecture' }).click();
+    await page.getByRole('button', { name: 'Page suivante' }).click();
+    await page.getByRole('link', { name: 'Retour à Ma bibliothèque' }).click();
+  }
+  await expect(page.getByText(/^Dernière lecture le/)).toHaveCount(2);
+  for (const [nom, width, height, marge] of [['petit', 320, 568, 0], ['compact', 360, 640, 0], ['avec bouton', 375, 667, 0], ['courant', 390, 844, 34], ['grand', 430, 932, 34], ['petit couché', 568, 320, 0], ['compact couché', 667, 375, 0], ['courant couché', 844, 390, 21], ['grand couché', 932, 430, 21], ['tablette', 820, 1180, 20], ['tablette couchée', 1024, 768, 20], ['grande tablette', 1180, 820, 20], ['ordinateur', 1440, 900, 0]] as const) {
+    await page.setViewportSize({ width, height });
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: marge } });
+    await page.goto('./#/religion/bibliotheque');
+    await page.reload();
+    await expect(page.getByRole('article').getByRole('img')).toHaveCount(2);
+    const r = await page.evaluate(() => {
+      const barre = [...document.querySelectorAll('nav.barre')].find((n) => getComputedStyle(n).display !== 'none'), limite = barre ? barre.getBoundingClientRect().top : innerHeight, tete = document.querySelector('.tete')?.getBoundingClientRect().bottom ?? 0;
+      scrollTo(0, document.documentElement.scrollHeight);
+      const cartes = [...document.querySelectorAll('.livre-biblio')], place = limite - Math.max(...cartes.map((c) => c.getBoundingClientRect().bottom)), decor = limite - document.querySelector('.horizon-biblio')!.getBoundingClientRect().bottom;
+      // Chaque élément des cartes peut venir entièrement entre l'en-tête et la barre, et y reçoit le toucher.
+      const caches = cartes.flatMap((c) => [...c.querySelectorAll<HTMLElement>('h2, .infos-biblio p, .ligne-biblio, .suivi-biblio > .discret, .actions > *, .suite-biblio')]).filter((e) => {
+        e.scrollIntoView({ block: 'end' });
+        const b = e.getBoundingClientRect(), dessus = document.elementFromPoint(b.left + b.width / 2, b.bottom - 3);
+        return b.bottom > limite - (barre ? 8 : -1) || b.top < tete || !(e === dessus || e.contains(dessus) || dessus?.contains(e));
+      }).map((e) => e.textContent);
+      return { place, decor, caches, large: document.documentElement.scrollWidth <= innerWidth };
+    });
+    if (process.env.MESURE) { console.log(nom, JSON.stringify(r)); continue; }
+    expect(r, nom).toMatchObject({ caches: [], large: true });
+    expect(r.place, nom).toBeGreaterThanOrEqual(16);
+    expect(Math.round(r.decor), nom).toBeGreaterThanOrEqual(width < 1100 ? 8 : 0);
+  }
+  expect(problemes).toEqual([]);
+  await contexte.close();
+});
