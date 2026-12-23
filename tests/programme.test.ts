@@ -49,13 +49,13 @@ it('suit le reste à la main, jour par jour', () => {
   expect(vue({ evenement: [pompes], suivi }, '2026-12-29')).toEqual([['pompes', '40 répétitions', 'aFaire']]);
 });
 
-it('réunit habitudes, tâches et objectifs liés', () => {
+it('réunit habitudes et tâches, sans montrer un ancien objectif lié', () => {
   const t: Toutes = {
     evenement: [ev('rouler', { objectifId: 'o' })], objectif: [f('o', { nom: 'Cap 500', horizon: 'libre', debut: J, statut: 'actif', cible: 500, unite: 'km' })], avancee: [f('x', { objectifId: 'o', jour: J, valeur: 120 })],
     habitude: [f('h', { nom: 'Lire', rythme: 'jour' }), f('pause', { nom: 'Non', rythme: 'jour', pause: true }), f('semaine', { nom: 'Non', rythme: 'semaine' })], pointage: [f('k', { habitudeId: 'h', jour: J, fait: true })],
     tache: [f('t', { titre: 'Ampoule', jour: J, faite: true }), f('demain', { titre: 'Non', jour: '2026-12-23' })],
   };
-  expect(programme(t, J).map((p) => [p.id, p.detail, p.etat])).toEqual([['rouler', 'Personnel, Cap 500 : 120 sur 500 km', 'aFaire'], ['h', 'Habitude', 'realise'], ['t', 'Foyer', 'realise']]);
+  expect(programme(t, J).map((p) => [p.id, p.detail, p.etat])).toEqual([['rouler', 'Personnel', 'aFaire'], ['h', 'Habitude', 'realise'], ['t', 'Foyer', 'realise']]);
 });
 
 it('garde les événements déjà enregistrés et refuse une unité inconnue', () => {

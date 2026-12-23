@@ -1,32 +1,59 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { archiver, type Anciennes } from '../../partage/archive.ts';
+import { pluriel } from '../../partage/bilans.ts';
+import { jourDe } from '../../partage/salat.ts';
 import type { DocumentFiche } from '../../partage/types-fiches.ts';
-import { local } from '../base-locale.ts';
+import { lireFiches, local } from '../base-locale.ts';
 import { Boite, visibles, type F } from '../composants.tsx';
 import { useFiches } from '../etat.ts';
-import { jourLong } from '../formulaire.tsx';
 import { Icone } from '../icones.tsx';
 import { ouvrirCoffre, sortir, useCoffreOuvert } from './coffre.ts';
 import { ErreurCopie, remettre } from './sauvegarde.ts';
 
 const dire = (e: unknown) => (e instanceof ErreurCopie ? e.message : 'Une erreur est survenue. Réessayez.');
 
-/** La rubrique Documents est retirée, mais ses fichiers sont chiffrés : sans cet accès, ils ne pourraient plus être relus. Rien ne s'affiche s'il n'y en a pas. */
-export function DocumentsConserves() {
+/**
+ * Idées, objectifs et documents : rubriques retirées, données gardées. Tout reste replié ici, sans rien afficher ailleurs.
+ * Rien ne paraît s'il n'y a rien à récupérer.
+ */
+export function AnciennesRubriques() {
+  const idees = visibles(useFiches('idee')).length, objectifs = visibles(useFiches('objectif')).length;
   const documents = visibles<DocumentFiche>(useFiches('document')).sort((a, b) => b.champs.creeLe.localeCompare(a.champs.creeLe));
+  const [erreur, setErreur] = useState('');
+  if (!idees && !objectifs && !documents.length) return null;
+  const enregistrer = async () => {
+    setErreur('');
+    try {
+      const [idee, objectif, avancee, etape, document, projet] = await Promise.all((['idee', 'objectif', 'avancee', 'etape', 'document', 'projet'] as const).map((t) => lireFiches(local, t)));
+      await remettre(`siloto-archive-${jourDe(new Date())}.txt`, `\uFEFF${archiver({ idee, objectif, avancee, etape, document, projet } as unknown as Anciennes)}`, 'text/plain');
+    } catch (e) { setErreur(dire(e)); }
+  };
+  return (
+    <details className="carte" aria-label="Archive des anciennes rubriques"><summary>Archive des anciennes rubriques</summary>
+      <div className="section">
+        <p>Vos anciennes données sont gardées sur cet appareil : {[idees && pluriel(idees, 'idée', 'idées'), objectifs && pluriel(objectifs, 'objectif', 'objectifs'), documents.length && pluriel(documents.length, 'document', 'documents')].filter(Boolean).join(', ')}.</p>
+        <div className="actions"><button type="button" className="bouton" onClick={() => void enregistrer()}>Enregistrer l'archive</button></div>
+        <p className="discret">Un texte lisible partout, non chiffré.{documents.length > 0 && ' Les fichiers se récupèrent un par un ci-dessous.'}</p>
+        {erreur && <p role="alert" className="alerte">{erreur}</p>}
+        {documents.length > 0 && <Fichiers documents={documents} />}
+      </div>
+    </details>
+  );
+}
+
+/** Les fichiers sont chiffrés : sans cet accès, ils ne pourraient plus être relus. */
+function Fichiers({ documents }: { documents: F<DocumentFiche>[] }) {
   const ouvert = useCoffreOuvert(), [vu, setVu] = useState<F<DocumentFiche> | null>(null);
   useEffect(() => { if (!ouvert) setVu(null); }, [ouvert]);
-  if (!documents.length) return null;
   return (
-    <section className="section" aria-label="Documents conservés"><h2>Documents conservés</h2><div className="carte">
-      <p>La rubrique Documents n'existe plus. Vos fichiers restent chiffrés sur cet appareil et dans vos copies. Vous pouvez les enregistrer ailleurs.</p>
+    <>
       {!ouvert && <Ouverture />}
       <ul>{documents.map((d) => (
-        <li className="ligne" key={d.id}><span className="fiche"><span className="tuile"><Icone nom="papier" /></span><span><strong>{d.champs.nom}</strong><span className="discret">{d.champs.echeance ? `Échéance le ${jourLong(d.champs.echeance)}` : 'Échéance non renseignée'}</span></span></span>
+        <li className="ligne" key={d.id}><span className="fiche"><span className="tuile"><Icone nom="papier" /></span><strong>{d.champs.nom}</strong></span>
           <button type="button" className="bouton" disabled={!ouvert} aria-label={`Voir le fichier ${d.champs.nom}`} onClick={() => setVu(d)}><Icone nom={ouvert ? 'vers' : 'cadenas'} taille={18} />Voir</button></li>
       ))}</ul>
-    </div>
       {ouvert && vu && <Apercu document={vu} fermer={() => setVu(null)} />}
-    </section>
+    </>
   );
 }
 

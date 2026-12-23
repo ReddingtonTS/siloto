@@ -52,7 +52,7 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 - Sport (km, minutes, heures, séances) et lecture (versets, pages) : l'avancée se déduit des activités, des pages confirmées et des repères déjà notés. Elle n'est jamais enregistrée une seconde fois.
 - Une activité ne remplit qu'une séance prévue. Une lecture se mesure entre deux repères ; sans repère d'avant, la quantité lue reste inconnue.
 - Le reste se note à la main dans une fiche `suivi`, une par événement et par jour. Habitudes, tâches et étapes gardent leur propre coche.
-- L'objectif lié est affiché, jamais modifié. Il n'est plus proposé à la création, mais un événement qui en porte un peut le garder ou l'enlever.
+- Un ancien objectif lié (`objectifId`) n'est plus affiché ni proposé. La valeur reste dans la fiche, même après une modification.
 
 ## Jeûnes
 
@@ -77,12 +77,12 @@ Objectifs, Idées, Documents, Noter vite et Vue d'ensemble n'ont plus de page. A
 | Fiches | Ce qu'elles deviennent |
 | --- | --- |
 | `habitude`, `pointage` | Toujours utilisées par l'accueil et les bilans. Elles se gèrent dans le Planning (`Habitudes.tsx`), s'il en existe au moins une |
-| `objectif`, `avancee`, `etape` | Leurs dates restent dans le planning et la cloche, l'avancée d'un objectif lié dans le programme |
-| `idee` | Comptées dans les bilans d'une période qui en contient |
-| `document` et `fichiers` | Échéances dans le planning et la cloche, fichiers dans Réglages, « Documents conservés » |
+| `objectif`, `avancee`, leurs `etape` | Archivés : ni planning, ni programme, ni recherche |
+| `idee` | Archivées. Seul leur nombre reste dans les bilans d'une période qui en contient |
+| `document` et `fichiers` | Archivés. L'échéance reste une date du planning et de la cloche, sans lien vers le document |
 | `reglageAccueil` | Ni lu ni écrit, conservé |
 
-Idées, objectifs et documents se retrouvent aussi dans la Recherche et les tableaux des Réglages.
+L'archive est un bloc replié au bas des Réglages (`AnciennesRubriques.tsx`), absent s'il n'y a rien à récupérer. Elle remet un texte lisible (`src/partage/archive.ts`) et ouvre les fichiers chiffrés un par un. La corbeille montre encore ce qui y était, pour le restaurer. Les copies chiffrées emportent tout.
 
 ## Religion
 

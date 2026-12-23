@@ -1,6 +1,6 @@
 import { echeances } from './finances.ts';
 import { decaler } from './salat.ts';
-import type { Champs, DocumentFiche, Etape, Evenement, Mouvement, Objectif, Proche, Projet, Recurrent, Tache, TypeFiche, Unite } from './types-fiches.ts';
+import type { Champs, DocumentFiche, Etape, Evenement, Mouvement, Proche, Projet, Recurrent, Tache, TypeFiche, Unite } from './types-fiches.ts';
 
 export interface Ligne { id: string; type: TypeFiche; titre: string; detail: string; jour: string; heure: string | null; page: string }
 export type Toutes = Partial<Record<TypeFiche, { id: string; champs: Champs }[]>>;
@@ -38,12 +38,11 @@ export function agenda(t: Toutes, debut: string, fin: string): Ligne[] {
     for (const e of echeances(de<Recurrent>(t, 'recurrent'), de<Mouvement>(t, 'mouvement'), m)) if (!e.reglee) poser('recurrent', e.recurrent.id, e.recurrent.champs.nom, e.recurrent.champs.genre === 'revenu' ? 'Revenu attendu' : 'À payer', e.jour, 'finances');
   }
   for (const x of de<Projet>(t, 'projet')) if (x.champs.statut !== 'termine') poser('projet', x.id, x.champs.nom, 'Date du projet', x.champs.fin, 'projets');
-  // Objectifs et documents n'ont plus de rubrique : leurs dates restent, et mènent là où l'on peut encore les retrouver.
-  const parents = new Map<string, readonly [string, string]>([...de<Projet>(t, 'projet').map((x) => [x.id, [x.champs.nom, 'projets']] as const), ...de<Objectif>(t, 'objectif').map((x) => [x.id, [x.champs.nom, 'calendrier']] as const)]);
-  for (const x of de<Etape>(t, 'etape')) { const p = parents.get(x.champs.parentId); if (p && !x.champs.faite) poser('etape', x.id, x.champs.titre, p[0], x.champs.jour, p[1]); }
-  for (const x of de<Objectif>(t, 'objectif')) if (x.champs.statut === 'actif') poser('objectif', x.id, x.champs.nom, 'Objectif', x.champs.fin, 'calendrier');
+  // Les objectifs sont archivés : ni leurs dates ni leurs étapes ne paraissent ici. L'échéance d'un document reste une simple date, sans raccourci vers lui.
+  const projets = new Map(de<Projet>(t, 'projet').map((x) => [x.id, x.champs.nom]));
+  for (const x of de<Etape>(t, 'etape')) if (!x.champs.faite && projets.has(x.champs.parentId)) poser('etape', x.id, x.champs.titre, projets.get(x.champs.parentId)!, x.champs.jour, 'projets');
   for (const x of de<Tache>(t, 'tache')) if (!x.champs.faite) poser('tache', x.id, x.champs.titre, 'Foyer', x.champs.jour, 'famille');
-  for (const x of de<DocumentFiche>(t, 'document')) poser('document', x.id, x.champs.nom, 'Échéance du document', x.champs.echeance, 'reglages');
+  for (const x of de<DocumentFiche>(t, 'document')) poser('document', x.id, x.champs.nom, 'Échéance du document', x.champs.echeance, 'calendrier');
   return lignes.sort((a, b) => a.jour.localeCompare(b.jour) || (a.heure ?? '').localeCompare(b.heure ?? '') || a.titre.localeCompare(b.titre, 'fr'));
 }
 

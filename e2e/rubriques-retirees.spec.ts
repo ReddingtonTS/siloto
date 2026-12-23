@@ -50,13 +50,14 @@ test('rubriques retirées : rien de perdu, aucun lien mort, le reste intact', as
   await test.step("l'accueil et la cloche gardent leurs données", async () => {
     const programme = page.getByRole('region', { name: 'Programme du jour' });
     await expect(programme).toContainText('Grande sortie');
-    await expect(programme).toContainText('Rouler plus : 120');
+    await expect(programme).not.toContainText('Rouler plus');
     await programme.getByRole('button', { name: 'Marcher dix minutes, à faire' }).click();
     await expect(programme.getByRole('button', { name: 'Marcher dix minutes, réalisé' })).toBeVisible();
     await photo(page, 'n1-accueil');
     await page.getByRole('button', { name: /^Notifications/ }).click();
+    // L'échéance reste un simple rappel de date : elle mène au planning, pas à une rubrique.
     await boite.getByRole('link', { name: /Passeport arrive à échéance/ }).click();
-    await expect(page.getByRole('heading', { name: 'Réglages', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Planning', level: 1 })).toBeVisible();
   });
 
   await test.step('aucun menu ne les propose, sur téléphone comme sur ordinateur', async () => {
@@ -81,7 +82,9 @@ test('rubriques retirées : rien de perdu, aucun lien mort, le reste intact', as
   await test.step('le planning garde les dates et les habitudes', async () => {
     await aller(page, 'Planning');
     const venir = page.getByRole('region', { name: 'À venir' });
-    for (const t of ['Rouler plus', 'Régler le vélo', 'Passeport']) await expect(venir).toContainText(t);
+    await expect(venir).toContainText('Passeport');
+    await expect(venir.getByRole('link')).toHaveCount(0);
+    for (const t of ['Rouler plus', 'Régler le vélo']) await expect(page.getByRole('main')).not.toContainText(t);
     const marche = page.getByRole('article', { name: 'Marcher dix minutes' });
     await expect(marche).toContainText('2 fois sur 30 jours');
     await marche.getByRole('button', { name: /^Marcher/ }).click();
@@ -94,6 +97,12 @@ test('rubriques retirées : rien de perdu, aucun lien mort, le reste intact', as
     await expect(boite.getByLabel('Titre')).toBeVisible();
     await expect(boite.getByLabel('Objectif lié')).toHaveCount(0);
     await boite.getByRole('button', { name: 'Fermer' }).click();
+    // Modifier un événement qui portait un objectif ne montre plus ce lien, et ne l'efface pas.
+    await page.getByRole('region', { name: 'Jour choisi' }).getByRole('button', { name: /Grande sortie/ }).click();
+    await expect(boite.getByLabel('Titre')).toHaveValue('Grande sortie');
+    await expect(boite.getByLabel('Objectif lié')).toHaveCount(0);
+    await boite.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await expect(boite).toHaveCount(0);
   });
 
   await test.step('les bilans comptent toujours tout', async () => {
@@ -103,16 +112,29 @@ test('rubriques retirées : rien de perdu, aucun lien mort, le reste intact', as
 
   await test.step('les anciens contenus se retrouvent et se récupèrent', async () => {
     await aller(page, 'Recherche');
-    await page.getByLabel('Rechercher partout').fill('potager');
-    await page.getByRole('link', { name: /Potager/ }).click();
-    const tableau = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Idées', exact: true }).click();
-    expect(readFileSync(await (await tableau).path(), 'utf8')).toContain('Côté sud');
+    for (const t of ['potager', 'rouler plus', 'régler', 'passeport']) {
+      await page.getByLabel('Rechercher partout').fill(t);
+      await expect(page.getByText('Rien ne correspond.'), t).toBeVisible();
+    }
+    await page.getByLabel('Rechercher partout').fill('marcher');
+    await expect(page.getByRole('list', { name: 'Résultats' }).getByRole('listitem')).toHaveCount(1);
+    await aller(page, 'Réglages');
+    // Replié : aucun ancien contenu ne se lit dans les Réglages.
+    for (const t of ['Potager', 'Rouler plus', 'Passeport']) await expect(page.getByText(t)).toBeHidden();
+    for (const t of ['Idées', 'Objectifs', 'Documents']) await expect(page.getByRole('button', { name: t, exact: true })).toHaveCount(0);
+    const archive = page.getByRole('group', { name: 'Archive des anciennes rubriques' });
+    await archive.getByText('Archive des anciennes rubriques').click();
+    await expect(archive).toContainText('1 idée, 1 objectif, 1 document');
+    const attente = page.waitForEvent('download');
+    await archive.getByRole('button', { name: "Enregistrer l'archive" }).click();
+    const texte = readFileSync(await (await attente).path(), 'utf8');
+    for (const t of ['Potager', 'Côté sud', 'Rouler plus', 'Cible : 500 km', ' : 120 km', 'Étape : Régler le vélo', 'Passeport']) expect(texte).toContain(t);
     await recuperer(page);
     await photo(page, 'n3-reglages');
   });
 
-  const attendu = (l: { id: string; champs: unknown }[]) => { for (const [i, type, champs] of AVANT) expect(l.filter((x) => x.id === i).map((x) => x.champs), type).toEqual([type === 'habitude' ? { ...champs, pause: false } : champs]); };
+  // L'événement et l'habitude ont été réenregistrés : leurs champs vides s'ajoutent, rien d'autre ne change.
+  const attendu = (l: { id: string; champs: unknown }[]) => { for (const [i, type, champs] of AVANT) expect(l.filter((x) => x.id === i).map((x) => x.champs), type)[type === 'habitude' || type === 'evenement' ? 'toMatchObject' : 'toEqual']([champs]); };
   attendu(await lireBase(page));
 
   await test.step('une copie les emporte toujours, fichiers compris', async () => {
@@ -129,6 +151,7 @@ test('rubriques retirées : rien de perdu, aucun lien mort, le reste intact', as
     await page.getByLabel('Phrase secrète de la copie').fill('phrase de la copie');
     await page.getByRole('button', { name: 'Reprendre cette copie' }).click();
     await aller(page, 'Réglages');
+    await page.getByText('Archive des anciennes rubriques').click();
     await recuperer(page);
     attendu(await lireBase(page));
   });
@@ -148,7 +171,7 @@ test('rubriques retirées : rien de perdu, aucun lien mort, le reste intact', as
 });
 
 async function recuperer(page: Page) {
-  const conserves = page.getByRole('region', { name: 'Documents conservés' }), voir = conserves.getByRole('button', { name: 'Voir le fichier Passeport' });
+  const conserves = page.getByRole('group', { name: 'Archive des anciennes rubriques' }), voir = conserves.getByRole('button', { name: 'Voir le fichier Passeport' });
   await expect(voir).toBeDisabled();
   await conserves.getByLabel('Phrase du coffre-fort').fill('autre phrase');
   await conserves.getByRole('button', { name: 'Ouvrir le coffre-fort' }).click();

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { archiver, type Anciennes } from '../src/partage/archive.ts';
 import { agenda, type Toutes } from '../src/partage/agenda.ts';
 import { calculer } from '../src/partage/bilans.ts';
 import { programme } from '../src/partage/programme.ts';
@@ -34,12 +35,25 @@ it('les fiches de ces rubriques restent valables, donc une ancienne copie aussi'
   for (const [type, l] of Object.entries(T)) for (const f of l) expect(SCHEMAS[type as TypeFiche].safeParse(f.champs).success, type).toBe(true);
 });
 
-it('le planning, le programme et la recherche les gardent, sans lien vers une page retirée', () => {
+it('idées et objectifs ne paraissent plus au planning, au programme ni dans la recherche', () => {
   const dates = agenda(T, jour, jour), jourMeme = programme(T, jour);
-  expect(dates.map((l) => l.titre).sort()).toEqual(['Passeport', 'Rouler plus', 'Réviser le vélo', 'Sortie'].sort());
-  expect(jourMeme.map((l) => l.titre).sort()).toEqual(['Marcher', 'Passeport', 'Rouler plus', 'Réviser le vélo', 'Sortie'].sort());
-  expect(jourMeme.find((l) => l.titre === 'Sortie')!.detail).toContain('Rouler plus : 120');
-  for (const l of [...dates, ...jourMeme, ...lister(T)]) expect(pages.has(l.page.split('/')[0]!), l.titre).toBe(true);
+  expect(dates.map((l) => l.titre).sort()).toEqual(['Passeport', 'Sortie']);
+  expect(jourMeme.map((l) => l.titre).sort()).toEqual(['Marcher', 'Passeport', 'Sortie']);
+  expect(jourMeme.find((l) => l.titre === 'Sortie')!.detail).not.toContain('Rouler plus');
+  expect(lister(T).map((l) => l.titre).sort()).toEqual(['Marcher', 'Sortie']);
+  // L'échéance d'un document reste une date du planning, sans raccourci vers les Réglages.
+  for (const l of [...dates, ...jourMeme, ...lister(T)]) expect(l.page, l.titre).not.toBe('reglages');
+});
+
+it('la corbeille les montre encore, pour pouvoir les restaurer', () => {
+  expect(lister(T, T, true).map((l) => l.titre)).toEqual(expect.arrayContaining(['Potager', 'Rouler plus', 'Passeport']));
+});
+
+it("l'archive reprend tout, étapes, avancées et corbeille comprises", () => {
+  const g = (type: 'idee' | 'objectif' | 'avancee' | 'etape' | 'document') => T[type].map((f) => ({ ...f, supprimee: type === 'idee' }));
+  const texte = archiver({ idee: g('idee'), objectif: g('objectif'), avancee: g('avancee'), etape: g('etape'), document: g('document'), projet: [] } as unknown as Anciennes);
+  for (const x of ['IDÉES (1)', 'Potager (dans la corbeille)', 'OBJECTIFS (1)', 'Cible : 500 km', 'Avancée du 01/03/2026 : 120 km', 'Étape : Réviser le vélo, à faire', 'DOCUMENTS (1)', 'Fichier : p.png', 'Échéance : 10/03/2026']) expect(texte).toContain(x);
+  expect(texte).not.toMatch(/undefined|null/);
 });
 
 it('les bilans comptent toujours les anciennes idées et les habitudes', () => {

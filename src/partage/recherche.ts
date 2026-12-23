@@ -9,7 +9,7 @@ type Lecture = [module: string, page: string, titre: (c: Champs, nom: (id: unkno
 
 /** Ce qui se cherche. Les types absents sont des réglages ou de simples coches. */
 const QUOI: Partial<Record<TypeFiche, Lecture>> = {
-  idee: ['Idées conservées', 'reglages', (c) => t(c.texte), ['note', 'lien']],
+  idee: ['Ancienne rubrique Idées', 'reglages', (c) => t(c.texte), ['note', 'lien']],
   activite: ['Sport', 'sport', (c) => t(c.titre) || 'Activité sportive', ['note']],
   velo: ['Sport', 'sport', (c) => t(c.nom), []],
   entretien: ['Sport', 'sport', (c, nom) => [t(c.quoi), nom(c.veloId)].filter(Boolean).join(', '), []],
@@ -22,7 +22,7 @@ const QUOI: Partial<Record<TypeFiche, Lecture>> = {
   tache: ['Famille', 'famille', (c) => t(c.titre), []],
   evenement: ['Planning', 'calendrier', (c) => t(c.titre), ['lieu', 'note']],
   projet: ['Projets', 'projets', (c) => t(c.nom), ['description', 'objectif', 'lien']],
-  objectif: ['Objectifs conservés', 'reglages', (c) => t(c.nom), ['note']],
+  objectif: ['Ancienne rubrique Objectifs', 'reglages', (c) => t(c.nom), ['note']],
   habitude: ['Planning', 'calendrier', (c) => t(c.nom), []],
   etape: ['Étapes', 'projets', (c, nom) => [t(c.titre), nom(c.parentId)].filter(Boolean).join(', '), []],
   mesure: ['Corps', 'corps', () => 'Mesures', ['note']],
@@ -30,20 +30,23 @@ const QUOI: Partial<Record<TypeFiche, Lecture>> = {
   dhikr: ['Invocations conservées', 'reglages', (c) => t(c.nom), ['texte', 'source']],
   cours: ['Religion', 'religion/cours', (c) => t(c.titre), ['texte', 'source']],
   carte: ['Religion', 'religion/revisions', (c) => t(c.question), ['reponse', 'source']],
-  document: ['Documents conservés', 'reglages', (c) => t(c.nom), ['note', 'fichierNom']],
+  document: ['Ancienne rubrique Documents', 'reglages', (c) => t(c.nom), ['note', 'fichierNom']],
   bilan: ['Bilans', 'bilans', () => 'Bilan', ['texte']],
 };
 
+/** Rubriques retirées : leurs fiches sont archivées dans les Réglages. Seule la corbeille les montre, pour pouvoir les restaurer. */
+const ARCHIVEES: TypeFiche[] = ['idee', 'objectif', 'document'];
+
 const plat = (x: string) => x.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
-export function lister(toutes: Toutes, noms: Toutes = toutes): Trouvaille[] {
+export function lister(toutes: Toutes, noms: Toutes = toutes, corbeille = false): Trouvaille[] {
   const connus = new Map<string, string>();
   for (const type of ['velo', 'recurrent', 'enveloppe', 'coffre', 'proche', 'projet', 'objectif'] as const) for (const f of de<{ nom: string }>(noms, type)) connus.set(f.id, f.champs.nom);
-  const objectifs = new Set((noms.objectif ?? []).map((o) => o.id));
-  return (Object.keys(QUOI) as TypeFiche[]).flatMap((type) => {
+  const projets = new Set([...(noms.projet ?? []), ...(toutes.projet ?? [])].map((p) => p.id));
+  return (Object.keys(QUOI) as TypeFiche[]).filter((type) => corbeille || !ARCHIVEES.includes(type)).flatMap((type) => {
     const [module, page, titre, champs] = QUOI[type]!;
-    return (toutes[type] ?? []).map(({ id, champs: c }) => ({
-      id, type, module, page: type === 'etape' && objectifs.has(String(c.parentId)) ? 'reglages' : page, titre: titre(c, (x) => connus.get(String(x)) ?? ''),
+    return (toutes[type] ?? []).filter((f) => corbeille || type !== 'etape' || projets.has(String(f.champs.parentId))).map(({ id, champs: c }) => ({
+      id, type, module, page, titre: titre(c, (x) => connus.get(String(x)) ?? ''),
       texte: champs.map((k) => t(c[k])).filter(Boolean).join(' '), jour: t(c.jour) || t(c.creeLe).slice(0, 10) || t(c.debut) || null,
     }));
   });

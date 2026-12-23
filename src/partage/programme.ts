@@ -1,10 +1,9 @@
 import { agenda, de, NOMS_EVENEMENT, quantite, tombe, type Toutes } from './agenda.ts';
-import { progres } from './bilans.ts';
 import { rang } from './coran.ts';
 import { echeances } from './finances.ts';
 import { confirmees, pagesCoran } from './lecture-coran.ts';
 import { bornes, pageDuRang, positionPage } from './mushaf.ts';
-import type { Activite, Avancee, Etape, Evenement, Habitude, Lecture, Mouvement, Objectif, PageCoran, Pointage, Projet, Recurrent, Sport, Suivi, Tache, TypeFiche, Unite } from './types-fiches.ts';
+import type { Activite, Etape, Evenement, Habitude, Lecture, Mouvement, PageCoran, Pointage, Projet, Recurrent, Sport, Suivi, Tache, TypeFiche, Unite } from './types-fiches.ts';
 
 export type Etat = 'aFaire' | 'enCours' | 'realise';
 export interface Prevu {
@@ -87,13 +86,11 @@ export function programme(t: Toutes, jour: string): Prevu[] {
     ...parLecture(evenements.filter((e) => suiviCoran(e.champs)), de<Lecture>(t, 'lecture').map((l) => l.champs), pagesCoran(t), jour),
   ]);
   const suivis = new Map(de<Suivi>(t, 'suivi').filter((s) => s.champs.jour === jour).map((s) => [s.champs.evenementId, s.champs]));
-  const objectifs = de<Objectif>(t, 'objectif'), avancees = de<Avancee>(t, 'avancee'), etapes = de<Etape>(t, 'etape');
   const r: Prevu[] = evenements.map(({ id, champs: e }) => {
     const m = mesures.get(id), s = suivis.get(id), fait = m ? m.fait : s?.quantite ?? null;
-    const o = objectifs.find((x) => x.id === e.objectifId), p = o && progres(o, avancees, etapes);
     return {
       id, type: 'evenement', genre: e.genre, sport: e.sport ?? null, titre: e.titre, heure: e.heure ?? null, page: { sport: 'sport', coran: 'lire', priere: 'salat' }[e.genre as string] ?? 'calendrier',
-      detail: [e.quantite == null ? NOMS_EVENEMENT[e.genre] : '', e.lieu, o && `${o.champs.nom}${p ? ` : ${p.texte}` : ''}`].filter(Boolean).join(', '),
+      detail: [e.quantite == null ? NOMS_EVENEMENT[e.genre] : '', e.lieu].filter(Boolean).join(', '),
       vise: e.quantite == null ? null : { quantite: e.quantite, unite: e.unite ?? null }, fait, source: m ? 'module' : 'main', etat: m ? m.etat : s?.fait ? 'realise' : etatDe(e.quantite, fait, !!fait),
     };
   });
@@ -102,10 +99,10 @@ export function programme(t: Toutes, jour: string): Prevu[] {
   const pointees = new Set(de<Pointage>(t, 'pointage').filter((p) => p.champs.fait && p.champs.jour === jour).map((p) => p.champs.habitudeId));
   for (const h of de<Habitude>(t, 'habitude')) if (!h.champs.pause && h.champs.rythme === 'jour') simple('habitude', h.id, h.champs.nom, 'Habitude', 'calendrier', coche(pointees.has(h.id)), 'main');
   for (const x of de<Tache>(t, 'tache')) if (x.champs.jour === jour) simple('tache', x.id, x.champs.titre, 'Foyer', 'famille', coche(x.champs.faite), 'main');
-  const parents = new Map<string, readonly [string, string]>([...de<Projet>(t, 'projet').map((x) => [x.id, [x.champs.nom, 'projets']] as const), ...objectifs.map((x) => [x.id, [x.champs.nom, 'calendrier']] as const)]);
-  for (const x of etapes) { const p = parents.get(x.champs.parentId); if (p && x.champs.jour === jour) simple('etape', x.id, x.champs.titre, p[0], p[1], coche(x.champs.faite), 'main'); }
+  const projets = new Map(de<Projet>(t, 'projet').map((x) => [x.id, x.champs.nom]));
+  for (const x of de<Etape>(t, 'etape')) if (x.champs.jour === jour && projets.has(x.champs.parentId)) simple('etape', x.id, x.champs.titre, projets.get(x.champs.parentId)!, 'projets', coche(x.champs.faite), 'main');
   for (const e of echeances(de<Recurrent>(t, 'recurrent'), de<Mouvement>(t, 'mouvement'), jour.slice(0, 7))) if (e.jour === jour) simple('recurrent', e.recurrent.id, e.recurrent.champs.nom, e.recurrent.champs.genre === 'revenu' ? 'Revenu attendu' : 'Paiement prévu', 'finances', coche(!!e.reglee), 'module');
-  for (const l of agenda(t, jour, jour)) if (['proche', 'projet', 'objectif', 'document'].includes(l.type)) simple(l.type, l.id, l.titre, l.detail, l.page, null, null);
+  for (const l of agenda(t, jour, jour)) if (['proche', 'projet', 'document'].includes(l.type)) simple(l.type, l.id, l.titre, l.detail, l.page, null, null);
   return r;
 }
 

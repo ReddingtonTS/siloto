@@ -4,13 +4,13 @@ import { local, viderAppareil } from '../base-locale.ts';
 import { Theme } from '../ecrans/Apparence.tsx';
 import { Entete } from '../decor.tsx';
 import { verrouiller } from './coffre.ts';
-import { DocumentsConserves } from './DocumentsConserves.tsx';
+import { AnciennesRubriques } from './AnciennesRubriques.tsx';
 import { FaireCopie, ReprendreCopie } from './Copie.tsx';
 import { remettre, tableau } from './sauvegarde.ts';
 
 const SourcesCoran = lazy(() => import('../ecrans/religion/SourcesCoran.tsx'));
 
-const TABLEAUX: [TypeFiche, string][] = [['idee', 'Idées'], ['activite', 'Activités'], ['entretien', 'Entretiens'], ['priere', 'Prières'], ['mouvement', 'Finances'], ['mesure', 'Corps'], ['evenement', 'Planning'], ['projet', 'Projets'], ['objectif', 'Objectifs'], ['proche', 'Proches'], ['cours', 'Cours'], ['carte', 'Révisions'], ['dhikr', 'Invocations'], ['document', 'Documents']];
+const TABLEAUX: [TypeFiche, string][] = [['activite', 'Activités'], ['entretien', 'Entretiens'], ['priere', 'Prières'], ['mouvement', 'Finances'], ['mesure', 'Corps'], ['evenement', 'Planning'], ['projet', 'Projets'], ['proche', 'Proches'], ['cours', 'Cours'], ['carte', 'Révisions'], ['dhikr', 'Invocations']];
 
 export function ReglagesSansCompte({ efface }: { efface: () => void }) {
   const [confirmer, setConfirmer] = useState(false);
@@ -22,7 +22,6 @@ export function ReglagesSansCompte({ efface }: { efface: () => void }) {
       <section className="section"><h2>Faire une copie</h2><FaireCopie /></section>
       <section className="section"><h2>Reprendre une copie</h2><ReprendreCopie /></section>
       </div>
-      <DocumentsConserves />
       <section className="section"><h2>Tableau pour Excel</h2><div className="carte">
         <p>Ce fichier n'est pas chiffré et ne remplace pas une copie. Rangez-le dans un endroit sûr.</p>
         <div className="actions">{TABLEAUX.map(([type, nom]) => (
@@ -30,6 +29,7 @@ export function ReglagesSansCompte({ efface }: { efface: () => void }) {
         ))}</div>
       </div></section>
       <section className="section" id="coran"><h2>Sources et références coraniques</h2><Suspense fallback={null}><SourcesCoran /></Suspense></section>
+      <AnciennesRubriques />
       <section className="section"><h2>Confidentialité</h2><div className="carte creuse">
         <p>Vos données restent dans le navigateur de cet appareil. Une personne qui déverrouille l'appareil peut les lire, sauf le contenu des documents conservés, qui reste chiffré. Effacer les données du navigateur efface aussi Siloto.</p>
         {confirmer && <p className="alerte">Tout sera effacé de cet appareil, définitivement. Seule une copie permettra de retrouver vos données.</p>}

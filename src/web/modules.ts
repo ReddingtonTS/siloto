@@ -31,7 +31,7 @@ const ANCIENNES: Record<string, string> = { 'religion/dons': 'finances/dons', 'r
 export const adresseActuelle = (adresse: string) => ANCIENNES[adresse] ?? ANCIENNES[adresse.split('/')[0]!] ?? adresse;
 
 /** Icône d'un élément : ce qui n'a plus de rubrique garde la sienne. */
-const ICONES: Partial<Record<TypeFiche, NomIcone>> = { habitude: 'repeter', objectif: 'cible', idee: 'idee', document: 'papier' };
+const ICONES: Partial<Record<TypeFiche, NomIcone>> = { habitude: 'repeter', objectif: 'papier', idee: 'papier', document: 'papier' };
 export const iconeDe = (x: { type: TypeFiche; page: string }) => ICONES[x.type] ?? moduleDe(x.page).icone;
 
 /** Sourate ouverte dans l'espace de mémorisation, qui s'affiche sans aucun menu. 0 : aucune. */

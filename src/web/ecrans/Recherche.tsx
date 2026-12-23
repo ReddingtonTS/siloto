@@ -13,7 +13,7 @@ export function Recherche() {
   const toutes = useToutes();
   const [demande, setDemande] = useState(''), [corbeille, setCorbeille] = useState(false), [combien, setCombien] = useState(40);
   const jetees = useLiveQuery(async () => (corbeille ? Object.fromEntries(await Promise.all(TYPES_FICHES.map(async (t) => [t, (await lireFiches(local, t)).filter((f) => f.supprimee)] as const))) as Record<TypeFiche, Fiche[]> : null), [corbeille]);
-  const liste = useMemo(() => (toutes ? lister(corbeille ? (jetees ?? {}) : toutes, toutes) : []), [toutes, jetees, corbeille]);
+  const liste = useMemo(() => (toutes ? lister(corbeille ? (jetees ?? {}) : toutes, toutes, corbeille) : []), [toutes, jetees, corbeille]);
   const vus = demande.trim() || !corbeille ? chercher(liste, demande) : liste;
   return (
     <main className="page recherche">

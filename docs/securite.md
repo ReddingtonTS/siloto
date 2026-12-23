@@ -32,10 +32,10 @@
 
 ## Documents conservés, dans la version sans compte
 
-La rubrique Documents est retirée : aucun fichier ne s'ajoute plus. Ceux déjà rangés s'ouvrent et s'enregistrent depuis les Réglages.
+La rubrique Documents est retirée : aucun fichier ne s'ajoute plus. Ceux déjà rangés s'ouvrent et s'enregistrent depuis l'archive, au bas des Réglages. Le texte de l'archive n'est pas chiffré : l'écran le dit. Il ne contient pas les fichiers.
 
 - Chaque fichier est chiffré sur l'appareil (AES-GCM 256), avec une clé tirée de la phrase du coffre-fort (PBKDF2-SHA-256, 600 000 tours). L'identifiant du document est lié au contenu chiffré : deux fichiers ne peuvent pas être échangés.
 - La phrase n'est jamais enregistrée. La clé reste en mémoire, ne peut pas être extraite, et disparaît après cinq minutes sans usage, au rechargement ou à l'effacement.
-- Le nom, la catégorie, l'échéance et la note ne sont pas chiffrés, pour la recherche et le calendrier.
+- Le nom, la catégorie, l'échéance et la note ne sont pas chiffrés, pour le planning et l'archive.
 - Dans une copie, les fichiers restent chiffrés avec la phrase du coffre-fort, puis le tout avec celle de la copie.
 - Seules les images courantes s'affichent. Les autres fichiers, SVG compris, sont remis à l'appareil sans être ouverts dans Siloto.

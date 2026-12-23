@@ -1,4 +1,4 @@
-import type { DocumentFiche, Etape, Projet } from '../../partage/types-fiches.ts';
+import type { Etape, Projet } from '../../partage/types-fiches.ts';
 import { euros, visibles } from '../composants.tsx';
 import { useFiches } from '../etat.ts';
 import { jourLong, useEditeur, Vide, type Champ } from '../formulaire.tsx';
@@ -15,7 +15,7 @@ export const CHAMPS_PROJET: Champ[] = [
 ];
 
 export function Projets() {
-  const projets = visibles<Projet>(useFiches('projet')), etapes = visibles<Etape>(useFiches('etape')), documents = visibles<DocumentFiche>(useFiches('document'));
+  const projets = visibles<Projet>(useFiches('projet')), etapes = visibles<Etape>(useFiches('etape'));
   const { rendu, ouvrir } = useEditeur();
   const actifs = projets.filter((p) => p.champs.statut === 'actif').length;
   return (
@@ -30,7 +30,7 @@ export function Projets() {
             <h2>{nom} <span className="discret">{siens.length || ''}</span></h2>
             {!siens.length && <Vide>Donnez un nom à votre projet. Tout le reste est facultatif.</Vide>}
             <div className="grille">{siens.map((p) => {
-              const lies = documents.filter((d) => d.champs.parentId === p.id), e = etapes.filter((x) => x.champs.parentId === p.id), f = e.filter((x) => x.champs.faite).length;
+              const e = etapes.filter((x) => x.champs.parentId === p.id), f = e.filter((x) => x.champs.faite).length;
               return (
                 <article className="carte" key={p.id} aria-label={p.champs.nom}>
                   <button type="button" className="fiche" onClick={() => ouvrir({ type: 'projet', titre: p.champs.nom, champs: CHAMPS_PROJET, fiche: p })}>{e.length ? <Anneau part={f / e.length} taille={52} trait={6} nom={`${f} étapes sur ${e.length}`}>{f}/{e.length}</Anneau> : <span className="tuile"><Icone nom="projet" /></span>}
@@ -39,7 +39,6 @@ export function Projets() {
                   {p.champs.description && <p>{p.champs.description}</p>}
                   {p.champs.lien && <a href={p.champs.lien} target="_blank" rel="noopener noreferrer">Ouvrir le lien</a>}
                   <Etapes parentId={p.id} etapes={etapes} ouvrir={ouvrir} />
-                  {lies.length > 0 && <p className="discret">Documents : {lies.map((d) => d.champs.nom).join(', ')}</p>}
                 </article>
               );
             })}</div>

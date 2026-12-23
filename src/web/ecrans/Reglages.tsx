@@ -5,6 +5,7 @@ import { lancerSynchro, useConflits, useEnAttente } from '../etat.ts';
 import { resoudre } from '../synchro.ts';
 import { Entete } from '../decor.tsx';
 import { EtatSynchro } from './Notifications.tsx';
+import { AnciennesRubriques } from '../sans-compte/AnciennesRubriques.tsx';
 import { Theme } from './Apparence.tsx';
 import { CodesSecours } from './Seuil.tsx';
 
@@ -87,11 +88,12 @@ export function Reglages({ deconnecte }: { deconnecte: () => void }) {
         </div></section>
         <section className="section"><h2>Vos données</h2><div className="carte">
           <p>L'export n'est pas chiffré. Rangez-le dans un endroit sûr.</p>
-          <div className="actions"><button type="button" className="bouton" onClick={() => agir(() => exporter({ format: 'json' }))}>Tout exporter (JSON)</button><button type="button" className="bouton" onClick={() => agir(() => exporter({ format: 'csv', type: 'idee' }))}>Idées (CSV)</button></div>
+          <div className="actions"><button type="button" className="bouton" onClick={() => agir(() => exporter({ format: 'json' }))}>Tout exporter (JSON)</button></div>
         </div></section>
         <section className="section"><h2>Opérations récentes</h2><ul className="carte">{s.journal.map((j) => <li key={j.id}>{ACTIONS[j.action] ?? j.action}<p className="discret">{quand(j.le)}{j.detail && !j.action.startsWith('fiche') ? `, ${j.detail}` : ''}</p></li>)}</ul></section>
       </>}
       <section className="section" id="coran"><h2>Sources et références coraniques</h2><Suspense fallback={null}><SourcesCoran /></Suspense></section>
+      <AnciennesRubriques />
       <section className="section">
         {confirmer === 'sortie' && <p className="alerte">{attente || conflits.length ? 'Des saisies de cet appareil ne sont pas encore enregistrées ailleurs. Elles seront perdues.' : 'Les données seront effacées de cet appareil et resteront sur le serveur.'}</p>}
         <button type="button" className="bouton" onClick={apresConfirmation('sortie', () => agir(async () => { await envoyer('/deconnexion'); await viderAppareil(local, true); deconnecte(); }))}>{confirmer === 'sortie' ? 'Confirmer la déconnexion' : 'Se déconnecter de cet appareil'}</button>
