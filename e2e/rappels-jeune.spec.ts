@@ -1,15 +1,26 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { commencer, photo } from './sans-compte.ts';
 
 // Le Chromium allégé des essais refuse toujours les notifications : il faut le navigateur entier.
 test.use(process.env.CHROMIUM ? {} : { channel: 'chromium' });
 
-const notifications = (page: Page) => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.body));
+/**
+ * Note chaque notification que le navigateur dit avoir affichée depuis l'ouverture de la page.
+ * Interroger `getNotifications` pendant l'envoi la fait perdre dans Chromium (79 fois sur 80) : l'essai ne l'appelle qu'ensuite.
+ */
+const surveiller = (contexte: BrowserContext) => contexte.addInitScript(() => {
+  const envoyees: string[] = []; Object.assign(window, { envoyees });
+  const p = ServiceWorkerRegistration.prototype, montrer = p.showNotification;
+  p.showNotification = async function (titre, options) { await montrer.call(this, titre, options); envoyees.push(options?.body ?? ''); };
+});
+const envoyees = (page: Page) => page.evaluate(() => (window as unknown as { envoyees: string[] }).envoyees);
+const affichees = (page: Page) => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.body));
 const ouvrirJeunes = async (page: Page) => { await page.goto('./#/religion/jeunes'); await page.reload(); await expect(page.getByRole('heading', { name: 'Jeûnes', level: 1 })).toBeVisible(); };
 
 test('rappels : choix, horaires, suspension et notification', async ({ browser }) => {
   const { contexte, page, problemes } = await commencer(browser);
   await contexte.grantPermissions(['notifications']);
+  await surveiller(contexte);
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.clock.install({ time: new Date('2026-12-20T21:40:00+01:00') });
   await ouvrirJeunes(page);
@@ -33,16 +44,17 @@ test('rappels : choix, horaires, suspension et notification', async ({ browser }
 
   // Suspendu : rien à l'heure dite. Réactivé : une seule suggestion, même après une réouverture.
   await page.clock.runFor(6 * 60_000);
-  expect(await notifications(page)).toEqual([]);
+  expect(await envoyees(page)).toEqual([]);
   await page.getByRole('button', { name: 'Réactiver' }).click();
   await expect(dimanche).toBeChecked();
-  await expect.poll(() => notifications(page)).toEqual(['🌙 Demain, lundi : si tu le souhaites, tu peux prévoir un jeûne volontaire.']);
+  await expect.poll(() => envoyees(page)).toEqual(['🌙 Demain, lundi : si tu le souhaites, tu peux prévoir un jeûne volontaire.']);
+  expect(await affichees(page)).toEqual(['🌙 Demain, lundi : si tu le souhaites, tu peux prévoir un jeûne volontaire.']);
   await expect(page.getByText('Demain, lundi')).toBeVisible();
   await page.evaluate(async () => { for (const n of await (await navigator.serviceWorker.ready).getNotifications()) n.close(); });
   await page.reload();
   await expect(page.getByText('Demain, lundi')).toBeVisible();
   await page.clock.runFor(60_000);
-  expect(await notifications(page)).toEqual([]);
+  expect(await envoyees(page)).toEqual([]);
   expect(problemes).toEqual([]);
   await contexte.close();
 });
@@ -50,6 +62,7 @@ test('rappels : choix, horaires, suspension et notification', async ({ browser }
 test('rappels ponctuels : plusieurs dates, une heure chacune, modification et suppression', async ({ browser }) => {
   const { contexte, page, problemes } = await commencer(browser);
   await contexte.grantPermissions(['notifications']);
+  await surveiller(contexte);
   await page.setViewportSize({ width: 820, height: 1180 });
   // Mercredi. Un rappel habituel est actif : il ne doit pas changer.
   await page.clock.install({ time: new Date('2026-12-23T10:00:00+01:00') });
@@ -110,9 +123,10 @@ test('rappels ponctuels : plusieurs dates, une heure chacune, modification et su
   await page.reload();
   await expect(dates.getByRole('listitem')).toHaveCount(3);
   await page.clock.runFor(60_000);
-  expect(await notifications(page)).toEqual([]);
+  expect(await envoyees(page)).toEqual([]);
   await page.clock.runFor(90_000);
-  await expect.poll(async () => { await page.clock.runFor(20_000); return notifications(page); }).toEqual(['🌙 Demain, mardi : si tu le souhaites, tu peux prévoir un jeûne volontaire.']);
+  await expect.poll(() => envoyees(page)).toEqual(['🌙 Demain, mardi : si tu le souhaites, tu peux prévoir un jeûne volontaire.']);
+  expect(await affichees(page)).toEqual(['🌙 Demain, mardi : si tu le souhaites, tu peux prévoir un jeûne volontaire.']);
 
   // Le jour venu, il peut être noté. Le lendemain, il a quitté la liste, sans reproche.
   await page.clock.setSystemTime(new Date('2026-12-29T19:00:00+01:00'));
