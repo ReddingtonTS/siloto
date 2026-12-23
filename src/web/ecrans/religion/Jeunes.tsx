@@ -3,7 +3,7 @@ import { fichierIcs } from '../../../partage/agenda.ts';
 import { pluriel } from '../../../partage/bilans.ts';
 import { decalerMois } from '../../../partage/finances.ts';
 import { aVenir, direHeure, evenementsPonctuels, evenementsRappels, HEURE_RAPPEL, heureDe, idPonctuel, ID_REGLAGE_JEUNE, parMois, RAPPELS, suggestion, totalAnnee, type CleRappel, type Ponctuel } from '../../../partage/jeunes.ts';
-import { dateDe, dateHegirienne, decaler, idJour, jourDe } from '../../../partage/salat.ts';
+import { dateDe, dateHegirienne, decaler, idJour, jourDe, lundi } from '../../../partage/salat.ts';
 import type { Jeune, ReglageJeune } from '../../../partage/types-fiches.ts';
 import { Annulable, Boite, useMaintenant, visibles } from '../../composants.tsx';
 import { changer, useFiches } from '../../etat.ts';
@@ -11,7 +11,6 @@ import { jourLong } from '../../formulaire.tsx';
 import { Icone } from '../../icones.tsx';
 import { autorisation, notifier, usePonctuels, useReglageJeune, type Autorisation } from '../../rappels-jeune.tsx';
 import { remettre } from '../../sans-compte/sauvegarde.ts';
-import { lundi } from '../Objectifs.tsx';
 import { Crepuscule } from './DecorSeance.tsx';
 
 const SEMAINE = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];

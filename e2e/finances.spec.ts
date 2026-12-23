@@ -50,8 +50,7 @@ test('finances : du solde au disponible', async ({ browser }) => {
   await echeances.getByRole('listitem', { name: 'Loyer' }).getByRole('button', { name: 'Noter payée' }).click();
   await expect(echeances.getByRole('listitem', { name: 'Loyer' })).toContainText('Payée');
 
-  await aller(page, 'Noter vite');
-  await page.getByRole('link', { name: 'Noter plutôt une dépense' }).click();
+  await page.goto('./#/finances/depense');
   await page.getByLabel('Montant en euros').fill('12,345');
   await enregistrer();
   await expect(page.getByRole('alert')).toContainText('trop de décimales');
@@ -71,7 +70,5 @@ test('finances : du solde au disponible', async ({ browser }) => {
   await expect(dispo).toContainText('200,00 €');
   await expect(page.getByRole('article', { name: 'Voyage' })).toContainText('55,30 €');
   await photo(page, 'finances');
-  await aller(page, "Vue d'ensemble");
-  await expect(page.getByRole('main').getByRole('region', { name: 'Finances' })).toContainText('200,00 €');
   expect(problemes).toEqual([]);
 });

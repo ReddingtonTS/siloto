@@ -227,13 +227,11 @@ const document = z.strictObject({
 });
 const bilan = z.strictObject({ periode: z.enum(['jour', 'semaine', 'mois', 'an']), debut: jour, texte: long });
 
-/** Blocs de l'accueil, dans leur ordre d'origine. */
-export const BLOCS = ['jour', 'habitudes', 'salat', 'finances', 'coran', 'sport', 'objectifs', 'projets', 'proches', 'semaine', 'corps', 'idees'] as const;
-/** Blocs de la première version : un réglage enregistré alors ne parle que d'eux. */
-export const PREMIERS_BLOCS: readonly (typeof BLOCS)[number][] = ['jour', 'salat', 'finances', 'sport', 'habitudes', 'objectifs', 'projets', 'proches', 'coran', 'idees'];
-export const TAILLES = ['petit', 'moyen', 'grand'] as const;
+/** « Vue d'ensemble » est retirée. Son réglage n'est plus lu ni écrit, mais reste valable dans la base et dans les copies. */
+const BLOCS = ['jour', 'habitudes', 'salat', 'finances', 'coran', 'sport', 'objectifs', 'projets', 'proches', 'semaine', 'corps', 'idees'] as const;
+const TAILLES = ['petit', 'moyen', 'grand'] as const;
 /** `adhkar` n'est plus proposé, mais reste lisible dans un réglage déjà enregistré. */
-export const RACCOURCIS = ['idee', 'depense', 'activite', 'evenement', 'lecture', 'adhkar', 'mesure', 'echange', 'document', 'bilan'] as const;
+const RACCOURCIS = ['idee', 'depense', 'activite', 'evenement', 'lecture', 'adhkar', 'mesure', 'echange', 'document', 'bilan'] as const;
 const reglageAccueil = z.strictObject({
   blocs: z.array(z.enum(BLOCS)).max(BLOCS.length),
   /** Blocs proposés au moment du choix : un bloc ajouté plus tard apparaît, un bloc retiré reste retiré. */
@@ -292,10 +290,6 @@ export type Cours = z.infer<typeof cours>;
 export type Carte = z.infer<typeof carte>;
 export type DocumentFiche = z.infer<typeof document>;
 export type Bilan = z.infer<typeof bilan>;
-export type ReglageAccueil = z.infer<typeof reglageAccueil>;
-export type Taille = (typeof TAILLES)[number];
-export type Raccourci = (typeof RACCOURCIS)[number];
-export type Bloc = (typeof BLOCS)[number];
 export type Champs = Record<string, unknown>;
 
 export const TYPES_FICHES = Object.keys(SCHEMAS) as [TypeFiche, ...TypeFiche[]];

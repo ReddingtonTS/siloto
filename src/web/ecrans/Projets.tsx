@@ -1,6 +1,6 @@
 import type { DocumentFiche, Etape, Projet } from '../../partage/types-fiches.ts';
 import { euros, visibles } from '../composants.tsx';
-import { SANS_COMPTE, useFiches } from '../etat.ts';
+import { useFiches } from '../etat.ts';
 import { jourLong, useEditeur, Vide, type Champ } from '../formulaire.tsx';
 import { Entete } from '../decor.tsx';
 import { Anneau } from '../graphiques.tsx';
@@ -40,7 +40,6 @@ export function Projets() {
                   {p.champs.lien && <a href={p.champs.lien} target="_blank" rel="noopener noreferrer">Ouvrir le lien</a>}
                   <Etapes parentId={p.id} etapes={etapes} ouvrir={ouvrir} />
                   {lies.length > 0 && <p className="discret">Documents : {lies.map((d) => d.champs.nom).join(', ')}</p>}
-                  {SANS_COMPTE && <a className="lien-suite" href={`#/documents/${p.id}`}><Icone nom="lien" taille={18} />Joindre une photo ou un document</a>}
                 </article>
               );
             })}</div>

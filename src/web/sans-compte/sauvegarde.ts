@@ -5,7 +5,7 @@ import { lireMeta, type BaseLocale } from '../base-locale.ts';
 /** Message destiné à la personne. */
 export class ErreurCopie extends Error {}
 
-export const ITERATIONS = 600_000;
+const ITERATIONS = 600_000;
 const OCTETS_MAX = 150_000_000;
 
 const schemaContenu = z.object({

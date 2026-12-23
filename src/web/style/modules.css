@@ -8,6 +8,7 @@
 i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gradient(135deg, var(--m) 0 4px, var(--m-doux) 4px 8px); } i.inconnu { background: transparent; box-shadow: inset 0 0 0 1.5px var(--trait); }
 
 /* Religion : lutrin, mosaïque, chapelet */
+.juz { display: grid; gap: 8px; } .juz > div { display: flex; gap: 3px; } .juz i { flex: 1; height: 18px; border-radius: 3px; background: linear-gradient(90deg, var(--m-eclat) var(--p), rgb(255 255 255 / .19) var(--p)); }
 .onglets { display: flex; gap: 7px; flex-wrap: wrap; } .onglets a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 15px; border-radius: 14px; color: #fff !important; font-weight: 600; font-size: 15px; text-decoration: none; background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .13); } .onglets a[aria-current] { background: var(--m-eclat); color: #16241f !important; box-shadow: none; } .onglets a:not([aria-current]):hover { background: rgb(255 255 255 / .2); }
 .lutrin { padding: 26px 24px; gap: 14px; } .lutrin > .arabe { font-size: clamp(64px, 15vw, 118px); line-height: 1.32; color: var(--m-eclat); text-align: center; align-self: center; } .lutrin .chiffre { margin: 3px 0; }
 .mosaique { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 5px; } .mosaique button { aspect-ratio: 1; min-height: 38px; border-radius: 11px; font: 600 13.5px/1 var(--titre); font-variant-numeric: tabular-nums; background: var(--creux); color: var(--discret); box-shadow: inset 0 0 0 1px var(--trait); transition: transform .15s var(--elan); }
@@ -22,6 +23,7 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 .notes-cours { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 
 /* Finances : un registre */
+.attente { font-size: .68em; }
 .solde { display: grid; gap: 8px; } .solde .chiffre { color: #fff; font-size: clamp(46px, 11vw, 82px); } .solde > p:last-child { max-width: 56ch; } .mois-actif h2 { font-size: 18px; font-weight: 600; } .plein .attente { font-size: .55em; letter-spacing: -.02em; color: rgb(255 255 255 / .9); }
 .echeancier .fiche strong { -webkit-line-clamp: 2; } .echeancier > li { flex-wrap: wrap; } .echeancier .bouton { padding: 0 12px; font-size: 14px; } .echeancier > li > .jour-bloc + .fiche { flex: 1 1 118px; width: auto; }
 .enveloppe { text-align: left; transition: transform .16s var(--elan); } .enveloppe .montant { color: var(--m); } .enveloppe progress { height: 12px; border-radius: 6px; } .au-dela { background: var(--alerte-doux); } .au-dela .montant, .au-dela .discret { color: var(--alerte); } .au-dela progress { --m: var(--alerte); } .enveloppe:active { transform: scale(.98); }
@@ -37,6 +39,7 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 .saisie-jour { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; } .saisie-jour label { flex: 1 1 170px; max-width: 260px; } .saisie-jour .bouton { min-height: 50px; } .forme { display: flex; gap: 4px; margin-top: 5px !important; } .forme i { flex: 1; max-width: 26px; height: 8px; border-radius: 4px; background: var(--m-doux); } .forme .ok { background: var(--m); }
 
 /* Famille */
+.portrait { position: relative; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; flex: none !important; color: #fff; font: 700 18px/1 var(--titre); background: var(--teint, var(--m)); box-shadow: 0 0 0 3px var(--carte), 0 0 0 5px color-mix(in srgb, var(--m) 24%, transparent); } .portrait.signe { box-shadow: 0 0 0 3px var(--carte), 0 0 0 5.5px var(--ble); }
 .tour { position: relative; width: 74px; height: 74px; flex: none !important; display: grid; place-items: center; } .tour .anneau { position: absolute; inset: 0; } .tour .portrait { box-shadow: none; } .proche { background: linear-gradient(150deg, var(--carte) 40%, color-mix(in srgb, var(--m-doux) 70%, var(--carte))); } .proche .fiche strong { font: 660 19px/1.25 var(--titre); } .proche > .bouton { justify-self: start; }
 .fetes { display: flex; flex-wrap: wrap; gap: 10px; } .fetes li { flex: 1 1 230px; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 17px; background: rgb(255 255 255 / .12); } .fetes svg { color: var(--m-eclat); flex: none; } .fetes strong, .fetes .discret { display: block; line-height: 1.35; }
 
@@ -44,21 +47,12 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 .kanban { display: grid; gap: 28px 18px; grid-template-columns: minmax(0, 1fr); align-items: start; } .kanban h2 .discret { font: 560 16px var(--texte); margin-left: 4px; } .kanban h2 { min-height: 30px; } .kanban .carte { border-top: 4px solid var(--m); } .colonne-pause .carte { border-top-color: var(--trait-fort); background: color-mix(in srgb, var(--carte) 70%, var(--fond-2)); } .colonne-termine .carte { border-top-color: var(--m); background: var(--m-doux); } .etiquettes { display: flex; flex-wrap: wrap; gap: 6px; } .kanban .fiche strong { font: 670 19px/1.25 var(--titre); }
 .etapes { display: grid; gap: 0; } .etapes li { min-height: 46px; } .etapes .case { font-size: 15.5px; } .lien-suite { padding: 0; justify-self: start; }
 
-/* Objectifs et habitudes */
+/* Habitudes, dans le planning */
 .cases { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; } .cases button { display: grid; justify-items: center; gap: 6px; padding: 8px 0; border-radius: 14px; font-size: 13px; font-weight: 580; color: var(--discret); text-transform: capitalize; } .cases button:hover { background: var(--m-doux); } .cases i { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: var(--creux); box-shadow: inset 0 0 0 1.5px var(--trait); transition: background .16s, transform .2s var(--elan); } .cases [aria-pressed='true'] { color: var(--m); } .cases [aria-pressed='true'] i { background: var(--m); color: var(--carte); box-shadow: none; transform: scale(1.05); }
-.cap .fiche strong { font: 680 20px/1.25 var(--titre); } .cap > .bouton { justify-self: start; }
 
 /* Calendrier */
 .points { display: flex; gap: 3px; height: 6px; } .points i { width: 6px; height: 6px; border-radius: 50%; background: var(--m); } [aria-pressed='true'] .points i { background: var(--carte); }
 .suite > li { padding: 9px 0; }
-
-/* Idées */
-.outils { display: grid; gap: 12px; } .noter { max-width: 720px; } .autres { display: grid; gap: 9px; margin-top: 10px; padding-top: 18px; border-top: 1px solid var(--trait); }
-
-/* Documents */
-.place { display: grid; gap: 10px; max-width: 620px; } .coffre { max-width: 560px; padding: 26px 24px; width: 100%; justify-self: center; } .coffre .tuile { width: 56px; height: 56px; border-radius: 18px; } .rayon { display: flex; align-items: center; gap: 10px; font-size: 18px; } .rayon svg { color: var(--m); }
-.etagere { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); padding-bottom: 16px; border-bottom: 5px solid color-mix(in srgb, var(--m) 26%, var(--fond)); border-radius: 0 0 6px 6px; }
-.dossier { position: relative; display: grid; gap: 12px; align-content: space-between; padding: 20px 16px 14px; border-radius: 5px 16px 10px 10px; background: var(--carte); box-shadow: var(--ombre-1); } .dossier::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; border-radius: 5px 16px 0 0; background: var(--m); opacity: .72; } .dossier .bouton { min-height: 44px; font-size: 14.5px; }
 
 /* Bilans : une page de magazine */
 .titre-periode h2 { font-size: clamp(26px, 5vw, 40px); font-weight: 720; letter-spacing: -.03em; } .rapport { display: grid; gap: 0 34px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); } .rapport section { padding: 20px 0 22px; border-top: 3px solid var(--m); } .rapport h3 { display: flex; align-items: center; gap: 9px; color: var(--m); margin-bottom: 10px; } .rapport dl > div { display: grid; grid-template-columns: minmax(92px, 1fr) 2fr; gap: 2px 14px; align-items: baseline; padding: 10px 0; } .rapport dl > div + div { border-top: 1px solid var(--trait); } .rapport dt { font-weight: 560; } .rapport .chiffre { font-size: 21px; line-height: 1.25; letter-spacing: -.02em; } .rapport .rien { color: var(--discret); } .rapport .discret { grid-column: 2; }
@@ -76,7 +70,7 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
   .effort { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: end; gap: 34px; }
   .lutrin { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); padding: 34px 38px; gap: 34px; } .agenda { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } .mois button { min-height: 62px; } .suite { display: grid; grid-template-columns: 1fr 1fr; column-gap: 34px; } .suite > li:nth-child(2) { border-top: 0 !important; }
   .journal { gap: 12px; } .journal > div { grid-template-columns: 190px minmax(0, 1fr); gap: 16px; } .journal h3 { padding-top: 26px; }
-  .outils { grid-template-columns: minmax(0, 1fr) auto; } .onglets { gap: 9px; } .apercu-theme { height: 116px; }
+   .onglets { gap: 9px; } .apercu-theme { height: 116px; }
 }
 @media (min-width: 720px) and (max-width: 1000px) { .agenda { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 1100px) { .kanban { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); } .inverse { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); } }

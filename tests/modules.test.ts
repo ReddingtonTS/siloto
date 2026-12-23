@@ -99,10 +99,10 @@ it('cherche partout, sans accents, titres d’abord', () => {
     etape: [f({ parentId: 'p', titre: 'Percer' }), f({ parentId: 'o', titre: 'Un livre' })],
     idee: [f({ texte: 'Bois', note: 'pour les étagères' })], priere: [f({ jour: '2026-03-02' })],
   };
-  expect(chercher(lister(t), 'ETAGERES').map((x) => x.module).sort()).toEqual(['Idées', 'Projets', 'Étapes']);
-  expect(chercher(lister(t), 'etageres').at(-1)!.module).toBe('Idées');
+  expect(chercher(lister(t), 'ETAGERES').map((x) => x.module).sort()).toEqual(['Idées conservées', 'Projets', 'Étapes']);
+  expect(chercher(lister(t), 'etageres').at(-1)!.module).toBe('Idées conservées');
   expect(chercher(lister(t), 'percer etageres')).toHaveLength(1);
-  expect(chercher(lister(t), 'livre')[0]!.page).toBe('objectifs');
+  expect(chercher(lister(t), 'livre')[0]!.page).toBe('reglages');
   expect(chercher(lister(t), '  ')).toEqual([]);
 });
 

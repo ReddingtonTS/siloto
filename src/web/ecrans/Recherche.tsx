@@ -7,9 +7,7 @@ import { lireFiches, local, type Fiche } from '../base-locale.ts';
 import { saisir, useToutes } from '../etat.ts';
 import { jourLong, Vide } from '../formulaire.tsx';
 import { Icone } from '../icones.tsx';
-import { MENU, moduleDe } from '../modules.ts';
-
-const ouvrir = (type: TypeFiche, id: string) => { if (type === 'idee') sessionStorage.setItem('siloto-ouvrir', id); };
+import { iconeDe, MENU, moduleDe } from '../modules.ts';
 
 export function Recherche() {
   const toutes = useToutes();
@@ -24,9 +22,9 @@ export function Recherche() {
       <div className="filtres" role="group" aria-label="Où chercher"><button type="button" className="bouton" aria-pressed={!corbeille} onClick={() => setCorbeille(false)}>Tout Siloto</button><button type="button" className="bouton" aria-pressed={corbeille} onClick={() => setCorbeille(true)}>Corbeille</button></div>
       {corbeille && <p className="discret">Un élément supprimé reste ici {JOURS_CORBEILLE} jours, puis disparaît définitivement.</p>}
       {(demande.trim() || corbeille) && toutes ? (vus.length ? <ul className="carte" aria-label="Résultats">{vus.slice(0, combien).map((r) => {
-        const contenu = <><span className="tuile"><Icone nom={r.type === 'idee' ? 'idee' : moduleDe(r.page).icone} /></span><span><strong>{r.titre}</strong><span className="discret">{r.module}{r.jour ? `, ${jourLong(r.jour)}` : ''}</span></span></>;
-        return <li key={r.id} className="ligne" data-m={r.type === 'idee' ? 'idees' : moduleDe(r.page).teinte}>{corbeille ? <><span className="fiche">{contenu}</span><button type="button" className="bouton" aria-label={`Restaurer ${r.titre}`} onClick={() => void saisir(r.type, r.id, 'restaurer')}>Restaurer</button></> : <a className="fiche" href={`#/${r.page}`} onClick={() => ouvrir(r.type, r.id)}>{contenu}</a>}</li>;
-      })}</ul> : <Vide>{demande.trim() ? 'Rien ne correspond.' : 'La corbeille est vide.'}</Vide>) : <p className="etat"><Icone nom="recherche" taille={18} />La recherche se fait sur cet appareil. Elle ne lit pas l'intérieur des documents.</p>}
+        const contenu = <><span className="tuile"><Icone nom={iconeDe(r)} /></span><span><strong>{r.titre}</strong><span className="discret">{r.module}{r.jour ? `, ${jourLong(r.jour)}` : ''}</span></span></>;
+        return <li key={r.id} className="ligne" data-m={moduleDe(r.page).teinte}>{corbeille ? <><span className="fiche">{contenu}</span><button type="button" className="bouton" aria-label={`Restaurer ${r.titre}`} onClick={() => void saisir(r.type, r.id, 'restaurer')}>Restaurer</button></> : <a className="fiche" href={`#/${r.page}`}>{contenu}</a>}</li>;
+      })}</ul> : <Vide>{demande.trim() ? 'Rien ne correspond.' : 'La corbeille est vide.'}</Vide>) : <p className="etat"><Icone nom="recherche" taille={18} />La recherche se fait sur cet appareil.</p>}
       {!demande.trim() && !corbeille && <ul className="raccourcis" aria-label="Aller directement à un espace">{MENU.filter((m) => m.groupe && m.page !== 'recherche').map((m) => <li key={m.page}><a data-m={m.teinte} href={`#/${m.page}`}><span className="tuile"><Icone nom={m.icone} /></span>{m.nom}</a></li>)}</ul>}
       {vus.length > combien && <button type="button" className="bouton" onClick={() => setCombien(combien + 40)}>Voir plus</button>}
     </main>

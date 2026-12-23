@@ -17,14 +17,14 @@ const CHAMPS: Champ[] = [
 ];
 
 /** Jour à partir duquel un rappel est utile, ou null. */
-export function rappelProche(p: Proche, dernier: string | undefined): string | null {
+function rappelProche(p: Proche, dernier: string | undefined): string | null {
   return p.frequenceJours ? decaler(dernier ?? p.creeLe.slice(0, 10), p.frequenceJours) : null;
 }
-export const dernierEchange = (id: string, e: { champs: Echange }[]) => e.filter((x) => x.champs.procheId === id).map((x) => x.champs.jour).sort().at(-1);
+const dernierEchange = (id: string, e: { champs: Echange }[]) => e.filter((x) => x.champs.procheId === id).map((x) => x.champs.jour).sort().at(-1);
 
 const TEINTS = ['#8a3f6b', '#14607a', '#46651c', '#2b4a7f', '#9c4a1c', '#11635a', '#7a5200'];
 /** Initiales d'un proche. La couleur vient du nom : elle reste la même partout. */
-export function Portrait({ nom, signe = false }: { nom: string; signe?: boolean }) {
+function Portrait({ nom, signe = false }: { nom: string; signe?: boolean }) {
   const lettres = nom.trim().split(/\s+/).map((m) => [...m][0]!.toUpperCase());
   return <span className={`portrait${signe ? ' signe' : ''}`} aria-hidden="true" style={style({ '--teint': TEINTS[[...nom].reduce((t, c) => t + c.codePointAt(0)!, 0) % TEINTS.length]! })}>{lettres[0]}{lettres.length > 1 ? lettres.at(-1) : ''}</span>;
 }

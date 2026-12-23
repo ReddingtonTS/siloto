@@ -32,7 +32,7 @@ function positif(d: FormData, k: string): number {
   return c;
 }
 
-export function useFinances() {
+function useFinances() {
   const m = useFiches('mouvement'), r = useFiches('recurrent'), e = useFiches('enveloppe'), s = useFiches('solde'), c = useFiches('coffre');
   if (!m || !r || !e || !s || !c) return null;
   const parNom = <T extends { nom: string }>(l: F<T>[]) => l.sort((a, b) => a.champs.nom.localeCompare(b.champs.nom, 'fr'));

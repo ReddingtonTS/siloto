@@ -22,9 +22,10 @@ async function appareil(browser: Browser, width: number, height: number, sombre 
 }
 
 async function noter(page: Page, texte: string) {
-  await aller(page, 'Noter vite');
-  await page.getByLabel('Votre idée').fill(texte);
-  await page.getByRole('button', { name: "Enregistrer l'idée" }).click();
+  await aller(page, 'Projets');
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('dialog').getByLabel('Nom du projet').fill(texte);
+  await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(page.getByRole('article').filter({ hasText: texte })).toBeVisible();
 }
 async function actualiser(page: Page) {
@@ -33,9 +34,9 @@ async function actualiser(page: Page) {
   await expect(page.getByText('Tout est synchronisé')).toBeVisible();
 }
 async function modifier(page: Page, texte: string, nouveau: string) {
-  await aller(page, 'Idées');
-  await page.getByRole('article').filter({ hasText: texte }).getByRole('button').click();
-  await page.getByRole('dialog').getByRole('textbox', { name: 'Idée', exact: true }).fill(nouveau);
+  await aller(page, 'Projets');
+  await page.getByRole('article').filter({ hasText: texte }).getByRole('button').first().click();
+  await page.getByRole('dialog').getByLabel('Nom du projet').fill(nouveau);
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
 }
@@ -90,7 +91,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
     await pc.page.getByRole('button', { name: 'Utiliser un code de secours' }).click();
     await pc.page.getByLabel('Code de secours').fill(codes[0]!.toLowerCase());
     await pc.page.getByRole('button', { name: 'Ouvrir Siloto' }).click();
-    await aller(pc.page, "Vue d'ensemble");
+    await aller(pc.page, 'Projets');
     await expect(pc.page.getByRole('article').filter({ hasText: 'Installer des étagères' })).toBeVisible();
     await aller(pc.page, 'Réglages');
     await pc.page.getByRole('button', { name: "Ajouter une clé d'accès" }).click();
@@ -98,7 +99,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
     await expect(pc.page.getByText('9 codes encore utilisables')).toBeVisible();
   });
 
-  await test.step('même idée changée des deux côtés : les deux versions restent', async () => {
+  await test.step('même projet changé des deux côtés : les deux versions restent', async () => {
     await couper(tel.contexte, true);
     await modifier(tel.page, 'Installer des étagères', 'Étagères en pin');
     await modifier(pc.page, 'Installer des étagères', 'Étagères en chêne');
@@ -114,16 +115,17 @@ test('du premier accès à la restauration', async ({ browser }) => {
     await expect(tel.page.getByRole('heading', { name: 'À vérifier' })).toBeHidden();
     await actualiser(tel.page);
     await actualiser(pc.page);
-    await aller(pc.page, 'Idées');
+    await aller(pc.page, 'Projets');
     await expect(pc.page.getByRole('article').filter({ hasText: 'Étagères en pin' })).toBeVisible();
   });
 
   await test.step('recherche sans accents, suppression et annulation', async () => {
     await noter(pc.page, 'Préparer une malle pour l’été');
-    await pc.page.getByLabel('Rechercher dans vos idées').fill('ete');
-    await expect(pc.page.getByRole('article')).toHaveCount(1);
-    await pc.page.getByLabel('Rechercher dans vos idées').fill('');
-    await pc.page.getByRole('article').filter({ hasText: 'malle' }).getByRole('button').click();
+    await aller(pc.page, 'Recherche');
+    await pc.page.getByLabel('Rechercher partout').fill('ete');
+    await expect(pc.page.getByRole('list', { name: 'Résultats' }).getByRole('listitem')).toHaveCount(1);
+    await aller(pc.page, 'Projets');
+    await pc.page.getByRole('article').filter({ hasText: 'malle' }).getByRole('button').first().click();
     await photo(pc.page, '6-detail-sombre');
     await pc.page.getByRole('button', { name: 'Supprimer' }).click();
     await expect(pc.page.getByRole('article')).toHaveCount(1);
@@ -142,7 +144,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
   await test.step('aucun débordement, de 360 à 1440 pixels', async () => {
     for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1440, 900]] as const) {
       await pc.page.setViewportSize({ width, height });
-      for (const lien of ['Accueil', 'Salat', 'Sport', 'Finances', 'Idées', 'Noter vite', 'Réglages']) {
+      for (const lien of ['Accueil', 'Salat', 'Sport', 'Finances', 'Projets', 'Réglages']) {
         await aller(pc.page, lien);
         await sansDebordement(pc.page);
       }
@@ -168,7 +170,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
     await tel.page.getByRole('button', { name: 'Ouvrir Siloto' }).click();
     await aller(tel.page, 'Accueil');
     await expect(tel.page.getByText('Tout est synchronisé')).toBeVisible();
-    await aller(tel.page, "Vue d'ensemble");
+    await aller(tel.page, 'Projets');
     for (const t of ['Étagères en pin', 'malle', 'Écrite pendant la panne']) await expect(tel.page.getByRole('article').filter({ hasText: t })).toBeVisible();
     await photo(tel.page, '8-accueil');
   });

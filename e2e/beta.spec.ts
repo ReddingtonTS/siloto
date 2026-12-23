@@ -7,10 +7,8 @@ const enregistrer = (page: Page) => page.getByRole('dialog').getByRole('button',
 const boite = (page: Page) => page.getByRole('dialog');
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const jour = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv', { timeZone: 'Europe/Paris' }); };
-/** Un PNG d'un pixel. */
-const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
-test('famille, projets, objectifs, calendrier, recherche et accueil', async ({ browser }) => {
+test('famille, projets, calendrier et recherche', async ({ browser }) => {
   const { page, problemes } = await commencer(browser);
 
   await test.step('famille', async () => {
@@ -36,12 +34,11 @@ test('famille, projets, objectifs, calendrier, recherche et accueil', async ({ b
     await expect(page.getByRole('checkbox', { name: 'Changer une ampoule' })).toBeChecked();
   });
 
-  await test.step('une idée devient un projet', async () => {
-    await aller(page, 'Noter vite');
-    await page.getByLabel('Votre idée').fill('Potager');
-    await page.getByRole('button', { name: "Enregistrer l'idée" }).click();
-    await page.getByRole('article').getByRole('button').click();
-    await page.getByRole('button', { name: 'En faire un projet' }).click();
+  await test.step('projet et étapes', async () => {
+    await aller(page, 'Projets');
+    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await boite(page).getByLabel('Nom du projet').fill('Potager');
+    await enregistrer(page);
     const potager = page.getByRole('article', { name: 'Potager' });
     for (const [titre, n] of [['Semer', 2], ['Arroser', 5]] as const) {
       await potager.getByRole('button', { name: 'Ajouter une étape' }).click();
@@ -52,28 +49,6 @@ test('famille, projets, objectifs, calendrier, recherche et accueil', async ({ b
     await potager.getByRole('checkbox', { name: 'Semer' }).click();
     await expect(potager).toContainText('1 sur 2 étapes');
     await photo(page, 'b2-projets');
-  });
-
-  await test.step('objectifs et habitudes', async () => {
-    await aller(page, 'Objectifs');
-    await region(page, 'Habitudes').getByRole('button', { name: 'Ajouter' }).click();
-    await boite(page).getByLabel('Habitude').fill('Marcher dix minutes');
-    await enregistrer(page);
-    const marche = page.getByRole('article', { name: 'Marcher dix minutes' });
-    await marche.getByRole('button', { pressed: false }).last().click();
-    await expect(marche).toContainText('1 fois sur 30 jours');
-    await region(page, 'Objectifs, En cours').getByRole('button', { name: 'Ajouter' }).click();
-    await page.getByRole('textbox', { name: 'Objectif' }).fill('Rouler plus');
-    await boite(page).getByLabel('Valeur à atteindre').fill('500');
-    await boite(page).getByLabel('Unité').fill('km');
-    await enregistrer(page);
-    const rouler = page.getByRole('article', { name: 'Rouler plus' });
-    await expect(rouler).toContainText('Aucun relevé');
-    await rouler.getByRole('button', { name: "Noter où j'en suis" }).click();
-    await boite(page).getByLabel('Valeur atteinte').fill('120,5');
-    await enregistrer(page);
-    await expect(rouler).toContainText('120,5 km sur 500 km');
-    await photo(page, 'b3-objectifs');
   });
 
   await test.step('calendrier et agenda du téléphone', async () => {
@@ -107,33 +82,17 @@ test('famille, projets, objectifs, calendrier, recherche et accueil', async ({ b
     await expect(page.getByText('Élément supprimé')).toBeVisible();
     await aller(page, 'Recherche');
     await page.getByLabel('Rechercher partout').fill('potager');
-    await expect(page.getByRole('list', { name: 'Résultats' }).getByRole('listitem')).toHaveCount(4);
+    await expect(page.getByRole('list', { name: 'Résultats' }).getByRole('listitem')).toHaveCount(3);
     await photo(page, 'b5-recherche');
     await page.getByLabel('Rechercher partout').fill('');
     await page.getByRole('button', { name: 'Corbeille' }).click();
     await page.getByRole('button', { name: 'Restaurer Pique-nique' }).click();
     await expect(page.getByText('La corbeille est vide.')).toBeVisible();
   });
-
-  await test.step('accueil à sa façon', async () => {
-    await aller(page, "Vue d'ensemble");
-    await expect(page.getByRole('region', { name: "Aujourd'hui et bientôt" })).toContainText('Pique-nique');
-    await expect(page.getByRole('link', { name: 'Potager Prochaine étape : Arroser' })).toBeVisible();
-    await photo(page, 'b6-accueil');
-    await page.getByRole('button', { name: "Personnaliser cette vue" }).click();
-    await page.getByRole('checkbox', { name: 'Finances' }).uncheck();
-    for (let i = 0; i < 11; i++) await page.getByRole('button', { name: 'Monter Idées' }).click();
-    await photo(page, 'b7-personnaliser');
-    await enregistrer(page);
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await page.reload();
-    await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toHaveText('Vos idées');
-    await expect(page.getByRole('main').getByRole('link', { name: 'Finances' })).toHaveCount(0);
-  });
   expect(problemes).toEqual([]);
 });
 
-test('religion, documents, corps et bilans', async ({ browser }, info) => {
+test('religion, corps et bilans', async ({ browser }) => {
   const { page, problemes, contexte } = await commencer(browser);
   const partie = (nom: string) => page.getByRole('group', { name: 'Parties de Religion' }).getByRole('link', { name: nom }).click();
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -211,35 +170,6 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
     await photo(page, 'b12-dons');
   });
 
-  await test.step('coffre-fort', async () => {
-    await aller(page, 'Documents');
-    await page.getByLabel('Phrase du coffre-fort').fill('phrase du coffre');
-    await page.getByLabel('La même phrase').fill('phrase du coffre');
-    await page.getByRole('button', { name: 'Créer le coffre-fort' }).click();
-    await page.getByRole('button', { name: 'Ajouter un document' }).click();
-    await boite(page).getByLabel('Fichier ou photo').setInputFiles({ name: 'passeport.png', mimeType: 'image/png', buffer: image });
-    await expect(page.getByRole('dialog').getByLabel('Nom')).toHaveValue('passeport');
-    await boite(page).getByLabel("Date d'échéance").fill(jour(20));
-    await page.getByRole('button', { name: 'Chiffrer et ranger' }).click();
-    const doc = page.getByRole('article', { name: 'passeport' });
-    await doc.getByRole('button', { name: 'Voir le fichier' }).click();
-    await expect(page.getByRole('img', { name: 'passeport' })).toBeVisible();
-    expect(await page.getByRole('img', { name: 'passeport' }).evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBe(1);
-    const attente = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Enregistrer ou partager' }).click();
-    expect(readFileSync(await (await attente).path()).equals(image)).toBe(true);
-    await page.getByRole('button', { name: 'Fermer', exact: true }).click();
-    await photo(page, 'b13-documents');
-    await page.reload();
-    await expect(doc.getByRole('button', { name: 'Coffre-fort fermé' })).toBeDisabled();
-    await page.getByLabel('Phrase du coffre-fort').fill('autre phrase');
-    await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('n’ouvre aucun document');
-    await page.getByLabel('Phrase du coffre-fort').fill('phrase du coffre');
-    await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
-    await expect(doc.getByRole('button', { name: 'Voir le fichier' })).toBeEnabled();
-  });
-
   await test.step('corps et bilans', async () => {
     await aller(page, 'Corps');
     for (const [n, poids] of [[-20, '71,2'], [-9, '70,6'], [0, '70,1']] as const) {
@@ -266,7 +196,7 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
   });
 
   await test.step('aucun débordement, de 360 à 1440 pixels', async () => {
-    const pages = ['', 'plus', 'ensemble', 'salat', 'sport', 'finances', 'calendrier', 'religion', 'religion/memorisation', 'religion/memorisation/104', 'religion/jeunes', 'religion/cours', 'religion/revisions', 'finances/dons', 'famille', 'projets', 'objectifs', 'corps', 'documents', 'idees', 'bilans', 'recherche', 'noter', 'reglages'];
+    const pages = ['', 'plus', 'salat', 'sport', 'finances', 'calendrier', 'religion', 'religion/memorisation', 'religion/memorisation/104', 'religion/jeunes', 'religion/cours', 'religion/revisions', 'finances/dons', 'famille', 'projets', 'corps', 'bilans', 'recherche', 'reglages'];
     for (const width of [360, 820, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const p of pages) {
@@ -277,28 +207,6 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
         if (width === 1440 && ['', 'bilans', 'religion/cours', 'calendrier'].includes(p)) await photo(page, `b16-${p.replace('/', '-') || 'accueil'}-ordi`);
       }
     }
-  });
-
-  await test.step('la copie emporte les documents', async () => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await aller(page, 'Réglages');
-    await page.getByLabel('Phrase secrète', { exact: true }).fill('phrase de la copie');
-    await page.getByLabel('La même phrase, encore une fois').fill('phrase de la copie');
-    const attente = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Créer la copie' }).click();
-    const copie = info.outputPath('copie.json');
-    await (await attente).saveAs(copie);
-    await page.getByRole('button', { name: 'Effacer Siloto de cet appareil' }).click();
-    await page.getByRole('button', { name: 'Confirmer et tout effacer' }).click();
-    await page.getByRole('button', { name: "J'ai déjà une copie" }).click();
-    await page.getByLabel('Fichier de copie').setInputFiles(copie);
-    await page.getByLabel('Phrase secrète de la copie').fill('phrase de la copie');
-    await page.getByRole('button', { name: 'Reprendre cette copie' }).click();
-    await aller(page, 'Documents');
-    await page.getByLabel('Phrase du coffre-fort').fill('phrase du coffre');
-    await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
-    await page.getByRole('button', { name: 'Voir le fichier' }).click();
-    await expect(page.getByRole('img', { name: 'passeport' })).toBeVisible();
   });
   // Le parcours est hors ligne : le texte des versets, jamais ouvert auparavant, ne peut pas être chargé, et la page le dit.
   expect(problemes.filter((p) => p !== 'Failed to load resource: net::ERR_INTERNET_DISCONNECTED')).toEqual([]);

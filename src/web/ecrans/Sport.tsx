@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { dateDe, decaler, jourDe } from '../../partage/salat.ts';
+import { dateDe, decaler, jourDe, lundi } from '../../partage/salat.ts';
 import { SPORTS, type Activite, type Entretien, type Sport as NomSport, type Velo } from '../../partage/types-fiches.ts';
 import { Annulable, Boite, euros, nombre, texte, useEnvoi, visibles, type F } from '../composants.tsx';
 import { saisir, useFiches } from '../etat.ts';
@@ -8,7 +8,6 @@ import { lireGpx, type Trace } from '../gpx.ts';
 import { Entete, Vide } from '../decor.tsx';
 import { MiniBarres } from '../graphiques.tsx';
 import { Icone, type NomIcone } from '../icones.tsx';
-import { lundi } from './Objectifs.tsx';
 
 export const NOMS_SPORT: Record<NomSport, string> = { veloRoute: 'Vélo de route', vtt: 'VTT', marche: 'Marche', football: 'Football', renforcement: 'Renforcement' };
 export const ICONES_SPORT: Record<NomSport, NomIcone> = { veloRoute: 'veloRoute', vtt: 'vtt', marche: 'marche', football: 'football', renforcement: 'renforcement' };

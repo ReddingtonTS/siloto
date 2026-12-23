@@ -40,7 +40,6 @@ input[type=checkbox]:focus-visible { outline: 3px solid var(--m); outline-offset
 :root[data-theme='sombre'] input[type=checkbox]:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314231e' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.500 4.500 4.500L19 7.5'/%3E%3C/svg%3E"); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) input[type=checkbox]:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314231e' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.500 4.500 4.500L19 7.5'/%3E%3C/svg%3E"); } }
 .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.grande { min-height: 200px; font: 500 22px/1.42 var(--titre); letter-spacing: -.01em; border-radius: var(--r-3); padding: 20px; }
 
 /* Choix exclusifs : filtres d'une page, segments d'un formulaire */
 .filtres { display: flex; flex-wrap: wrap; gap: 7px; }

@@ -22,7 +22,7 @@ Les valeurs sont dans `src/web/style/jetons.css`. Aucun autre fichier ne devrait
 
 ## Accueil et navigation
 
-L'accueil porte trois choses, dans cet ordre : le jour, les prières, le programme. Aucun raccourci ni bloc ne s'y ajoute. Les blocs personnalisables vivent dans « Vue d'ensemble ».
+L'accueil porte trois choses, dans cet ordre : le jour, les prières, le programme. Aucun raccourci ni bloc ne s'y ajoute.
 
 - Sapin profond et or dans les deux thèmes, un peu plus lumineux en clair : `--scene`, `--scene-2`, `--scene-bas`, `--or`, `--creme`, `--sauge`, `--liseret`.
 - Icônes en contour, trait de 1,6, toujours or, sans fond ni relief. Cartes translucides (`.verriere`), liseré discret.
@@ -59,10 +59,7 @@ La couleur dit où l'on est. L'attribut `data-m` la pose sur une page, une carte
 | Corps | `#a6304f` | `#f69bb0` | Les courbes avant la liste |
 | Famille | `#8a3f6b` | `#e3a3c6` | Des portraits, avec le temps écoulé en anneau |
 | Projets | `#14607a` | `#83c6dd` | Un tableau en colonnes |
-| Objectifs | `#865a00` | `#f0c56d` | Des anneaux et une semaine à cocher |
 | Calendrier | `#83482d` | `#e0ae8d` | Le mois et le jour, côte à côte |
-| Documents | `#44566a` | `#b0c3d6` | Des dossiers sur leurs étagères |
-| Idées | `#6d6200` | `#e3d765` | Des papiers de couleur |
 | Bilans | `#3e4c93` | `#b1bcf5` | Une page de magazine, sans cartes |
 
 - `--m` : textes, icônes et boutons actifs. `--m-doux` : fonds légers.

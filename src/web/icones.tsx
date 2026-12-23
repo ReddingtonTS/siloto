@@ -1,6 +1,6 @@
 import {
   ArrowUpRight, BedDouble, Bike, BookOpen, Cake, CalendarDays, ChartColumnBig, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Cloud, Coins, Dumbbell, FileText, Flame, FolderLock, Footprints, Goal,
-  HandHeart, HeartPulse, House, IdCard, Image, KeyRound, Landmark, LayoutGrid, Lightbulb, Link, Lock, MapPin, Moon, MoonStar, Mountain, Pencil, Phone, PiggyBank, Pin, Plus, Receipt, Repeat, Search, SlidersHorizontal, SquareKanban,
+  HandHeart, HeartPulse, House, KeyRound, Landmark, LayoutGrid, Lightbulb, Link, Lock, MapPin, Moon, MoonStar, Mountain, Pencil, Phone, PiggyBank, Plus, Receipt, Repeat, Search, SlidersHorizontal, SquareKanban,
   Bell, Bookmark, BookmarkCheck, CircleCheck, CirclePlus, Info, List, Minus, History, Layers, Menu, PersonRunning, Settings, Sun, SunMoon, Sunrise, Target, Timer, Trash2, Upload, Users, Wallet, Wrench, X, EllipsisVertical, GraduationCap, Headphones, Pause, Play, SkipBack, SkipForward, Volume2, createLucideIcon, type LucideIcon,
 } from 'lucide-react';
 
@@ -13,11 +13,11 @@ const Cible = createLucideIcon('cible', [['path', { d: 'M20.400 9.600A9 9 0 1 1 
 
 /** Un seul jeu d'icônes, Lucide (licence ISC), au même trait partout. */
 const ICONES = {
-  accueil: House, idee: Lightbulb, plus: Plus, reglages: SlidersHorizontal, recherche: Search, coche: Check, fermer: X, epingle: Pin, corbeille: Trash2, lien: Link, cle: KeyRound, salat: MoonStar, sport: Bike, finances: Wallet, menu: LayoutGrid,
+  accueil: House, idee: Lightbulb, plus: Plus, reglages: SlidersHorizontal, recherche: Search, coche: Check, fermer: X, corbeille: Trash2, lien: Link, cle: KeyRound, salat: MoonStar, sport: Bike, finances: Wallet, menu: LayoutGrid,
   famille: Users, calendrier: CalendarDays, projet: SquareKanban, objectif: Target, document: FolderLock, livre: BookOpen, corps: HeartPulse, bilan: ChartColumnBig, cadenas: Lock, avant: ChevronLeft, apres: ChevronRight, haut: ChevronUp, bas: ChevronDown,
-  outil: Wrench, nuage: Cloud, vers: ArrowUpRight, soleil: Sun, lune: Moon, auto: SunMoon, lever: Sunrise, veloRoute: Bike, vtt: Mountain, marche: Footprints, football: Goal, renforcement: Dumbbell, sommeil: BedDouble, gateau: Cake, papier: FileText, facture: Receipt, identite: IdCard,
+  outil: Wrench, nuage: Cloud, vers: ArrowUpRight, soleil: Sun, lune: Moon, auto: SunMoon, lever: Sunrise, veloRoute: Bike, vtt: Mountain, marche: Footprints, football: Goal, renforcement: Dumbbell, sommeil: BedDouble, gateau: Cake, papier: FileText, facture: Receipt, 
   signet: Bookmark, signetPose: BookmarkCheck, liste: List, moins: Minus, info: Info, valide: CircleCheck, ajout: CirclePlus, dome: Dome, cible: Cible, couches: Layers, course: PersonRunning, proches: Foyer, barres: Barres, roue: Settings, minuteur: Timer, cloche: Bell, tiroir: Menu, historique: History, mosquee: Mosquee,
-  image: Image, epargne: PiggyBank, dette: Landmark, pieces: Coins, don: HandHeart, repeter: Repeat, flamme: Flame, appel: Phone, heure: Clock, lire: Play, pause: Pause, precedent: SkipBack, suivant: SkipForward, volume: Volume2, casque: Headphones, options: EllipsisVertical, etude: GraduationCap, lieu: MapPin, modifier: Pencil, importer: Upload,
+  epargne: PiggyBank, dette: Landmark, pieces: Coins, don: HandHeart, repeter: Repeat, flamme: Flame, appel: Phone, heure: Clock, lire: Play, pause: Pause, precedent: SkipBack, suivant: SkipForward, volume: Volume2, casque: Headphones, options: EllipsisVertical, etude: GraduationCap, lieu: MapPin, modifier: Pencil, importer: Upload,
 } satisfies Record<string, LucideIcon>;
 
 export type NomIcone = keyof typeof ICONES;

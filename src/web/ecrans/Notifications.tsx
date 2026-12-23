@@ -31,7 +31,7 @@ function rappels(t: Tout, aujourdhui: string): { texte: string; page: string }[]
   return [
     ...(jeune ? [{ texte: jeune.texte, page: 'religion/jeunes' }] : []),
     ...(passees ? [{ texte: `${pluriel(passees, 'échéance passée', 'échéances passées')} sans règlement noté`, page: 'finances' }] : []),
-    ...papiers.slice(0, 2).map((d) => ({ texte: `${d.champs.nom} arrive à échéance le ${dateDe(d.champs.echeance!).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`, page: 'documents' })),
+    ...papiers.slice(0, 2).map((d) => ({ texte: `${d.champs.nom} arrive à échéance le ${dateDe(d.champs.echeance!).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`, page: 'reglages' })),
   ];
 }
 

@@ -32,10 +32,7 @@
 [data-m='corps'] { --m: #a6304f; --m-doux: #f7dce2; --m-fond: #63203a; --m-fond-2: #a03c5b; --m-eclat: #ffbfca; }
 [data-m='famille'] { --m: #8a3f6b; --m-doux: #f0dce7; --m-fond: #53274a; --m-fond-2: #884470; --m-eclat: #f6c6dc; }
 [data-m='projets'] { --m: #14607a; --m-doux: #d3e7ee; --m-fond: #113e52; --m-fond-2: #226e88; --m-eclat: #a5dcec; }
-[data-m='objectifs'] { --m: #865a00; --m-doux: #f7e8c4; --m-fond: #553a0b; --m-fond-2: #8e6317; --m-eclat: #ffd98a; }
 [data-m='calendrier'] { --m: #83482d; --m-doux: #f0e1d5; --m-fond: #4f2d1f; --m-fond-2: #885137; --m-eclat: #f4c9a8; }
-[data-m='documents'] { --m: #44566a; --m-doux: #dee5ec; --m-fond: #28343f; --m-fond-2: #4a5d70; --m-eclat: #c9d9e8; }
-[data-m='idees'] { --m: #6d6200; --m-doux: #f4eeb6; --m-fond: #474009; --m-fond-2: #7c7119; --m-eclat: #f4e76a; }
 [data-m='bilans'] { --m: #3e4c93; --m-doux: #e0e4f5; --m-fond: #252d5c; --m-fond-2: #495798; --m-eclat: #c3ccff; }
 
 /* Thème sombre : une nuit verte à plusieurs profondeurs, éclairée au blé. */
@@ -56,10 +53,7 @@
 :root[data-theme='sombre'] [data-m='corps'] { --m: #f69bb0; --m-doux: #42222c; --m-fond: #4f1b30; --m-fond-2: #843049; }
 :root[data-theme='sombre'] [data-m='famille'] { --m: #e3a3c6; --m-doux: #3c2435; --m-fond: #42203b; --m-fond-2: #6f385c; }
 :root[data-theme='sombre'] [data-m='projets'] { --m: #83c6dd; --m-doux: #19343f; --m-fond: #0f3344; --m-fond-2: #1c5a70; }
-:root[data-theme='sombre'] [data-m='objectifs'] { --m: #f0c56d; --m-doux: #3b2f16; --m-fond: #45300b; --m-fond-2: #755213; }
 :root[data-theme='sombre'] [data-m='calendrier'] { --m: #e0ae8d; --m-doux: #3a2a21; --m-fond: #40261b; --m-fond-2: #6e422d; }
-:root[data-theme='sombre'] [data-m='documents'] { --m: #b0c3d6; --m-doux: #27323c; --m-fond: #212c36; --m-fond-2: #3d4d5d; }
-:root[data-theme='sombre'] [data-m='idees'] { --m: #e3d765; --m-doux: #363214; --m-fond: #3b350a; --m-fond-2: #675e17; }
 :root[data-theme='sombre'] [data-m='bilans'] { --m: #b1bcf5; --m-doux: #282e4b; --m-fond: #1f264d; --m-fond-2: #3d4981; }
 
 /* Le même, quand l'appareil est en sombre et qu'aucun choix n'est enregistré. */
@@ -81,10 +75,7 @@
   :root:not([data-theme]) [data-m='corps'] { --m: #f69bb0; --m-doux: #42222c; --m-fond: #4f1b30; --m-fond-2: #843049; }
   :root:not([data-theme]) [data-m='famille'] { --m: #e3a3c6; --m-doux: #3c2435; --m-fond: #42203b; --m-fond-2: #6f385c; }
   :root:not([data-theme]) [data-m='projets'] { --m: #83c6dd; --m-doux: #19343f; --m-fond: #0f3344; --m-fond-2: #1c5a70; }
-  :root:not([data-theme]) [data-m='objectifs'] { --m: #f0c56d; --m-doux: #3b2f16; --m-fond: #45300b; --m-fond-2: #755213; }
   :root:not([data-theme]) [data-m='calendrier'] { --m: #e0ae8d; --m-doux: #3a2a21; --m-fond: #40261b; --m-fond-2: #6e422d; }
-  :root:not([data-theme]) [data-m='documents'] { --m: #b0c3d6; --m-doux: #27323c; --m-fond: #212c36; --m-fond-2: #3d4d5d; }
-  :root:not([data-theme]) [data-m='idees'] { --m: #e3d765; --m-doux: #363214; --m-fond: #3b350a; --m-fond-2: #675e17; }
   :root:not([data-theme]) [data-m='bilans'] { --m: #b1bcf5; --m-doux: #282e4b; --m-fond: #1f264d; --m-fond-2: #3d4981; }
 
 }

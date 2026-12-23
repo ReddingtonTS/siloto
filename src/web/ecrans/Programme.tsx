@@ -5,12 +5,12 @@ import { avancement, programme, type Etat, type Prevu } from '../../partage/prog
 import { Boite, ErreurSaisie, nombre, useEnvoi } from '../composants.tsx';
 import { changer } from '../etat.ts';
 import { Icone, type NomIcone } from '../icones.tsx';
-import { moduleDe } from '../modules.ts';
+import { iconeDe } from '../modules.ts';
 import { ICONES_SPORT } from './Sport.tsx';
 
 const ETATS: Record<Etat, string> = { aFaire: 'À faire', enCours: 'En cours', realise: 'Réalisé' };
 const GENRES: Partial<Record<string, NomIcone>> = { sport: 'course', coran: 'livre', priere: 'dome', famille: 'proches', couple: 'proches', foyer: 'accueil', rendezVous: 'heure' };
-const icone = (p: Prevu): NomIcone => (p.sport ? ICONES_SPORT[p.sport] : p.genre ? GENRES[p.genre] ?? 'calendrier' : p.type === 'habitude' ? 'repeter' : moduleDe(p.page).icone);
+const icone = (p: Prevu): NomIcone => (p.sport ? ICONES_SPORT[p.sport] : p.genre ? GENRES[p.genre] ?? 'calendrier' : iconeDe(p));
 
 /** Enregistre au bon endroit : l'habitude, la tâche ou l'étape garde sa propre coche, l'événement a un suivi par jour. */
 function noter(p: Prevu, jour: string, fait: boolean, quantite?: number | null) {

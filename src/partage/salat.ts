@@ -81,6 +81,9 @@ export const dateDe = (jour: string) => new Date(`${jour}T12:00:00`);
 
 /** Un identifiant par jour, le même partout : deux appareils ne créent pas deux fiches pour une journée. */
 export const idJour = (jour: string, espace = 1) => `${jour.replaceAll('-', '')}-0000-8000-8000-${String(espace).padStart(12, '0')}`;
+/** Le lundi de la semaine d'un jour. */
+export const lundi = (j: string) => decaler(j, -((dateDe(j).getDay() + 6) % 7));
+
 /** Identifiant fixe d'un élément connu d'avance : une sourate, un dhikr, un réglage. */
 export const idFixe = (famille: number, n: number) => `00000000-0000-8000-${8000 + famille}-${String(n).padStart(12, '0')}`;
 export const ID_REGLAGE = '00000000-0000-8000-8000-000000000002';

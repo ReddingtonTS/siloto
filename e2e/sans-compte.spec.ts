@@ -2,13 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { aller } from './navigation.ts';
 import { ouvrir, photo } from './sans-compte.ts';
 
-const idee = (page: Page, texte: string) => page.getByRole('article').filter({ hasText: texte });
+const projet = (page: Page, texte: string) => page.getByRole('article').filter({ hasText: texte });
 
 async function noter(page: Page, texte: string) {
-  await aller(page, 'Noter vite');
-  await page.getByLabel('Votre idée').fill(texte);
-  await page.getByRole('button', { name: "Enregistrer l'idée" }).click();
-  await expect(idee(page, texte)).toBeVisible();
+  await aller(page, 'Projets');
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('dialog').getByLabel('Nom du projet').fill(texte);
+  await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(projet(page, texte)).toBeVisible();
 }
 
 test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement', async ({ browser }, info) => {
@@ -29,9 +30,9 @@ test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement
     await tel.page.reload();
     await noter(tel.page, 'Installer des étagères');
     await noter(tel.page, 'À jeter');
-    await idee(tel.page, 'À jeter').getByRole('button').click();
+    await projet(tel.page, 'À jeter').getByRole('button').first().click();
     await tel.page.getByRole('button', { name: 'Supprimer' }).click();
-    await expect(idee(tel.page, 'À jeter')).toBeHidden();
+    await expect(projet(tel.page, 'À jeter')).toBeHidden();
     await tel.page.reload();
     await expect(tel.page.getByRole('article')).toHaveCount(1);
     await aller(tel.page, 'Accueil');
@@ -64,15 +65,15 @@ test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement
     await pc.page.getByLabel('Phrase secrète de la copie').fill(phrase);
     await pc.page.getByRole('button', { name: 'Reprendre cette copie' }).click();
     await expect(pc.page.getByRole('heading', { name: /^Bon(jour|soir) Camille$/ })).toBeVisible();
-    await aller(pc.page, "Vue d'ensemble");
-    await expect(idee(pc.page, 'Installer des étagères')).toBeVisible();
+    await aller(pc.page, 'Projets');
+    await expect(projet(pc.page, 'Installer des étagères')).toBeVisible();
     await photo(pc.page, '4-ordinateur');
   });
 
   await test.step('aucun débordement, de 360 à 1440 pixels', async () => {
     for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1440, 900]] as const) {
       await pc.page.setViewportSize({ width, height });
-      for (const lien of ['Accueil', 'Salat', 'Sport', 'Finances', 'Planning', 'Bilans', 'Idées', 'Noter vite', 'Réglages']) {
+      for (const lien of ['Accueil', 'Salat', 'Sport', 'Finances', 'Planning', 'Bilans', 'Projets', 'Réglages']) {
         await aller(pc.page, lien);
         expect(await pc.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${lien} ${width}`).toBe(true);
       }
@@ -238,9 +239,6 @@ test('salat et sport, hors ligne', async ({ browser }) => {
     await page.getByRole('button', { name: 'Annuler' }).click();
     await expect(foot).toHaveCount(1);
     await photo(page, '8-sport');
-    await aller(page, "Vue d'ensemble");
-    await expect(page.getByText('22,2 km ce mois-ci')).toBeVisible();
-    await photo(page, '9-accueil');
     await page.setViewportSize({ width: 1440, height: 900 });
     await aller(page, 'Sport');
     await photo(page, '10-sport-ordinateur');

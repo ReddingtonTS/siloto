@@ -38,11 +38,12 @@ export function agenda(t: Toutes, debut: string, fin: string): Ligne[] {
     for (const e of echeances(de<Recurrent>(t, 'recurrent'), de<Mouvement>(t, 'mouvement'), m)) if (!e.reglee) poser('recurrent', e.recurrent.id, e.recurrent.champs.nom, e.recurrent.champs.genre === 'revenu' ? 'Revenu attendu' : 'À payer', e.jour, 'finances');
   }
   for (const x of de<Projet>(t, 'projet')) if (x.champs.statut !== 'termine') poser('projet', x.id, x.champs.nom, 'Date du projet', x.champs.fin, 'projets');
-  const parents = new Map([...de<Projet>(t, 'projet'), ...de<Objectif>(t, 'objectif')].map((x) => [x.id, x.champs.nom]));
-  for (const x of de<Etape>(t, 'etape')) if (!x.champs.faite && parents.has(x.champs.parentId)) poser('etape', x.id, x.champs.titre, parents.get(x.champs.parentId)!, x.champs.jour, 'projets');
-  for (const x of de<Objectif>(t, 'objectif')) if (x.champs.statut === 'actif') poser('objectif', x.id, x.champs.nom, 'Objectif', x.champs.fin, 'objectifs');
+  // Objectifs et documents n'ont plus de rubrique : leurs dates restent, et mènent là où l'on peut encore les retrouver.
+  const parents = new Map<string, readonly [string, string]>([...de<Projet>(t, 'projet').map((x) => [x.id, [x.champs.nom, 'projets']] as const), ...de<Objectif>(t, 'objectif').map((x) => [x.id, [x.champs.nom, 'calendrier']] as const)]);
+  for (const x of de<Etape>(t, 'etape')) { const p = parents.get(x.champs.parentId); if (p && !x.champs.faite) poser('etape', x.id, x.champs.titre, p[0], x.champs.jour, p[1]); }
+  for (const x of de<Objectif>(t, 'objectif')) if (x.champs.statut === 'actif') poser('objectif', x.id, x.champs.nom, 'Objectif', x.champs.fin, 'calendrier');
   for (const x of de<Tache>(t, 'tache')) if (!x.champs.faite) poser('tache', x.id, x.champs.titre, 'Foyer', x.champs.jour, 'famille');
-  for (const x of de<DocumentFiche>(t, 'document')) poser('document', x.id, x.champs.nom, 'Échéance du document', x.champs.echeance, 'documents');
+  for (const x of de<DocumentFiche>(t, 'document')) poser('document', x.id, x.champs.nom, 'Échéance du document', x.champs.echeance, 'reglages');
   return lignes.sort((a, b) => a.jour.localeCompare(b.jour) || (a.heure ?? '').localeCompare(b.heure ?? '') || a.titre.localeCompare(b.titre, 'fr'));
 }
 

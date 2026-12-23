@@ -100,9 +100,9 @@ export function programme(t: Toutes, jour: string): Prevu[] {
   const simple = (type: TypeFiche, id: string, titre: string, detail: string, page: string, etat: Etat | null, source: Prevu['source']) => r.push({ id, type, titre, detail, page, etat, source, heure: null, vise: null, fait: null });
   const coche = (fait: boolean | undefined): Etat => (fait ? 'realise' : 'aFaire');
   const pointees = new Set(de<Pointage>(t, 'pointage').filter((p) => p.champs.fait && p.champs.jour === jour).map((p) => p.champs.habitudeId));
-  for (const h of de<Habitude>(t, 'habitude')) if (!h.champs.pause && h.champs.rythme === 'jour') simple('habitude', h.id, h.champs.nom, 'Habitude', 'objectifs', coche(pointees.has(h.id)), 'main');
+  for (const h of de<Habitude>(t, 'habitude')) if (!h.champs.pause && h.champs.rythme === 'jour') simple('habitude', h.id, h.champs.nom, 'Habitude', 'calendrier', coche(pointees.has(h.id)), 'main');
   for (const x of de<Tache>(t, 'tache')) if (x.champs.jour === jour) simple('tache', x.id, x.champs.titre, 'Foyer', 'famille', coche(x.champs.faite), 'main');
-  const parents = new Map<string, readonly [string, string]>([...de<Projet>(t, 'projet').map((x) => [x.id, [x.champs.nom, 'projets']] as const), ...objectifs.map((x) => [x.id, [x.champs.nom, 'objectifs']] as const)]);
+  const parents = new Map<string, readonly [string, string]>([...de<Projet>(t, 'projet').map((x) => [x.id, [x.champs.nom, 'projets']] as const), ...objectifs.map((x) => [x.id, [x.champs.nom, 'calendrier']] as const)]);
   for (const x of etapes) { const p = parents.get(x.champs.parentId); if (p && x.champs.jour === jour) simple('etape', x.id, x.champs.titre, p[0], p[1], coche(x.champs.faite), 'main'); }
   for (const e of echeances(de<Recurrent>(t, 'recurrent'), de<Mouvement>(t, 'mouvement'), jour.slice(0, 7))) if (e.jour === jour) simple('recurrent', e.recurrent.id, e.recurrent.champs.nom, e.recurrent.champs.genre === 'revenu' ? 'Revenu attendu' : 'Paiement prévu', 'finances', coche(!!e.reglee), 'module');
   for (const l of agenda(t, jour, jour)) if (['proche', 'projet', 'objectif', 'document'].includes(l.type)) simple(l.type, l.id, l.titre, l.detail, l.page, null, null);

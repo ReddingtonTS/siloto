@@ -52,7 +52,7 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 - Sport (km, minutes, heures, séances) et lecture (versets, pages) : l'avancée se déduit des activités, des pages confirmées et des repères déjà notés. Elle n'est jamais enregistrée une seconde fois.
 - Une activité ne remplit qu'une séance prévue. Une lecture se mesure entre deux repères ; sans repère d'avant, la quantité lue reste inconnue.
 - Le reste se note à la main dans une fiche `suivi`, une par événement et par jour. Habitudes, tâches et étapes gardent leur propre coche.
-- L'objectif lié est affiché, jamais modifié.
+- L'objectif lié est affiché, jamais modifié. Il n'est plus proposé à la création, mais un événement qui en porte un peut le garder ou l'enlever.
 
 ## Jeûnes
 
@@ -69,7 +69,20 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 
 - `src/web/style` : jetons, éléments, ossature, composants, accueil, puis ce qui n'appartient qu'à un espace. Voir `docs/identite.md`.
 - `src/web/modules.ts` : la liste des espaces, leur icône et leur teinte. `src/web/decor.tsx` : logo, paysage, en-têtes et états vides. `src/web/graphiques.tsx` : tous les graphiques, sans bibliothèque.
-- « Vue d'ensemble » enregistre dans `reglageAccueil` les blocs, leur place et les accès rapides. `connus` garde la liste des blocs qui existaient au moment du choix : un bloc ajouté plus tard apparaît, un bloc retiré reste retiré.
+
+## Rubriques retirées
+
+Objectifs, Idées, Documents, Noter vite et Vue d'ensemble n'ont plus de page. Aucune donnée n'est effacée et aucun schéma n'a changé : les anciennes copies restent valables.
+
+| Fiches | Ce qu'elles deviennent |
+| --- | --- |
+| `habitude`, `pointage` | Toujours utilisées par l'accueil et les bilans. Elles se gèrent dans le Planning (`Habitudes.tsx`), s'il en existe au moins une |
+| `objectif`, `avancee`, `etape` | Leurs dates restent dans le planning et la cloche, l'avancée d'un objectif lié dans le programme |
+| `idee` | Comptées dans les bilans d'une période qui en contient |
+| `document` et `fichiers` | Échéances dans le planning et la cloche, fichiers dans Réglages, « Documents conservés » |
+| `reglageAccueil` | Ni lu ni écrit, conservé |
+
+Idées, objectifs et documents se retrouvent aussi dans la Recherche et les tableaux des Réglages.
 
 ## Religion
 
@@ -88,4 +101,4 @@ Les repères sur les sourates viennent de `quran-meta` (licence MIT). Le texte d
 
 Pour passer un jour à la version avec comptes, il faudra écrire la reprise d'une copie vers le serveur. Les identifiants et les schémas sont déjà communs.
 
-Les documents forment un coffre-fort à part (`coffre.ts`), décrit dans `docs/securite.md`. La version avec comptes ne les propose pas : il faudrait un stockage de fichiers.
+Les documents déjà rangés restent dans la table `fichiers`, chiffrés à part. `coffre.ts` ne sait plus que les lire : voir `docs/securite.md`.

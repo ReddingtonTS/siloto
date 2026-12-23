@@ -21,7 +21,7 @@ export function delai(le: Date, maintenant: Date) {
 }
 
 /** Un second appui sur le même choix l'efface. */
-export const noterPriere = (jour: string, nom: NomPriere, v: 'faite' | 'rattrapee') => void changer('priere', idJour(jour), (actuel) => ({ jour, ...basculerPriere(actuel, nom, v) }));
+const noterPriere = (jour: string, nom: NomPriere, v: 'faite' | 'rattrapee') => void changer('priere', idJour(jour), (actuel) => ({ jour, ...basculerPriere(actuel, nom, v) }));
 /** Un seul appui valide la prière et note le lieu. */
 const noterMosquee = (jour: string, nom: NomPriere) => void changer('priere', idJour(jour), (actuel) => ({ jour, ...basculerMosquee(actuel, nom) }));
 

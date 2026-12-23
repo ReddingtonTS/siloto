@@ -43,11 +43,6 @@ test('cinq rubriques, dons dans Finances, et rien de perdu', async ({ browser })
   await expect(parties).toHaveText(['Lecture', 'Mémorisation', 'Jeûnes', 'Mes cours', 'Révisions']);
   await expect(parties.first()).toHaveAttribute('aria-current', 'page');
 
-  // Un ancien réglage d'accueil reste lisible, sans raccourci mort.
-  await page.goto('./#/ensemble');
-  const rapides = page.getByRole('region', { name: 'Accès rapides' });
-  await expect(rapides.getByRole('link')).toHaveText(['Une dépense']);
-
   // L'invocation personnelle se retrouve par la recherche et s'exporte.
   await page.goto('./#/recherche');
   await page.getByLabel('Rechercher partout').fill('invocation');

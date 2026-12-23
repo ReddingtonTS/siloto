@@ -113,10 +113,7 @@ const MOTIFS: Record<Teinte, ReactNode> = {
   corps: <path className="trait epais" d="M0 100h84l16-34 26 84 26-122 24 96 14-24h170" />,
   famille: <g opacity=".7"><circle cx="150" cy="104" r="52" opacity=".5" /><circle cx="216" cy="74" r="40" opacity=".8" /><circle cx="262" cy="130" r="46" opacity=".6" /><circle cx="316" cy="66" r="26" /></g>,
   projets: <g><rect x="80" y="26" width="74" height="104" rx="12" opacity=".4" /><rect x="166" y="26" width="74" height="72" rx="12" opacity=".65" /><rect x="252" y="26" width="74" height="132" rx="12" opacity=".5" /><rect x="166" y="110" width="74" height="42" rx="12" /></g>,
-  objectifs: <g className="trait epais">{[28, 56, 84, 112, 140].map((r) => <circle key={r} cx="268" cy="96" r={r} opacity={1 - r / 190} />)}</g>,
   calendrier: <>{grille(8, 5, (i, j) => <rect key={`${i}${j}`} x={70 + i * 34} y={10 + j * 34} width="24" height="24" rx="8" opacity={(i * 5 + j * 3) % 7 === 0 ? 1 : 0.3} />)}</>,
-  documents: <><path d="M96 60h70l16 18h122v110H96z" opacity=".35" /><path d="M126 84h70l16 18h122v90H126z" opacity=".55" /><path d="M156 108h70l16 18h122v70H156z" /></>,
-  idees: <g><rect x="110" y="42" width="84" height="84" rx="10" transform="rotate(-9 150 84)" opacity=".5" /><rect x="190" y="26" width="84" height="84" rx="10" transform="rotate(6 230 66)" opacity=".8" /><rect x="256" y="72" width="84" height="84" rx="10" transform="rotate(-4 298 114)" opacity=".6" /></g>,
   bilans: <><path d="M0 120c50-40 90-10 140-34s90-50 220-60v154H0z" opacity=".35" /><path d="M0 146c60-24 120 0 180-26s110-36 180-40v100H0z" opacity=".55" /><path d="M0 166c80-14 150 0 210-14s90-20 150-20v48H0z" /></>,
 };
 export const Motif = ({ teinte }: { teinte: Teinte }) => <svg className="motif" aria-hidden="true" viewBox="0 0 360 180" preserveAspectRatio="xMaxYMid slice">{MOTIFS[teinte]}</svg>;

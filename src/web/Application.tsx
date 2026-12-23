@@ -2,20 +2,16 @@ import { Fragment, lazy, Suspense, useCallback, useEffect, useState, useSyncExte
 import { ErreurReseau, lire } from './api.ts';
 import { lireMeta, local } from './base-locale.ts';
 import { Accueil } from './ecrans/Accueil.tsx';
-import { Ensemble } from './ecrans/Ensemble.tsx';
 import { Finances } from './ecrans/Finances.tsx';
 import { DonsEtZakat } from './ecrans/finances/Dons.tsx';
 import { Bilans } from './ecrans/Bilans.tsx';
 import { Calendrier } from './ecrans/Calendrier.tsx';
 import { Corps } from './ecrans/Corps.tsx';
-import { Documents } from './ecrans/Documents.tsx';
 import { Famille } from './ecrans/Famille.tsx';
-import { Objectifs } from './ecrans/Objectifs.tsx';
 import { Projets } from './ecrans/Projets.tsx';
 import { Recherche } from './ecrans/Recherche.tsx';
 import { Religion } from './ecrans/Religion.tsx';
 import { Memorisation } from './ecrans/religion/Memorisation.tsx';
-import { Idees, Noter } from './ecrans/Idees.tsx';
 import { Reglages } from './ecrans/Reglages.tsx';
 import { Salat } from './ecrans/Salat.tsx';
 import { Sport } from './ecrans/Sport.tsx';
@@ -98,7 +94,7 @@ function Navigation({ page }: { page: string }) {
         {MENU.map((m, i) => (
           <Fragment key={m.page}>
             {m.groupe && m.groupe !== MENU[i - 1]?.groupe && <p className="groupe">{m.groupe}</p>}
-            <a href={`#/${m.page}`} className={m.page === 'noter' ? 'ajouter' : undefined} aria-current={page === m.page ? 'page' : undefined}><Icone nom={m.icone} taille={21} /><span>{m.nom}</span></a>
+            <a href={`#/${m.page}`} aria-current={page === m.page ? 'page' : undefined}><Icone nom={m.icone} taille={21} /><span>{m.nom}</span></a>
           </Fragment>
         ))}
         <div className="pied"><Bascule /></div>
@@ -124,14 +120,9 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
       case 'religion': return <Religion partie={detail} />;
       case 'famille': return <Famille />;
       case 'projets': return <Projets />;
-      case 'objectifs': return <Objectifs />;
-      case 'documents': return SANS_COMPTE ? <Documents key={detail} parentId={detail} /> : <Accueil nom={nom} />;
-      case 'idees': return <Idees />;
       case 'bilans': return <Bilans />;
-      case 'ensemble': return <Ensemble />;
       case 'recherche': return <Recherche />;
       case 'plus': return <Plus />;
-      case 'noter': return <Noter />;
       case 'reglages': return SANS_COMPTE ? <ReglagesSansCompte efface={efface} /> : <Reglages deconnecte={deconnecte} />;
       default: return <Accueil nom={nom} />;
     }
