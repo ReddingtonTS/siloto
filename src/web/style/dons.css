@@ -1,0 +1,6 @@
+/* Dons et zakat */
+.dernier-don { gap: 6px; } .dernier-don .chiffre { font-size: 27px; line-height: 1.2; } .dernier-don .rien { font-size: 18px; color: var(--discret); }
+.rappel-don label { max-width: 320px; } .rappel-don .info-don { display: flex; gap: 10px; align-items: flex-start; } .rappel-don .info-don svg { color: var(--m); flex: none; margin-top: 2px; }
+.dons .fiche { min-height: 44px; } .dons .montant { white-space: nowrap; } .dons .commentaire { display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.dons strong { overflow-wrap: anywhere; } .calculs-zakat .ligne > :first-child { min-width: 0; } .calculs-zakat strong, .calculs-zakat .discret { display: block; } .calculs-zakat .discret { line-height: 1.4; margin-top: 2px; }
+.separe { border-top: 1px solid var(--trait); padding-top: 26px; }

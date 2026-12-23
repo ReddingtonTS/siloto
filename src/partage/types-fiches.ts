@@ -210,6 +210,13 @@ const jeune = z.strictObject({ jour, genre: z.enum(['ramadan', 'rattrapage', 'vo
 /** Suggestions facultatives, le soir. Sans réglage, aucune n'est active ; sans heure, c'est 22 h. */
 const heureRappel = z.iso.time({ precision: -1 }).nullable().optional();
 const reglageJeune = z.strictObject({ dimanche: z.boolean().optional(), mercredi: z.boolean().optional(), dimancheHeure: heureRappel, mercrediHeure: heureRappel, pause: z.boolean().optional() });
+/** Carnet de dons : tout est facultatif. Les dons de la première version restent des mouvements (champ `don`), voir `src/partage/dons.ts`. */
+const don = z.strictObject({ jour: jourLibre, montantCentimes: montant.nullable().optional(), beneficiaire: court, commentaire: long, creeLe: cree });
+/** `mois` : durée sans don avant le rappel, 0 pour aucun rappel, absent pour la durée de départ. `repousseLe` : jour où le rappel a été mis de côté. */
+export const MOIS_SANS_DON = [0, 1, 2, 3, 6, 12] as const;
+const reglageDon = z.strictObject({ mois: z.literal(MOIS_SANS_DON).nullable().optional(), repousseLe: jourLibre });
+/** Ce qui a été saisi. Le seuil et la part se recalculent (`src/partage/zakat.ts`). Prix du gramme en euros, tel que saisi. */
+const calculZakat = z.strictObject({ jour, metal: z.enum(['or', 'argent']), prixGramme: z.number().positive().max(1_000_000), biensCentimes: z.number().int().nonnegative().max(100_000_000_000_00), creeLe: cree });
 const dhikr = z.strictObject({ nom: titre, texte: long, compte: z.number().int().min(1).max(10_000), source: titre, creeLe: cree });
 const dhikrJour = z.strictObject({ dhikr: z.string().min(1).max(60), jour, compte: z.number().int().min(0).max(100_000) });
 /** Carte de révision écrite par la personne. La source est obligatoire. */
@@ -237,7 +244,7 @@ const reglageAccueil = z.strictObject({
 });
 
 export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
-  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, dhikr, dhikrJour, carte, document, bilan, reglageAccueil,
+  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, don, reglageDon, calculZakat, dhikr, dhikrJour, carte, document, bilan, reglageAccueil,
 } as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
@@ -279,6 +286,9 @@ export type Papier = (typeof PAPIERS)[number];
 export type Traduction = (typeof TRADUCTIONS)[number];
 export type Jeune = z.infer<typeof jeune>;
 export type ReglageJeune = z.infer<typeof reglageJeune>;
+export type Don = z.infer<typeof don>;
+export type ReglageDon = z.infer<typeof reglageDon>;
+export type CalculZakat = z.infer<typeof calculZakat>;
 export type Dhikr = z.infer<typeof dhikr>;
 export type DhikrJour = z.infer<typeof dhikrJour>;
 export type Carte = z.infer<typeof carte>;

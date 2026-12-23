@@ -64,6 +64,13 @@ Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par u
 - La suggestion paraît aussi dans la cloche de l'accueil et dans l'onglet. Pour un rappel Siloto fermé, `fichierIcs` écrit des événements hebdomadaires pour l'agenda du téléphone.
 - `public/rappels-sw.js` est ajouté au service worker : toucher la notification ouvre l'onglet.
 
+## Dons et zakat
+
+- Une fiche `don` par don. Date, montant, bénéficiaire et commentaire sont facultatifs. Un don du carnet n'est pas une dépense : il n'entre pas dans les finances.
+- Les dons de la première version sont des mouvements avec un champ `don`. Ils ne sont ni convertis ni recopiés : `carnet` (`src/partage/dons.ts`) les réunit aux autres pour l'historique, le dernier don et les bilans.
+- `reglageDon` garde la durée du rappel (trois mois au départ, 0 pour aucun) et le jour où il a été mis de côté. Sans don daté, il n'y a pas de rappel. Il se montre dans l'onglet et dans la cloche de l'accueil, jamais en notification de l'appareil.
+- Une fiche `calculZakat` garde ce qui a été saisi et le jour. Le résultat se recalcule, il n'est pas enregistré.
+
 ## Interface
 
 - `src/web/style` : jetons, éléments, ossature, composants, accueil, puis ce qui n'appartient qu'à un espace. Voir `docs/identite.md`.

@@ -36,7 +36,7 @@ export function Bilans() {
     ['Dépenses', b.finances.depense === null ? AUCUN : euros(b.finances.depense), 'Remboursements compris'],
     ['Revenus', b.finances.revenus === null ? AUCUN : euros(b.finances.revenus), ''],
     ['Mis de côté', b.finances.epargne === null ? AUCUN : euros(b.finances.epargne), ''],
-    ['Dons', b.finances.dons === null ? AUCUN : euros(b.finances.dons), 'Déjà comptés dans les dépenses'],
+    ['Dons', !b.dons.nombre ? AUCUN : b.dons.montant === null ? pluriel(b.dons.nombre, 'don', 'dons') : euros(b.dons.montant), [b.dons.montant !== null && pluriel(b.dons.nombre, 'don', 'dons'), b.dons.sansMontant > 0 && `${b.dons.sansMontant} sans montant`, b.dons.enDepense > 0 && `${b.dons.enDepense} déjà dans les dépenses`].filter(Boolean).join(', ')],
     ['Sommeil', b.corps.sommeil ? `${dureeSommeil(b.corps.sommeil.moyenne)} en moyenne` : AUCUN, b.corps.sommeil ? `Sur ${pluriel(b.corps.sommeil.nuits, 'nuit notée', 'nuits notées')} parmi ${pluriel(b.jours, 'jour', 'jours')}` : ''],
     ['Poids', b.corps.poids ? kilos(b.corps.poids.dernier) : AUCUN, b.corps.poids && b.corps.poids.nombre > 1 ? `${kilos(b.corps.poids.premier)} au début de la période` : ''],
     ['Coran', b.pagesCoran ? `${pluriel(b.pagesCoran, 'page lue', 'pages lues')}` : b.coran ? b.coran.repere : AUCUN, b.pagesCoran ? (b.coran ? `Dernier repère : ${b.coran.repere}` : 'Pages différentes, confirmées dans le lecteur') : b.coran ? 'Dernier repère noté' : ''],

@@ -1,5 +1,6 @@
 import { de, joursEntre, type Toutes } from './agenda.ts';
 import { nomSourate, rang } from './coran.ts';
+import { carnet } from './dons.ts';
 import { decalerMois } from './finances.ts';
 import { confirmees, pagesCoran } from './lecture-coran.ts';
 import { aLaMosquee, decaler, jourDe } from './salat.ts';
@@ -38,11 +39,14 @@ export function calculer(t: Toutes, debut: string, fin: string, aujourdhui: stri
   const poids = mesures.filter((m) => m.champs.poidsG != null), nuits = mesures.filter((m) => m.champs.sommeilMin != null);
   const lectures = dedans(de<Lecture>(t, 'lecture')).sort((a, b) => a.champs.jour.localeCompare(b.champs.jour) || a.champs.creeLe.localeCompare(b.champs.creeLe)).map((l) => l.champs);
   const pointages = dedans(de<Pointage>(t, 'pointage')).filter((p) => p.champs.fait);
+  const dons = carnet(t).filter((d) => d.jour && d.jour >= debut && d.jour <= fin), chiffres = dons.flatMap((d) => d.montantCentimes ?? []);
   return {
     jours,
     prieres: { faites: prieres.filter((s) => s === 'faite').length, rattrapees: prieres.filter((s) => s === 'rattrapee').length, mosquee: somme(joursPrieres.map((p) => PRIERES.filter((n) => aLaMosquee(p.champs, n)).length)), sans: Math.max(0, jours * 5 - prieres.filter(Boolean).length) },
     sport: { activites: activites.length, distanceM: distances.length ? somme(distances.map((a) => a.champs.distanceM!)) : null, sansDistance: activites.length - distances.length, dureeS: durees.length ? somme(durees.map((a) => a.champs.dureeS!)) : null, sansDuree: activites.length - durees.length },
-    finances: { depense: argent((m) => m.sens === 'depense' || m.sens === 'remboursement'), revenus: argent((m) => m.sens === 'revenu'), epargne: argent((m) => m.sens === 'epargne'), dons: argent((m) => !!m.don) },
+    finances: { depense: argent((m) => m.sens === 'depense' || m.sens === 'remboursement'), revenus: argent((m) => m.sens === 'revenu'), epargne: argent((m) => m.sens === 'epargne') },
+    /** `nombre` à zéro : rien n'a été noté. `montant` à `null` : aucun montant connu. */
+    dons: { nombre: dons.length, montant: chiffres.length ? somme(chiffres) : null, sansMontant: dons.length - chiffres.length, enDepense: dons.filter((d) => d.type === 'mouvement').length },
     corps: { poids: poids.length ? { premier: poids[0]!.champs.poidsG!, dernier: poids.at(-1)!.champs.poidsG!, nombre: poids.length } : null, sommeil: nuits.length ? { moyenne: Math.round(somme(nuits.map((n) => n.champs.sommeilMin!)) / nuits.length), nuits: nuits.length } : null },
     habitudes: de<Habitude>(t, 'habitude').map((h) => ({ nom: h.champs.nom, fois: pointages.filter((p) => p.champs.habitudeId === h.id).length })).filter((h) => h.fois),
     jeunes: dedans(de<Jeune>(t, 'jeune')).filter((j) => j.champs.genre).length,
