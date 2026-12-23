@@ -1,6 +1,11 @@
 # Mémorisation : écoute et suivi par verset
 
-Présentation : maquette 3, validée le 22 décembre 2026. Styles dans `src/web/style/memorisation.css`.
+## Présentation
+
+- Vue générale : `Memorisation.tsx`, styles dans `src/web/style/memorisation.css`. Elle garde le menu de Siloto.
+- Espace d'une sourate : `SourateMemo.tsx`, styles dans `src/web/style/seance.css`, d'après la maquette validée le 23 décembre 2026. Il s'affiche sans aucun menu (`sourateOuverte`) et il est pensé d'abord pour la tablette.
+- Le texte de Tanzil est affiché à la suite, sans aucune modification, avec la police Amiri Quran (licence SIL OFL 1.1), qui contient tous ses signes. `morceaux` coupe aux espaces seulement, pour qu'un signe de pause ne passe jamais seul à la ligne. Les essais comparent le texte affiché au fichier d'origine.
+- Les lignes suivent la largeur de l'écran : ce n'est pas une reproduction des pages du Mushaf de Médine. Ces pages officielles sont dans l'onglet Lecture ; elles ne contiennent que des tracés, donc ne permettent pas de désigner un verset.
 
 ## Récitateurs
 
@@ -49,7 +54,8 @@ Ce contrôle est mécanique. Il ne remplace pas une écoute humaine de chaque so
 ## Suivi
 
 - Fiche `versetMemo` : une par verset, identifiant tiré de son rang, donc jamais comptée deux fois.
-- Cocher ou changer un état prépare un choix. Seul « Enregistrer la progression » l'écrit. L'écoute et la sélection n'écrivent que `reglageMemo`.
+- Les états s'appellent « Maîtrisé », « En apprentissage » et « À revoir » dans cet espace. Leurs valeurs enregistrées n'ont pas changé : `memorise`, `enCours`, `aReviser`.
+- Toucher un verset ouvre une réglette. Y choisir un état prépare un choix. Seul « Enregistrer la progression » l'écrit. L'écoute et la sélection n'écrivent que `reglageMemo`.
 - L'ancien suivi (`sourate`) n'est ni modifié ni converti d'office. Une sourate notée « Mémorisée » compte entière tant qu'aucun de ses versets n'est renseigné. La page propose de reprendre son état verset par verset, et rien n'est écrit avant confirmation. Le jour d'apprentissage reste alors inconnu.
-- `reglageMemo` garde le récitateur, la répétition, la dernière sélection, le volume et l'objectif. Il suit les copies chiffrées, comme le reste.
+- `reglageMemo` garde le récitateur, la répétition, la dernière sélection, le volume et l'ancien objectif, conservé mais plus affiché. Il suit les copies chiffrées, comme le reste.
 - Une version de Siloto plus ancienne refuse une copie contenant ces nouvelles fiches, sans rien modifier : mettre à jour tous les appareils d'abord.

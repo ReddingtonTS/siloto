@@ -155,11 +155,12 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
     await page.getByLabel('Rechercher une sourate').fill('fatiha');
     await page.getByRole('article', { name: 'Al Fâtiha' }).getByRole('link').click();
     await expect(page.getByRole('alert')).toContainText("dès que vous aurez du réseau");
+    await page.getByRole('button', { name: 'Options de la sourate' }).click();
     await page.getByRole('button', { name: 'Modifier le statut de la sourate' }).click();
     await boite(page).getByLabel('Où en êtes-vous ?').selectOption({ label: 'Mémorisée' });
     await enregistrer(page);
+    await page.getByRole('link', { name: 'Retour à la vue générale de Mémorisation' }).click();
     await expect(region(page, "Vue d'ensemble")).toContainText(/1 sourate mémorisée.*7 versets maîtrisés/);
-    await page.getByRole('link', { name: 'Retour à la liste' }).click();
     await region(page, 'À réviser').getByRole('button', { name: "Revue aujourd'hui" }).click();
     await expect(region(page, 'À réviser')).toHaveCount(0);
   });
@@ -278,7 +279,7 @@ test('religion, documents, corps et bilans', async ({ browser }, info) => {
   });
 
   await test.step('aucun débordement, de 360 à 1440 pixels', async () => {
-    const pages = ['', 'plus', 'ensemble', 'salat', 'sport', 'finances', 'calendrier', 'religion', 'religion/memorisation', 'religion/adhkar', 'religion/jeunes', 'religion/revisions', 'religion/dons', 'famille', 'projets', 'objectifs', 'corps', 'documents', 'idees', 'bilans', 'recherche', 'noter', 'reglages'];
+    const pages = ['', 'plus', 'ensemble', 'salat', 'sport', 'finances', 'calendrier', 'religion', 'religion/memorisation', 'religion/memorisation/104', 'religion/adhkar', 'religion/jeunes', 'religion/revisions', 'religion/dons', 'famille', 'projets', 'objectifs', 'corps', 'documents', 'idees', 'bilans', 'recherche', 'noter', 'reglages'];
     for (const width of [360, 820, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const p of pages) {

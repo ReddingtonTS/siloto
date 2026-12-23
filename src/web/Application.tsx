@@ -13,6 +13,7 @@ import { Objectifs } from './ecrans/Objectifs.tsx';
 import { Projets } from './ecrans/Projets.tsx';
 import { Recherche } from './ecrans/Recherche.tsx';
 import { Religion } from './ecrans/Religion.tsx';
+import { Memorisation } from './ecrans/religion/Memorisation.tsx';
 import { Idees, Noter } from './ecrans/Idees.tsx';
 import { Reglages } from './ecrans/Reglages.tsx';
 import { Salat } from './ecrans/Salat.tsx';
@@ -24,7 +25,7 @@ import { ReglagesSansCompte } from './sans-compte/ReglagesSansCompte.tsx';
 import { Logo, Motif } from './decor.tsx';
 import { Bascule } from './ecrans/Apparence.tsx';
 import { Icone } from './icones.tsx';
-import { BARRE, MENU, moduleDe } from './modules.ts';
+import { BARRE, MENU, moduleDe, sourateOuverte } from './modules.ts';
 
 // Chargé à part : le lecteur et ses empreintes n'alourdissent pas l'ouverture de Siloto.
 const Lecteur = lazy(() => import('./ecrans/religion/Lecteur.tsx'));
@@ -106,11 +107,11 @@ function Navigation({ page }: { page: string }) {
 
 function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => void; efface: () => void }) {
   useSynchroAutomatique(deconnecte);
-  const [page = '', detail] = useSyncExternalStore(surAdresse, () => location.hash.replace(/^#\/?/, '')).split('/');
+  const adresse = useSyncExternalStore(surAdresse, () => location.hash.replace(/^#\/?/, '')), [page = '', detail] = adresse.split('/'), seance = sourateOuverte(adresse);
   useEffect(() => {
     // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.
     scrollTo(0, 0);
-  }, [page]);
+  }, [page, seance]);
   const ecran = () => {
     switch (page) {
       case 'salat': return <Salat />;
@@ -134,6 +135,7 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
     }
   };
   if (page === 'lire') return <div className="cadre" data-m="religion"><Suspense fallback={null}><Lecteur adresse={detail} /></Suspense></div>;
+  if (seance) return <div className="cadre immersif" data-m="religion"><Memorisation /></div>;
   return (
     <div className="cadre" data-m={moduleDe(page).teinte}>
       {MENU.some((m) => m.page && m.page === page) || page === 'plus' ? <div className="tete"><a className="bouton-menu" href="#/plus" aria-label="Menu"><Icone nom="tiroir" taille={26} /></a><a className="enseigne" href="#/" aria-label="Siloto"><Logo taille={28} /><span>Siloto</span></a></div> : null}

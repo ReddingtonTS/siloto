@@ -7,6 +7,7 @@ import { visibles } from '../../composants.tsx';
 import { saisir, useFiches } from '../../etat.ts';
 import { jourLong, Vide } from '../../formulaire.tsx';
 import { Icone } from '../../icones.tsx';
+import { sourateOuverte } from '../../modules.ts';
 
 // Chargé à part : le lecteur, le texte et leurs empreintes n'alourdissent pas l'ouverture de Siloto.
 const SourateMemo = lazy(() => import('./SourateMemo.tsx'));
@@ -19,18 +20,13 @@ export const n = (x: number, mot: string) => `${x.toLocaleString('fr-FR')} ${mot
 const surAdresse = (f: () => void) => (addEventListener('hashchange', f), () => removeEventListener('hashchange', f));
 
 export function Memorisation() {
-  const detail = useSyncExternalStore(surAdresse, () => location.hash).split('/')[3] ?? '', numero = /^\d{1,3}$/.test(detail) ? Number(detail) : 0;
+  const adresse = useSyncExternalStore(surAdresse, () => location.hash), numero = sourateOuverte(adresse);
   const fNotes = useFiches('sourate'), fVersets = useFiches('versetMemo'), fReglage = useFiches('reglageMemo');
   if (!fNotes || !fVersets || !fReglage) return null;
   const notes = visibles<Sourate>(fNotes).map((f) => f.champs), versets = visibles<VersetMemo>(fVersets).map((f) => f.champs), reglage = visibles<ReglageMemo>(fReglage).find((f) => f.id === ID_REGLAGE_MEMO)?.champs;
   const l = progressions(versets, notes);
-  return (
-    <>
-      <Resume l={l} />
-      {numero >= 1 && numero <= 114 ? <Suspense fallback={null}><SourateMemo key={numero} numero={numero} progression={l[numero - 1]!} versets={versets.filter((v) => v.sourate === numero)} note={notes.find((x) => x.numero === numero)} reglage={reglage} /></Suspense>
-        : <Liste l={l} reglage={reglage} versLaRevision={detail === 'reviser'} />}
-    </>
-  );
+  if (numero) return <Suspense fallback={null}><SourateMemo key={numero} numero={numero} progression={l[numero - 1]!} versets={versets.filter((v) => v.sourate === numero)} note={notes.find((x) => x.numero === numero)} reglage={reglage} /></Suspense>;
+  return <><Resume l={l} /><Liste l={l} reglage={reglage} versLaRevision={adresse.endsWith('/reviser')} /></>;
 }
 
 function Resume({ l }: { l: Progression[] }) {

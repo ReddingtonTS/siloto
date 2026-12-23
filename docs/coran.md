@@ -19,7 +19,7 @@ Droits, d'après la rubrique « حقوق الاستخدام » de la page offici
 
 ## Texte verset par verset
 
-La page Mémorisation affiche les versets un par un, ce que les pages dessinées ne permettent pas. Avec l'accord de la personne propriétaire du projet, le 22 décembre 2026, elle utilise le texte de Tanzil (Uthmani 1.1), copié tel quel dans `public/coran/textes`. L'onglet Lecture ne l'utilise pas. Détails et licence : `docs/memorisation.md`.
+La page Mémorisation désigne chaque verset, pour l’écoute et le suivi, ce que les pages dessinées ne permettent pas. Avec l'accord de la personne propriétaire du projet, le 22 décembre 2026, elle utilise le texte de Tanzil (Uthmani 1.1), copié tel quel dans `public/coran/textes`. L'onglet Lecture ne l'utilise pas. Détails et licence : `docs/memorisation.md`.
 
 ## Conversion
 

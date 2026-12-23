@@ -31,3 +31,9 @@ export const BARRE: [page: string, nom: string, icone: NomIcone][] = [['', 'Accu
 
 /** Teinte d'un module à partir de son adresse, par exemple « religion/coran ». */
 export const moduleDe = (page: string) => MENU.find((m) => m.page === page.split('/')[0]) ?? MENU[0]!;
+
+/** Sourate ouverte dans l'espace de mémorisation, qui s'affiche sans aucun menu. 0 : aucune. */
+export function sourateOuverte(adresse: string): number {
+  const n = Number(/^#?\/?religion\/memorisation\/(\d{1,3})$/.exec(adresse)?.[1] ?? 0);
+  return n <= 114 ? n : 0;
+}

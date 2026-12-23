@@ -23,7 +23,8 @@ export function progression(numero: number, versets: VersetMemo[], note?: Sourat
   const total = sourate(numero).versets, uniques = new Map(versets.filter((v) => v.sourate === numero && v.verset <= total && v.etat).map((v) => [v.verset, v]));
   const compter = (e: EtatVerset) => [...uniques.values()].filter((v) => v.etat === e).length;
   const memorises = compter('memorise'), enCours = compter('enCours'), aReviser = compter('aReviser'), parVerset = uniques.size > 0;
-  const revues = [note?.revueLe, ...[...uniques.values()].filter((v) => v.etat === 'memorise').map((v) => v.le)].filter((x): x is string => !!x).sort();
+  // Reprendre l'ancien suivi n'est pas réviser : sans jour d'apprentissage connu, aucune date n'est déduite.
+  const revues = [note?.revueLe, ...[...uniques.values()].filter((v) => v.etat === 'memorise' && v.memoriseLe).map((v) => v.le)].filter((x): x is string => !!x).sort();
   return {
     numero, total, memorises, enCours, aReviser, parVerset, revueLe: revues.at(-1) ?? null,
     etat: !parVerset ? note?.etat ?? null : aReviser ? 'aRevoir' : memorises === total ? 'memorisee' : 'enCours',
@@ -41,12 +42,6 @@ export const sourates = (l: Progression[], etat: EtatSourate) => l.filter((p) =>
 /** « À réviser » d'abord, puis les sourates sues dont la dernière révision date de trente jours ou n'est pas notée. */
 export const aReviser = (l: Progression[], jour: string) => l.filter((p) => p.etat === 'aRevoir' || (p.etat === 'memorisee' && (!p.revueLe || p.revueLe <= decaler(jour, -30))))
   .sort((a, b) => Number(b.etat === 'aRevoir') - Number(a.etat === 'aRevoir') || (a.revueLe ?? '').localeCompare(b.revueLe ?? ''));
-
-/** Versets mémorisés par jour où au moins un l'a été. `null` : aucun jour connu. */
-export function rythme(numero: number, versets: VersetMemo[]): number | null {
-  const l = versets.filter((v) => v.sourate === numero && v.etat === 'memorise' && v.memoriseLe);
-  return l.length ? l.length / new Set(l.map((v) => v.memoriseLe)).size : null;
-}
 
 /** Ce qui sera écrit pour un verset confirmé. `ancienSuivi` : le jour où il a été appris est inconnu et n'est pas inventé. */
 export function confirmer(s: number, verset: number, etat: EtatVerset | null, avant: VersetMemo | undefined, jour: string, ancienSuivi = false): VersetMemo {
@@ -88,4 +83,14 @@ export function lireMinutage(recu: unknown, total: number): Minutage | null {
     l.push([debut, fin]);
   }
   return l.length === total ? l : null;
+}
+
+/**
+ * Découpe un verset pour la mise en page, aux espaces seulement : un signe de pause ou de prosternation reste avec le mot qu'il suit.
+ * Remis bout à bout avec une espace, les morceaux redonnent exactement le texte de la source.
+ */
+export function morceaux(texte: string): string[] {
+  const l: string[] = [];
+  for (const mot of texte.split(' ')) if (l.length && /^[\u06D6-\u06DC\u06E9]/.test(mot)) l[l.length - 1] += ` ${mot}`; else l.push(mot);
+  return l;
 }

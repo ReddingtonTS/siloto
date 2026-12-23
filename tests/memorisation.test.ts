@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { SOURATES, VERSETS } from '../src/partage/coran.ts';
-import { aReviser, confirmer, idVerset, lireMinutage, pasSuivant, progression, progressions, rythme, versetsMaitrises, type Plan, type Position } from '../src/partage/memorisation.ts';
+import { aReviser, confirmer, idVerset, lireMinutage, morceaux, pasSuivant, progression, progressions, versetsMaitrises, type Plan, type Position } from '../src/partage/memorisation.ts';
 import { verifierFiche, type EtatVerset, type VersetMemo } from '../src/partage/types-fiches.ts';
 import { disponible, RECITATEURS, recitateurDe } from '../src/web/audio/recitateurs.ts';
 import empreintes from '../src/web/coran/empreintes.json' with { type: 'json' };
@@ -19,6 +19,8 @@ it('le texte de Tanzil est complet, dans l’ordre, et garde sa notice', () => {
   expect(l.map((s) => s.length)).toEqual(SOURATES.map((s) => s.versets));
   for (const s of l) expect(s.map((m) => Number(m[1]))).toEqual(s.map((_, i) => i + 1));
   expect(l.flat()).toHaveLength(VERSETS);
+  // La mise en page coupe aux espaces : remis bout à bout, chaque verset est identique, et aucun signe de pause ne commence un morceau.
+  for (const [, , t] of l.flat()) { const m = morceaux(t!); expect(m.join(' ')).toBe(t); expect(m.some((x) => /^[\u06D6-\u06ED]/.test(x))).toBe(false); }
   // Une basmala à part avant chaque sourate, sauf la première, où elle est un verset, et la neuvième.
   expect([...x.matchAll(/bismillah=/g)]).toHaveLength(112);
 });
@@ -67,11 +69,11 @@ it('calcule la progression d’après les versets enregistrés, sans double comp
   expect(new Set([idVerset(1, 1), idVerset(1, 7), idVerset(2, 1), idVerset(114, 6)]).size).toBe(4);
 });
 
-it('révisions et rythme ne reposent que sur des jours connus', () => {
+it('les révisions et leurs dates ne reposent que sur des jours connus', () => {
   const l = progressions([v(112, 1, 'aReviser'), v(1, 1, 'enCours')], [{ numero: 113, etat: 'memorisee', revueLe: '2026-11-01' }, { numero: 114, etat: 'memorisee', revueLe: J }]);
   expect(aReviser(l, J).map((p) => p.numero)).toEqual([112, 113]);
-  expect(rythme(1, [v(1, 1, 'memorise')])).toBeNull();
-  expect(rythme(1, [v(1, 1, 'memorise', { memoriseLe: J }), v(1, 2, 'memorise', { memoriseLe: J }), v(1, 3, 'memorise', { memoriseLe: '2026-12-20' })])).toBe(1.5);
+  expect(progression(112, [confirmer(112, 1, 'memorise', undefined, J, true)]).revueLe).toBeNull();
+  expect(progression(112, [confirmer(112, 1, 'memorise', undefined, J)]).revueLe).toBe(J);
   expect(confirmer(1, 1, 'memorise', undefined, J)).toEqual(v(1, 1, 'memorise', { memoriseLe: J }));
   expect(confirmer(1, 1, 'memorise', undefined, J, true).memoriseLe).toBeNull();
   expect(confirmer(1, 1, 'memorise', v(1, 1, 'memorise', { memoriseLe: '2026-12-01' }), J).memoriseLe).toBe('2026-12-01');
