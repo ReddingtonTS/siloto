@@ -95,3 +95,20 @@ it('une page confirmée ne redevient pas « seulement ouverte » après une repr
   await reprendreCopie(tel, await creerCopie(pc, phrase), phrase);
   expect((await lire(tel)).lue).toBe(false);
 }, 20_000);
+
+it('garde toutes les fiches de Finances, anciennes et nouvelles, dans une copie', async () => {
+  const id = () => crypto.randomUUID(), b = id(), r = id(), p = id(), imp = id(), op = id();
+  const fiches: [string, Parameters<typeof ecrire>[1], object][] = [
+    // Première version.
+    [id(), 'mouvement', { sens: 'remboursement', montantCentimes: 100, jour: '2026-01-02', creeLe }], [id(), 'coffre', { nom: 'Ancien crédit', genre: 'dette', departCentimes: 5_000, creeLe }], [id(), 'enveloppe', { nom: 'Courses', budgetCentimes: 30_000, creeLe }],
+    // Depuis la refonte.
+    [b, 'enveloppe', { nom: 'Trajets', budgetCentimes: 15_000, periode: 'hebdomadaire', icone: 'voiture', creeLe }], [id(), 'ajustement', { enveloppeId: b, jour: '2026-12-10', avant: { budgetCentimes: 10_000 }, apres: { budgetCentimes: 15_000 }, motif: 'Travaux', creeLe }],
+    [r, 'recurrent', { nom: 'Loyer', genre: 'charge', montantCentimes: null, debut: '2026-01-05', frequence: 'bimestriel', pauses: [{ debut: '2026-03-01', fin: null }], rappelJours: 3, creeLe }],
+    [p, 'coffre', { nom: 'Sami', genre: 'pret', creeLe }], [op, 'mouvement', { sens: 'pret', montantCentimes: 4_000, jour: '2026-12-01', coffreId: p, banque: { importId: imp, compte: 'Compte principal', jour: '2026-12-01', libelle: 'VIR SAMI', montantCentimes: -4_000 }, creeLe }],
+    [id(), 'correction', { mouvementId: op, changements: [{ champ: 'montantCentimes', avant: 3_000, apres: 4_000 }], creeLe }], [imp, 'importBancaire', { nomFichier: 'r.csv', compte: 'Compte principal', lues: 2, ajoutees: 1, reliees: 0, dejaLa: 0, nonRetenues: [{ texte: 'x', raison: 'Date illisible' }], creeLe }],
+    [id(), 'don', { creeLe }], [id(), 'reglageDon', { mois: 3 }], [id(), 'calculZakat', { jour: '2026-12-01', metal: 'or', prixGramme: 100.5, biensCentimes: 1_000_000, creeLe }],
+  ];
+  for (const [i, type, champs] of fiches) await ecrire(tel, type, i, 'modifier', champs as never, a(8));
+  expect(await reprendreCopie(pc, await creerCopie(tel, phrase), phrase)).toEqual({ ajoutees: fiches.length, remplacees: 0 });
+  expect(await pc.fiches.toArray()).toEqual(await tel.fiches.toArray());
+});

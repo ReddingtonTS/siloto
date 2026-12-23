@@ -18,6 +18,7 @@ import './style/jeunes.css';
 import './style/cours.css';
 import './style/revisions.css';
 import './style/bibliotheque.css';
+import './style/finances.css';
 
 registerSW({ immediate: true });
 createRoot(document.getElementById('racine')!).render(<StrictMode><FiletErreur><Application /></FiletErreur></StrictMode>);

@@ -92,7 +92,7 @@ Les repères sur les sourates viennent de `quran-meta` (licence MIT). Le texte d
 
 - Six rubriques : Lecture, Mémorisation, Jeûnes, Mes cours, Révisions, Ma bibliothèque (version sans compte seulement). Un cours (`cours`) a un titre, des notes, une source et un lien. Une carte peut lui être liée par `coursId`, facultatif.
 - Adhkar est retirée. Les fiches `dhikr` et `dhikrJour` n'alimentent aucun autre module. Elles restent valables et conservées : base, copies et archive des Réglages (« Rubriques retirées »). Rien ne les efface.
-- Dons et zakat vit dans `src/web/ecrans/finances/Dons.tsx`, à l'adresse `finances/dons`. Seule la place a changé : un don reste un mouvement avec un champ `don`, sans conversion ni copie. Le calcul de la zakat n'enregistre rien.
+- Dons et zakat vit dans `src/web/ecrans/finances/Dons.tsx`, à l'adresse `finances/dons`. Voir « Finances ».
 - `adresseActuelle` (`src/web/modules.ts`) mène les anciennes adresses au bon endroit.
 
  Un cours ou une carte ajoutés par la personne ne peuvent pas être enregistrés sans source.
@@ -189,3 +189,19 @@ Essais : `tests/bibliotheque.test.ts` et `e2e/bibliotheque.spec.ts` utilisent de
 Pour passer un jour à la version avec comptes, il faudra écrire la reprise d'une copie vers le serveur. Les identifiants et les schémas sont déjà communs.
 
 Les documents déjà rangés restent dans la table `fichiers`, chiffrés à part. `coffre.ts` ne sait plus que les lire : voir `docs/securite.md`.
+
+## Finances
+
+Les calculs sont dans `src/partage` et ne dépendent pas des écrans : `finances.ts` (solde, disponible, échéances, prêts), `budgets.ts`, `categories.ts`, `import-bancaire.ts`, `dons.ts`. Les écrans sont dans `src/web/ecrans/Finances.tsx` et `src/web/ecrans/finances/`.
+
+- Montants en centimes entiers. `null` veut dire « non renseigné » et n'est jamais remplacé par zéro.
+- `sens` dit ce qu'est une opération. Seuls `depense` et l'ancien `remboursement` sont des dépenses, seul `revenu` est un revenu. Épargne, prêts, remboursements reçus et virements internes changent le solde, pas ces deux totaux.
+- Disponible = dernier solde relevé, plus les opérations notées depuis, moins les échéances du mois non confirmées, moins le reste des budgets en cours. Une échéance rangée dans un budget n'est déduite qu'une fois.
+- La fiche `enveloppe` porte le budget actuel. Chaque changement crée une fiche `ajustement` avec l'avant et l'après : le budget d'une période passée se retrouve à partir d'elles. Une opération n'est jamais réécrite par un budget.
+- Une échéance confirmée est un `mouvement` dont l'identifiant vient de l'échéance et du jour : la confirmer deux fois donne une seule opération.
+- Un prêt est un `coffre` de genre `pret`. Son montant et ses remboursements sont des mouvements. Les anciennes `dette` restent affichées à part, sans conversion.
+- Un don est soit une fiche `don` (carnet), soit un `mouvement` avec un champ `don` (compté dans les dépenses), jamais les deux.
+- Import : `banque` garde la ligne d'origine et ne change pas quand l'opération est corrigée. C'est elle qui permet de reconnaître une opération dans un autre relevé. Rien n'est écrit avant la validation ; une ligne illisible ou laissée sans choix reste dans la fiche `importBancaire`.
+- Une `correction` garde l'ancienne valeur d'une opération modifiée.
+
+Les schémas n'ont reçu que des champs facultatifs et de nouveaux types : aucune migration, et les anciennes copies se reprennent. Dans l'autre sens, une copie créée avec ces nouveaux champs n'est pas lisible par une version antérieure de Siloto.

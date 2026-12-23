@@ -40,7 +40,8 @@ test('six rubriques, dons dans Finances, et rien de perdu', async ({ browser }) 
   await expect(page.getByRole('region', { name: 'Dons', exact: true })).toContainText('Ancien don');
   await photo(page, 'r1-dons');
   await page.getByRole('link', { name: 'Finances', exact: true }).first().click();
-  await page.getByRole('link', { name: /Vos dons et le calcul de la zakat/ }).click();
+  await page.getByRole('link', { name: 'Plus', exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: /Dons et zakat/ }).click();
   await expect(page.getByRole('heading', { name: 'Dons et zakat', level: 1 })).toBeVisible();
   await page.goto('./#/religion/adhkar');
   const parties = page.getByRole('group', { name: 'Parties de Religion' }).getByRole('link');

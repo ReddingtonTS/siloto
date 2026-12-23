@@ -14,7 +14,7 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 .mosaique { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 5px; } .mosaique button { aspect-ratio: 1; min-height: 38px; border-radius: 11px; font: 600 13.5px/1 var(--titre); font-variant-numeric: tabular-nums; background: var(--creux); color: var(--discret); box-shadow: inset 0 0 0 1px var(--trait); transition: transform .15s var(--elan); }
 .mosaique .memorisee, .legende .memorisee { background: var(--m); color: var(--carte); box-shadow: none; } .mosaique .enCours, .legende .enCours { background: color-mix(in srgb, var(--ble) 48%, var(--carte)); color: var(--encre); box-shadow: none; } .mosaique .aRevoir, .legende .aRevoir { background: color-mix(in srgb, var(--argile) 34%, var(--carte)); color: var(--encre); box-shadow: none; }
 .sourates { gap: 8px; } .sourates > * { padding: 12px 14px; border-radius: 17px; } .sourates .arabe { font-size: 23px; line-height: 1.3; color: var(--m); flex: none !important; }
-.quiz { padding: 24px; } .religion form.carte, .page-dons form.carte { max-width: 680px; } .boites { display: inline-flex; gap: 3px; margin-right: 9px; vertical-align: middle; } .boites b { width: 12px; height: 6px; border-radius: 3px; background: var(--trait); } .boites .ok { background: var(--m); }
+.quiz { padding: 24px; } .religion form.carte { max-width: 680px; } .boites { display: inline-flex; gap: 3px; margin-right: 9px; vertical-align: middle; } .boites b { width: 12px; height: 6px; border-radius: 3px; background: var(--trait); } .boites .ok { background: var(--m); }
 .mois { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; } .mois > .discret { font-size: 13px; padding-bottom: 4px; } .mois button { min-height: 50px; padding: 0; border-radius: 14px; font-weight: 600; font-variant-numeric: tabular-nums; display: grid; place-content: center; justify-items: center; gap: 4px; transition: background .15s; } .mois button:hover:not(:disabled) { background: var(--m-doux); } .mois .autre { color: var(--discret); font-weight: 420; opacity: .72; } .mois [aria-current] { box-shadow: inset 0 0 0 2px var(--m); color: var(--m); } .mois [aria-pressed='true'] { background: var(--m); color: var(--carte); }
 
 .objectif-pages { display: grid; gap: 7px; } .objectif-pages p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
@@ -22,12 +22,8 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 
 .notes-cours { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 
-/* Finances : un registre */
-.attente { font-size: .68em; }
-.solde { display: grid; gap: 8px; } .solde .chiffre { color: #fff; font-size: clamp(46px, 11vw, 82px); } .solde > p:last-child { max-width: 56ch; } .mois-actif h2 { font-size: 18px; font-weight: 600; } .plein .attente { font-size: .55em; letter-spacing: -.02em; color: rgb(255 255 255 / .9); }
-.echeancier .fiche strong { -webkit-line-clamp: 2; } .echeancier > li { flex-wrap: wrap; } .echeancier .bouton { padding: 0 12px; font-size: 14px; } .echeancier > li > .jour-bloc + .fiche { flex: 1 1 118px; width: auto; }
-.enveloppe { text-align: left; transition: transform .16s var(--elan); } .enveloppe .montant { color: var(--m); } .enveloppe progress { height: 12px; border-radius: 6px; } .au-dela { background: var(--alerte-doux); } .au-dela .montant, .au-dela .discret { color: var(--alerte); } .au-dela progress { --m: var(--alerte); } .enveloppe:active { transform: scale(.98); }
-.journal { display: grid; gap: 18px; } .journal > div { display: grid; gap: 7px; } .journal h3 { font: 600 14.5px/1.3 var(--texte); color: var(--discret); letter-spacing: 0; padding-left: 4px; } .journal h3::first-letter { text-transform: uppercase; }
+/* Un chiffre absent, écrit en toutes lettres */
+.attente { font-size: .68em; } .plein .attente { font-size: .55em; letter-spacing: -.02em; color: rgb(255 255 255 / .9); }
 
 /* Sport : grands chiffres, élan */
 .effort { display: grid; gap: 22px; } .effort .chiffre.grand { color: #fff; font-size: clamp(60px, 17vw, 124px); font-weight: 790; letter-spacing: -.06em; margin: 4px 0 10px; } .effort .unite { font-size: .34em; letter-spacing: -.02em; color: var(--m-eclat); } .effort .mini { height: 118px; margin-top: 12px; } .plein .mini > span { color: rgb(255 255 255 / .8); } .plein .mini i { max-width: 44px; background: rgb(255 255 255 / .42); } .plein .mini .ici i, .plein .mini .ici { background: none; color: var(--m-eclat); } .plein .mini .ici i { background: var(--m-eclat); } .plein .mini i.rien { background: rgb(255 255 255 / .2); }
@@ -66,7 +62,6 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 @media (min-width: 720px) {
   .effort { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: end; gap: 34px; }
   .lutrin { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); padding: 34px 38px; gap: 34px; } .agenda { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } .mois button { min-height: 62px; } .suite { display: grid; grid-template-columns: 1fr 1fr; column-gap: 34px; } .suite > li:nth-child(2) { border-top: 0 !important; }
-  .journal { gap: 12px; } .journal > div { grid-template-columns: 190px minmax(0, 1fr); gap: 16px; } .journal h3 { padding-top: 26px; }
    .onglets { gap: 9px; } .apercu-theme { height: 116px; }
 }
 @media (min-width: 720px) and (max-width: 1000px) { .agenda { grid-template-columns: minmax(0, 1fr); } }

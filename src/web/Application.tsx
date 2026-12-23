@@ -3,7 +3,7 @@ import { ErreurReseau, lire } from './api.ts';
 import { lireMeta, local } from './base-locale.ts';
 import { Accueil } from './ecrans/Accueil.tsx';
 import { Finances } from './ecrans/Finances.tsx';
-import { DonsEtZakat } from './ecrans/finances/Dons.tsx';
+import { BarreFinances } from './ecrans/finances/cadre.tsx';
 import { Bilans } from './ecrans/Bilans.tsx';
 import { Calendrier } from './ecrans/Calendrier.tsx';
 import { Famille } from './ecrans/Famille.tsx';
@@ -87,12 +87,12 @@ function Plus() {
   );
 }
 
-function Navigation({ page }: { page: string }) {
+function Navigation({ page, adresse }: { page: string; adresse: string }) {
   return (
     <>
-      <nav className="barre" aria-label="Navigation principale">{BARRE.map(([p, nom, icone]) => (
+      {page === 'finances' ? <BarreFinances adresse={adresse} /> : <nav className="barre" aria-label="Navigation principale">{BARRE.map(([p, nom, icone]) => (
         <a key={p} href={`#/${p}`} aria-current={page === p.split('/')[0] ? 'page' : undefined}><Icone nom={icone} taille={25} /><span>{nom}</span></a>
-      ))}</nav>
+      ))}</nav>}
       <nav className="volet" aria-label="Menu général">
         <div className="enseigne"><Logo taille={40} /><span>Siloto</span></div>
         {MENU.map((m, i) => (
@@ -109,16 +109,16 @@ function Navigation({ page }: { page: string }) {
 
 function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => void; efface: () => void }) {
   useSynchroAutomatique(deconnecte);
-  const adresse = useSyncExternalStore(surAdresse, () => adresseActuelle(location.hash.replace(/^#\/?/, ''))), [page = '', detail] = adresse.split('/'), seance = sourateOuverte(adresse), dons = adresse === 'finances/dons', livre = SANS_COMPTE ? livreOuvert(adresse) : null, revision = SANS_COMPTE ? revisionOuverte(adresse) : null, ouvrage = SANS_COMPTE ? ouvrageOuvert(adresse) : null;
+  const adresse = useSyncExternalStore(surAdresse, () => adresseActuelle(location.hash.replace(/^#\/?/, ''))), [page = '', detail] = adresse.split('/'), seance = sourateOuverte(adresse), livre = SANS_COMPTE ? livreOuvert(adresse) : null, revision = SANS_COMPTE ? revisionOuverte(adresse) : null, ouvrage = SANS_COMPTE ? ouvrageOuvert(adresse) : null;
   useEffect(() => {
     // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.
     scrollTo(0, 0);
-  }, [page, seance, dons, revision?.id]);
+  }, [page, seance, page === 'finances' && adresse, revision?.id]);
   const ecran = () => {
     switch (page) {
       case 'salat': return <Salat />;
       case 'sport': return <Sport key={detail} ajouter={detail === 'ajouter'} />;
-      case 'finances': return dons ? <DonsEtZakat /> : <Finances key={detail} saisieRapide={detail === 'depense'} />;
+      case 'finances': return <Finances adresse={adresse} />;
       case 'calendrier': return <Calendrier ouverture={detail === 'moment' ? 'famille' : detail === 'nouveau' ? 'personnel' : undefined} />;
       case 'religion': return <Religion partie={detail} />;
       case 'famille': return <Famille />;
@@ -137,9 +137,9 @@ function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => v
   if (seance) return <div className="cadre immersif" data-m="religion"><Memorisation /></div>;
   return (
     <div className="cadre" data-m={moduleDe(page).teinte}>
-      {MENU.some((m) => m.page && m.page === page) || page === 'plus' ? <div className="tete"><a className="bouton-menu" href="#/plus" aria-label="Menu"><Icone nom="tiroir" taille={26} /></a><a className="enseigne" href="#/" aria-label="Siloto"><Logo taille={28} /><span>Siloto</span></a></div> : null}
+      {page !== 'finances' && MENU.some((m) => m.page && m.page === page) || page === 'plus' ? <div className="tete"><a className="bouton-menu" href="#/plus" aria-label="Menu"><Icone nom="tiroir" taille={26} /></a><a className="enseigne" href="#/" aria-label="Siloto"><Logo taille={28} /><span>Siloto</span></a></div> : null}
       {ecran()}
-      <Navigation page={page} />
+      <Navigation page={page} adresse={adresse} />
     </div>
   );
 }

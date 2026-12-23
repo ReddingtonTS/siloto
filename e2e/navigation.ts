@@ -7,5 +7,8 @@ export async function aller(page: Page, nom: string) {
   const lien = menu.getByRole('link', { name: nom });
   if (await lien.isVisible()) return lien.click();
   await page.getByRole('link', { name: 'Menu', exact: true }).click();
+  // Finances a sa propre barre : celle de Siloto, avec ses raccourcis, revient dans le menu général.
+  await page.getByRole('navigation', { name: 'Navigation principale' }).filter({ visible: true }).first().waitFor();
+  if (await lien.isVisible()) return lien.click();
   await page.getByRole('main').getByRole('link', { name: nom, exact: true }).click();
 }

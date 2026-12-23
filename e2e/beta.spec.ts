@@ -158,11 +158,12 @@ test('religion, poids et bilans', async ({ browser }) => {
 
   await test.step('dons et zakat', async () => {
     await aller(page, 'Finances');
-    await page.getByRole('link', { name: /Vos dons et le calcul de la zakat/ }).click();
+    await page.getByRole('link', { name: 'Plus', exact: true }).click();
+    await page.getByRole('main').getByRole('link', { name: /Dons et zakat/ }).click();
     await page.getByRole('button', { name: 'Ajouter un don' }).click();
     await boite(page).getByLabel('Montant en euros').fill('20');
     await enregistrer(page);
-    await expect(region(page, 'Dons').getByRole('list')).toContainText('20,00 €');
+    await expect(page.getByRole('list', { name: 'Historique des dons' })).toContainText('20,00 €');
     await page.getByLabel('Prix actuel du gramme').fill('100');
     await page.getByLabel('Total des biens concernés').fill('10 000');
     await page.getByRole('button', { name: 'Calculer' }).click();

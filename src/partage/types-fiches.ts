@@ -81,8 +81,25 @@ const entretien = z.strictObject({
 const montant = z.number().int().positive().max(100_000_000_00);
 const nomCourt = z.string().trim().min(1).max(100);
 
+/**
+ * Sens d'une opération. Seuls `depense` et l'ancien `remboursement` (d'une dette) sont des dépenses, seul `revenu` est un revenu.
+ * `pret` et `rendu` : argent prêté, puis récupéré. `avoir` : achat ou frais remboursé. `virementSortant` et `virementEntrant` : entre ses propres comptes.
+ */
+export const SENS_MOUVEMENT = ['depense', 'revenu', 'epargne', 'retrait', 'remboursement', 'pret', 'rendu', 'avoir', 'virementSortant', 'virementEntrant'] as const;
+/** Ce que la banque a écrit. Ne change jamais, même si l'opération est corrigée : c'est ce qui permet de la reconnaître dans un autre relevé. */
+const ligneBanque = z.strictObject({
+  importId: z.uuid(),
+  compte: z.string().trim().min(1).max(60),
+  jour: z.iso.date(),
+  jourValeur: z.iso.date().nullable().optional(),
+  libelle: z.string().max(500),
+  /** Signé : négatif pour un débit. */
+  montantCentimes: z.number().int().min(-100_000_000_00).max(100_000_000_00),
+  reference: z.string().max(200).nullable().optional(),
+});
+
 const mouvement = z.strictObject({
-  sens: z.enum(['depense', 'revenu', 'epargne', 'retrait', 'remboursement']),
+  sens: z.enum(SENS_MOUVEMENT),
   montantCentimes: montant,
   jour: z.iso.date(),
   libelle: z.string().max(200).nullable().optional(),
@@ -93,6 +110,33 @@ const mouvement = z.strictObject({
   recurrentId: z.uuid().nullable().optional(),
   echeance: z.iso.date().nullable().optional(),
   don: z.enum(['zakat', 'sadaqa', 'autre']).nullable().optional(),
+  /** Nom libre. Absent : rien n'est deviné, l'opération reste « à classer ». */
+  categorie: nomCourt.nullable().optional(),
+  commentaire: z.string().max(2000).nullable().optional(),
+  /** Opération d'un autre compte que celui dont le solde est relevé. */
+  horsSolde: z.boolean().nullable().optional(),
+  banque: ligneBanque.nullable().optional(),
+  creeLe: z.iso.datetime(),
+});
+
+/** Ce qu'une correction a changé dans une opération. Jamais modifiée ensuite. */
+const correction = z.strictObject({
+  mouvementId: z.uuid(),
+  changements: z.array(z.strictObject({ champ: z.string().max(40), avant: z.union([z.string().max(2000), z.number(), z.boolean()]).nullable(), apres: z.union([z.string().max(2000), z.number(), z.boolean()]).nullable() })).min(1).max(20),
+  creeLe: z.iso.datetime(),
+});
+
+/** Bilan d'un relevé importé. Les lignes que Siloto n'a pas su lire y restent, telles quelles. */
+const importBancaire = z.strictObject({
+  nomFichier: z.string().max(300),
+  compte: z.string().trim().min(1).max(60),
+  debut: z.iso.date().nullable().optional(),
+  fin: z.iso.date().nullable().optional(),
+  lues: z.number().int().nonnegative(),
+  ajoutees: z.number().int().nonnegative(),
+  reliees: z.number().int().nonnegative(),
+  dejaLa: z.number().int().nonnegative(),
+  nonRetenues: z.array(z.strictObject({ texte: z.string().max(1000), raison: z.string().max(200) })).max(5000),
   creeLe: z.iso.datetime(),
 });
 
@@ -102,23 +146,47 @@ const recurrent = z.strictObject({
   /** Vide quand le montant n'est pas encore connu. */
   montantCentimes: montant.nullable().optional(),
   debut: z.iso.date(),
-  frequence: z.enum(['unique', 'mensuel', 'trimestriel', 'annuel']),
+  frequence: z.enum(['unique', 'hebdomadaire', 'mensuel', 'bimestriel', 'trimestriel', 'semestriel', 'annuel']),
   /** Dernier jour où une échéance peut tomber. */
   fin: z.iso.date().nullable().optional(),
+  categorie: nomCourt.nullable().optional(),
+  /** Nombre de jours avant l'échéance. Absent : aucun rappel. */
+  rappelJours: z.number().int().min(0).max(60).nullable().optional(),
+  /** Suspensions successives, bornes comprises. Sans fin : toujours suspendue. */
+  pauses: z.array(z.strictObject({ debut: z.iso.date(), fin: z.iso.date().nullable() })).max(200).nullable().optional(),
   creeLe: z.iso.datetime(),
 });
 
-const enveloppe = z.strictObject({ nom: nomCourt, budgetCentimes: montant.nullable().optional(), creeLe: z.iso.datetime() });
+export const PERIODES_BUDGET = ['mensuel', 'hebdomadaire', 'personnalise'] as const;
+/** `periode` absente : chaque mois. `debut` et `fin` ne servent qu'à une période personnalisée. */
+const reglageBudget = {
+  budgetCentimes: montant.nullable().optional(),
+  periode: z.enum(PERIODES_BUDGET).nullable().optional(),
+  debut: z.iso.date().nullable().optional(),
+  fin: z.iso.date().nullable().optional(),
+};
+const enveloppe = z.strictObject({ nom: nomCourt, ...reglageBudget, description: z.string().max(200).nullable().optional(), icone: z.string().max(40).nullable().optional(), creeLe: z.iso.datetime() });
+/**
+ * Un changement de budget. La fiche `enveloppe` porte le budget actuel ; les ajustements permettent de retrouver celui des périodes passées.
+ * `exceptionnel` : seulement pour la période qui contient `jour`, le budget habituel ne change pas.
+ */
+const ajustement = z.strictObject({
+  enveloppeId: z.uuid(), jour: z.iso.date(), avant: z.strictObject(reglageBudget), apres: z.strictObject(reglageBudget),
+  exceptionnel: z.boolean().optional(), motif: z.string().max(300).nullable().optional(), creeLe: z.iso.datetime(),
+});
 
 /** Solde relevé sur le compte, à un jour donné. Peut être négatif. */
 const solde = z.strictObject({ montantCentimes: z.number().int().min(-100_000_000_00).max(100_000_000_00), jour: z.iso.date(), creeLe: z.iso.datetime() });
 
 const coffre = z.strictObject({
+  /** Pour un prêt, la personne concernée. */
   nom: nomCourt,
-  genre: z.enum(['epargne', 'dette']),
+  /** `pret` : argent à récupérer. Son montant et ses remboursements sont des mouvements. `dette` : première version, conservée. */
+  genre: z.enum(['epargne', 'dette', 'pret']),
   /** Déjà épargné, ou restant dû, au moment de la création. */
   departCentimes: z.number().int().nonnegative().max(100_000_000_00).nullable().optional(),
   objectifCentimes: montant.nullable().optional(),
+  commentaire: z.string().max(2000).nullable().optional(),
   creeLe: z.iso.datetime(),
 });
 
@@ -212,6 +280,13 @@ const heureRappel = z.iso.time({ precision: -1 }).nullable().optional();
 /** Rappel pour un jour de jeûne choisi, la veille au soir. Une fiche par jour ; `heure` à `null` : rappel supprimé. Indépendant de `reglageJeune` et du carnet. */
 const rappelJeune = z.strictObject({ jour, heure: z.iso.time({ precision: -1 }).nullable() });
 const reglageJeune = z.strictObject({ dimanche: z.boolean().optional(), mercredi: z.boolean().optional(), dimancheHeure: heureRappel, mercrediHeure: heureRappel, pause: z.boolean().optional() });
+/** Carnet de dons, à part des dépenses. Un don compté comme une dépense est un `mouvement` avec un champ `don`, jamais les deux. Voir `dons.ts`. */
+const don = z.strictObject({ jour: jourLibre, montantCentimes: montant.nullable().optional(), genre: z.enum(['zakat', 'sadaqa', 'autre']).nullable().optional(), beneficiaire: court, commentaire: long, creeLe: cree });
+/** `mois` : durée sans don avant le rappel, 0 ou absent pour aucun. `repousseLe` : jour où le rappel a été mis de côté. */
+export const MOIS_SANS_DON = [0, 1, 2, 3, 6, 12] as const;
+const reglageDon = z.strictObject({ mois: z.literal(MOIS_SANS_DON).nullable().optional(), repousseLe: jourLibre });
+/** Ce qui a été saisi. Le seuil et la part se recalculent (`zakat.ts`). */
+const calculZakat = z.strictObject({ jour, metal: z.enum(['or', 'argent']), prixGramme: z.number().positive().max(1_000_000), biensCentimes: z.number().int().nonnegative().max(100_000_000_000_00), creeLe: cree });
 /** La rubrique Adhkar est retirée. Les invocations ajoutées et les comptes restent dans la base, les copies et l'archive des Réglages. */
 const dhikr = z.strictObject({ nom: titre, texte: long, compte: z.number().int().min(1).max(10_000), source: titre, creeLe: cree });
 const dhikrJour = z.strictObject({ dhikr: z.string().min(1).max(60), jour, compte: z.number().int().min(0).max(100_000) });
@@ -273,7 +348,7 @@ const livre = z.strictObject({
   pages: z.number().int().min(1).max(5_000), octets: z.number().int().positive(), nomFichier: z.string().min(1).max(300), empreinte: z.string().regex(/^[0-9a-f]{64}$/), creeLe: cree,
 });
 
-export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, recurrent, enveloppe, solde, coffre,
+export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, correction, importBancaire, recurrent, enveloppe, ajustement, solde, coffre, don, reglageDon, calculZakat,
   proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, rappelJeune, dhikr, dhikrJour, cours, livre, lectureOuvrage, sessionRevision, reponseRevision, questionDeCote, reponseCours, carte, document, bilan, reglageAccueil,
 } as const;
 
@@ -289,6 +364,14 @@ export type Entretien = z.infer<typeof entretien>;
 export type Mouvement = z.infer<typeof mouvement>;
 export type Recurrent = z.infer<typeof recurrent>;
 export type Enveloppe = z.infer<typeof enveloppe>;
+export type Ajustement = z.infer<typeof ajustement>;
+export type ReglageBudget = Ajustement['avant'];
+export type LigneBanque = z.infer<typeof ligneBanque>;
+export type Correction = z.infer<typeof correction>;
+export type ImportBancaire = z.infer<typeof importBancaire>;
+export type Don = z.infer<typeof don>;
+export type ReglageDon = z.infer<typeof reglageDon>;
+export type CalculZakat = z.infer<typeof calculZakat>;
 export type Solde = z.infer<typeof solde>;
 export type Coffre = z.infer<typeof coffre>;
 export type Proche = z.infer<typeof proche>;

@@ -1,307 +1,166 @@
 import { useState } from 'react';
-import { decalerMois, echeances, effet, etatCoffre, idReglement, situation, type Echeance } from '../../partage/finances.ts';
-import { dateDe, decaler, jourDe } from '../../partage/salat.ts';
-import type { Coffre, Enveloppe, Mouvement, Recurrent, Solde, TypeFiche } from '../../partage/types-fiches.ts';
-import { Annulable, Boite, ErreurSaisie, euros, nombre, texte, useEnvoi, visibles, type F } from '../composants.tsx';
-import { saisir, useFiches } from '../etat.ts';
-import { Entete } from '../decor.tsx';
-import { Courbe, Repartition } from '../graphiques.tsx';
-import { Icone, type NomIcone } from '../icones.tsx';
-import { nomDon } from './finances/Dons.tsx';
+import { A_CLASSER, iconeCategorie, plat, pourcents, repartition } from '../../partage/categories.ts';
+import { decalerMois, estDepense, prochaines, situation } from '../../partage/finances.ts';
+import { jourDe } from '../../partage/salat.ts';
+import type { TypeFiche } from '../../partage/types-fiches.ts';
+import { Annulable, Boite, ErreurSaisie, euros, useEnvoi } from '../composants.tsx';
+import { Logo, Paysage } from '../decor.tsx';
+import { saisir, useToutes } from '../etat.ts';
+import { Icone } from '../icones.tsx';
+import { Notifications } from './Notifications.tsx';
+import { Budgets, CarteBudget, NouveauBudget, PanneauBudget } from './finances/Budgets.tsx';
+import { OngletsFinances, partieDe } from './finances/cadre.tsx';
+import { BoiteCoffre, Epargne, Prets, totalEpargne, totalPrets } from './finances/Coffres.tsx';
+import { Bas, centimes, Jauge, jourEntier, LigneOperation, maintenant, Montant, nomMois, Pastille, plusRecentes, pour100, Titre, useFinances, type Ouvert, type Page } from './finances/commun.tsx';
+import { DonsEtZakat } from './finances/Dons.tsx';
+import { BoiteEcheance, BoiteRecurrent, Echeances, LigneEcheance } from './finances/Echeances.tsx';
+import { Import } from './finances/Import.tsx';
+import { BoiteOperation, Operations } from './finances/Operations.tsx';
 
-const SENS: Record<Mouvement['sens'], string> = { depense: 'Dépense', revenu: 'Revenu', epargne: 'Mise de côté', retrait: "Retrait d'épargne", remboursement: 'Remboursement' };
-const GENRES: Record<Recurrent['genre'], string> = { charge: 'Charge fixe', abonnement: 'Abonnement', facture: 'Facture', revenu: 'Revenu attendu' };
-const FREQUENCES: Record<Recurrent['frequence'], string> = { mensuel: 'Chaque mois', trimestriel: 'Tous les trois mois', annuel: 'Chaque année', unique: 'Une seule fois' };
-const ICONES_SENS: Record<Mouvement['sens'], NomIcone> = { depense: 'finances', revenu: 'pieces', epargne: 'epargne', retrait: 'epargne', remboursement: 'dette' };
-const jourCourt = (j: string) => dateDe(j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
-const connu = (c: number | null | undefined) => (c == null ? 'Non renseigné' : euros(c));
-const enTexte = (c: number | null | undefined) => (c == null ? '' : (c / 100).toFixed(2).replace(/\.00$/, '').replace('.', ','));
-const maintenant = () => new Date().toISOString();
+const TITRES: Record<string, [string, string]> = {
+  budgets: ['Budgets', 'Des limites que vous choisissez, jamais des dépenses'], epargne: ['Épargne', 'Vos projets et vos réserves'], prets: ['Prêts', 'L’argent que vous avez prêté'], echeances: ['Échéances', 'Ce qui revient, préparé d’avance'],
+  operations: ['Historique', 'Toutes vos opérations'], import: ['Import bancaire', 'Vos relevés, lus sur cet appareil'], dons: ['Dons et zakat', 'Un carnet et une estimation'], plus: ['Plus', 'Le reste de vos finances'],
+};
+const AVEC_MOIS = ['', 'depense', 'budgets', 'echeances', 'operations'];
 
-/** Vide : non renseigné. Au centime près, sans arrondi silencieux. */
-function centimes(d: FormData, k: string): number | null {
-  const n = nombre(d, k);
-  if (n === null) return null;
-  const c = Math.round(n * 100);
-  if (Math.abs(c - n * 100) > 1e-6) throw new ErreurSaisie('Un montant a trop de décimales. Exemple attendu : 12,50');
-  return c;
-}
-function positif(d: FormData, k: string): number {
-  const c = centimes(d, k);
-  if (!c) throw new ErreurSaisie('Indiquez un montant supérieur à zéro.');
-  return c;
-}
-
-function useFinances() {
-  const m = useFiches('mouvement'), r = useFiches('recurrent'), e = useFiches('enveloppe'), s = useFiches('solde'), c = useFiches('coffre');
-  if (!m || !r || !e || !s || !c) return null;
-  const parNom = <T extends { nom: string }>(l: F<T>[]) => l.sort((a, b) => a.champs.nom.localeCompare(b.champs.nom, 'fr'));
-  return { mouvements: visibles<Mouvement>(m), recurrents: visibles<Recurrent>(r), enveloppes: parNom(visibles<Enveloppe>(e)), soldes: visibles<Solde>(s), coffres: parNom(visibles<Coffre>(c)), corbeille: new Set(m.filter((x) => x.supprimee).map((x) => x.id)) };
-}
-type Tout = NonNullable<ReturnType<typeof useFinances>>;
-
-type Ouvert =
-  | { quoi: 'mouvement'; fiche?: F<Mouvement>; echeance?: Echeance; coffre?: F<Coffre> }
-  | { quoi: 'recurrent'; fiche?: F<Recurrent> } | { quoi: 'enveloppe'; fiche?: F<Enveloppe> } | { quoi: 'coffre'; fiche?: F<Coffre> } | { quoi: 'solde' };
-
-export function Finances({ saisieRapide }: { saisieRapide: boolean }) {
-  const tout = useFinances();
-  const [ouvert, setOuvert] = useState<Ouvert | null>(saisieRapide ? { quoi: 'mouvement' } : null);
-  const [efface, setEfface] = useState<{ type: TypeFiche; id: string; texte: string } | null>(null);
-  const actuel = jourDe(new Date()).slice(0, 7);
-  const [mois, setMois] = useState(actuel);
+export function Finances({ adresse }: { adresse: string }) {
+  const tout = useFinances(), toutes = useToutes(), aujourdhui = jourDe(new Date()), actuel = aujourdhui.slice(0, 7), partie = partieDe(adresse), titre = TITRES[partie];
+  const [mois, setMois] = useState(actuel), [boite, setBoite] = useState<Ouvert | null>(null), [efface, setEfface] = useState<{ fiches: { type: TypeFiche; id: string }[]; texte: string; cle: number } | null>(null);
+  const ouvert: Ouvert | null = boite ?? (partie === 'depense' ? { quoi: 'operation' } : null);
   if (!tout) return null;
-
-  const s = situation(tout, mois);
-  const liste = echeances(tout.recurrents, tout.mouvements, mois);
-  const oubliees = mois === actuel ? echeances(tout.recurrents, tout.mouvements, decalerMois(actuel, -1)).filter((e) => !e.reglee).length : 0;
-  const ceMois = mois === actuel;
-  const fermer = () => { setOuvert(null); if (location.hash !== '#/finances') history.replaceState(null, '', '#/finances'); };
-  const supprimer = (type: TypeFiche, id: string, t: string) => { void saisir(type, id, 'supprimer'); fermer(); setEfface({ type, id, texte: t }); };
-  const regler = (e: Echeance) => {
-    const c = e.recurrent.champs.montantCentimes;
-    if (c == null) return setOuvert({ quoi: 'mouvement', echeance: e });
-    void enregistrerReglement(e, c, jourDe(new Date()), tout.corbeille);
+  const fermer = () => { setBoite(null); if (partie === 'depense') location.replace('#/finances'); };
+  const supprimer: Page['supprimer'] = (fiches, texte) => { void (async () => { for (const f of fiches) await saisir(f.type, f.id, 'supprimer'); })(); fermer(); setEfface({ fiches, texte, cle: Date.now() }); };
+  const page: Page = { tout, mois, aujourdhui, ouvrir: setBoite, supprimer };
+  const ecran = () => {
+    switch (partie) {
+      case 'budgets': return <Budgets {...page} />;
+      case 'epargne': return <Epargne {...page} />;
+      case 'prets': return <Prets {...page} />;
+      case 'echeances': return <Echeances {...page} />;
+      case 'operations': return <Operations key={adresse} {...page} depart={adresse.split('/').slice(2)} />;
+      case 'import': return <Import {...page} />;
+      case 'dons': return <DonsEtZakat />;
+      case 'plus': return <Plus {...page} />;
+      default: return <Mois {...page} />;
+    }
   };
-  const historique = [...s.duMois].sort((a, b) => b.champs.jour.localeCompare(a.champs.jour) || b.champs.creeLe.localeCompare(a.champs.creeLe));
-  const parJour = [...new Set(historique.map((m) => m.champs.jour))];
-  const sorties = s.duMois.filter((m) => m.champs.sens === 'depense' || m.champs.sens === 'remboursement');
-  const finMois = decaler(`${decalerMois(mois, 1)}-01`, -1), dernier = ceMois ? jourDe(new Date()) : finMois, etendue = Math.max(1, Number(finMois.slice(8)) - 1);
-  let cumul = 0;
-  const rythme = Array.from({ length: Number(dernier.slice(8)) }, (_, i) => decaler(`${mois}-01`, i)).map((j, i) => { cumul += sorties.filter((m) => m.champs.jour === j).reduce((t, m) => t + m.champs.montantCentimes, 0); return { nom: jourCourt(j), valeur: cumul, x: i / etendue }; });
-  const nomMois = dateDe(`${mois}-01`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
-
+  const boites = () => {
+    if (!ouvert) return null;
+    switch (ouvert.quoi) {
+      case 'operation': { const f = ouvert.fiche && tout.mouvements.find((m) => m.id === ouvert.fiche!.id); return ouvert.fiche && !f ? null : <BoiteOperation key={f?.id ?? 'nouvelle'} fiche={f} coffre={ouvert.coffre} sens={ouvert.sens} tout={tout} aujourdhui={aujourdhui} fermer={fermer} supprimer={() => supprimer([{ type: 'mouvement', id: f!.id }], 'Opération supprimée')} />; }
+      case 'echeance': return <BoiteEcheance key={ouvert.cle + ouvert.jour} cle={ouvert.cle} jour={ouvert.jour} tout={tout} aujourdhui={aujourdhui} ouvrir={setBoite} fermer={fermer} />;
+      case 'recurrent': { const f = tout.recurrents.find((r) => r.id === ouvert.id); return <BoiteRecurrent key={`r${ouvert.id}`} fiche={f} genre={ouvert.genre} tout={tout} aujourdhui={aujourdhui} ouvrir={setBoite} fermer={fermer} supprimer={() => supprimer([{ type: 'recurrent', id: f!.id }], 'Échéance supprimée')} />; }
+      case 'budget': { const e = tout.enveloppes.find((x) => x.id === ouvert.id); return e ? <PanneauBudget key={e.id} e={e} tout={tout} aujourdhui={aujourdhui} ouvrir={setBoite} fermer={fermer} supprimer={() => supprimer([{ type: 'enveloppe', id: e.id }], 'Budget supprimé')} /> : <NouveauBudget tout={tout} aujourdhui={aujourdhui} fermer={fermer} />; }
+      case 'coffre': { const f = tout.coffres.find((c) => c.id === ouvert.id); return <BoiteCoffre key={`c${ouvert.id}`} fiche={f} genre={ouvert.genre} tout={tout} aujourdhui={aujourdhui} ouvrir={setBoite} fermer={fermer} supprimer={(l) => supprimer(l, ouvert.genre === 'pret' ? 'Prêt supprimé, avec ses mouvements' : 'Suivi supprimé')} />; }
+      case 'solde': return <SaisieSolde fermer={fermer} />;
+    }
+  };
   return (
-    <main className="page">
-      <Entete plein teinte="finances" icone="finances" titre="Finances" actions={<>
-        <button type="button" className="bouton principal" onClick={() => setOuvert({ quoi: 'mouvement' })}><Icone nom="plus" />Ajouter une dépense ou un revenu</button>
-        {ceMois && <button type="button" className="bouton" onClick={() => setOuvert({ quoi: 'solde' })}>Indiquer mon solde</button>}
-      </>}>
-        <div className="ligne jour mois-actif">
-          <h2>{nomMois[0]!.toUpperCase() + nomMois.slice(1)}</h2>
-          <button type="button" className="rond" aria-label="Mois précédent" onClick={() => setMois(decalerMois(mois, -1))}><Icone nom="avant" /></button>
-          <button type="button" className="rond" aria-label="Mois suivant" onClick={() => setMois(decalerMois(mois, 1))}><Icone nom="apres" /></button>
-        </div>
-        {ceMois ? (
-          <section className="solde" aria-label="Disponible">
-            <p>Disponible</p>
-            <p className="chiffre grand">{s.disponible === null ? <span className="attente">Non renseigné</span> : euros(s.disponible)}</p>
-            <p>{s.disponible === null ? "Indiquez le solde de votre compte, ou notez un revenu ce mois-ci."
-              : `${s.solde !== null ? 'Votre solde' : 'Vos revenus notés, moins vos sorties'}, moins ce qui est prévu et réservé.`}
-              {s.disponible !== null && s.prevu.inconnus > 0 && ` Sans compter ${s.prevu.inconnus > 1 ? `${s.prevu.inconnus} échéances` : 'une échéance'} au montant inconnu.`}</p>
-          </section>
-        ) : <section className="solde" aria-label="Dépensé ce mois-là"><p>Dépensé</p><p className="chiffre grand">{s.depense === null ? <span className="attente">Rien de noté</span> : euros(s.depense)}</p></section>}
-      </Entete>
-
-      <dl className="chiffres">
-        {ceMois && <Chiffre nom="Solde réel" valeur={s.solde === null ? null : euros(s.solde)} detail={s.releve ? `Relevé le ${jourCourt(s.releve.jour)}, plus vos saisies depuis` : 'Aucun solde relevé'} />}
-        <Chiffre nom="Prévu" valeur={s.prevu.nombre ? euros(s.prevu.montant) : null} sans="Rien à payer" detail={s.prevu.inconnus ? `Dont ${s.prevu.inconnus} au montant inconnu` : 'Échéances pas encore réglées'} />
-        {ceMois && <Chiffre nom="Réservé" valeur={s.enveloppes.some((e) => e.reste !== null) ? euros(s.reserve) : null} sans="Rien de réservé" detail="Reste de vos enveloppes" />}
-        <Chiffre nom="Dépensé" valeur={s.depense === null ? null : euros(s.depense)} sans="Aucune dépense notée" detail="Dépenses et remboursements" />
-        <Chiffre nom="Revenus reçus" valeur={s.revenus === null ? null : euros(s.revenus)} sans="Aucun revenu noté" detail={s.attendu.nombre ? `Encore attendu : ${s.attendu.inconnus === s.attendu.nombre ? 'montant inconnu' : euros(s.attendu.montant)}` : 'Notés ce mois-ci'} />
-      </dl>
-
-      {(cumul > 0 && rythme.length > 1 || ceMois && s.disponible !== null && s.disponible > 0 && s.prevu.montant + s.reserve > 0) && <div className="colonnes moities">
-        {cumul > 0 && rythme.length > 1 && <div className="carte"><Courbe key={mois} zero titre="Dépenses cumulées" points={rythme} dire={(c) => euros(c).replace(',00', '')} /></div>}
-        {ceMois && s.disponible !== null && s.disponible > 0 && s.prevu.montant + s.reserve > 0 && <div className="carte"><Repartition titre={s.solde !== null ? 'Ce que devient votre solde' : 'Ce que deviennent vos revenus'} dire={euros} parts={[{ nom: 'Prévu', valeur: s.prevu.montant, serie: 1 }, { nom: 'Libre', valeur: s.disponible, serie: 2 }, { nom: 'Réservé', valeur: s.reserve, serie: 3 }]} /></div>}
-      </div>}
-
-      <div className="colonnes moities">
-      <section className="section" aria-label="Échéances">
-        <div className="ligne"><h2>Échéances</h2><button type="button" className="bouton" onClick={() => setOuvert({ quoi: 'recurrent' })}>Ajouter</button></div>
-        {oubliees > 0 && <button type="button" className="bouton" onClick={() => setMois(decalerMois(actuel, -1))}>{oubliees > 1 ? `${oubliees} échéances` : 'Une échéance'} du mois dernier sans règlement noté</button>}
-        {!liste.length ? <p className="discret">Loyer, assurance, téléphone, factures ou salaire : ajoutez-les une fois, Siloto les replace chaque mois.</p> : (
-          <ul className="carte echeancier">{liste.map((e) => {
-            const c = e.recurrent.champs, revenu = c.genre === 'revenu';
-            return (
-              <li key={e.recurrent.id} className="ligne" aria-label={c.nom}>
-                <span className={`jour-bloc${!e.reglee && e.jour < jourDe(new Date()) ? ' passe' : ''}`} aria-hidden="true"><strong>{Number(e.jour.slice(8))}</strong>{dateDe(e.jour).toLocaleDateString('fr-FR', { month: 'short' })}</span>
-                <button type="button" className="fiche" onClick={() => setOuvert({ quoi: 'recurrent', fiche: e.recurrent })}><span><strong>{c.nom}</strong><span className="discret">{jourCourt(e.jour)}, {e.reglee ? euros(e.reglee.champs.montantCentimes) : c.montantCentimes == null ? 'montant inconnu' : euros(c.montantCentimes)}</span></span></button>
-                {e.reglee ? <span className="fait"><Icone nom="coche" taille={18} />{revenu ? 'Reçu' : 'Payée'}</span>
-                  : <button type="button" className="bouton" onClick={() => regler(e)}>{revenu ? 'Noter reçu' : 'Noter payée'}</button>}
-              </li>
-            );
-          })}</ul>
-        )}
-      </section>
-
-      <section className="section" aria-label="Enveloppes">
-        <div className="ligne"><h2>Enveloppes</h2><button type="button" className="bouton" onClick={() => setOuvert({ quoi: 'enveloppe' })}>Ajouter</button></div>
-        {!s.enveloppes.length && <p className="discret">Courses, sorties, essence : fixez un budget par mois et suivez ce qu'il reste.</p>}
-        <div className="grille">{s.enveloppes.map((e) => (
-          <button type="button" key={e.id} className={`carte enveloppe${e.reste !== null && e.reste < 0 ? ' au-dela' : ''}`} onClick={() => setOuvert({ quoi: 'enveloppe', fiche: e })}>
-            <span className="ligne"><strong>{e.champs.nom}</strong>{e.reste !== null && <span className="montant">{Math.round((e.depense / e.champs.budgetCentimes!) * 100)} %</span>}</span>
-            {e.reste === null ? <span className="discret">{euros(e.depense)} dépensés, budget non renseigné</span> : <>
-              <progress max={e.champs.budgetCentimes!} value={Math.min(e.depense, e.champs.budgetCentimes!)} aria-label={`Part dépensée, ${e.champs.nom}`} />
-              <span className="discret">{e.reste >= 0 ? `Reste ${euros(e.reste)} sur ${euros(e.champs.budgetCentimes!)}` : `${euros(-e.reste)} au-delà des ${euros(e.champs.budgetCentimes!)} prévus`}</span></>}
-          </button>
-        ))}</div>
-      </section>
-
-      </div>
-      <section className="section" aria-label="Épargne et dettes">
-        <div className="ligne"><h2>Épargne et dettes</h2><button type="button" className="bouton" onClick={() => setOuvert({ quoi: 'coffre' })}>Ajouter</button></div>
-        {!tout.coffres.length && <p className="discret">Suivez un projet d'épargne ou ce qu'il reste à rembourser.</p>}
-        <div className="grille">{tout.coffres.map((c) => {
-          const etat = etatCoffre(c, tout.mouvements), but = c.champs.objectifCentimes, epargne = c.champs.genre === 'epargne';
-          return (
-            <article className={`carte${epargne ? ' teinte' : ''}`} key={c.id} aria-label={c.champs.nom}>
-              <button type="button" className="fiche" onClick={() => setOuvert({ quoi: 'coffre', fiche: c })}><span className="tuile"><Icone nom={epargne ? 'epargne' : 'dette'} /></span><span><strong>{c.champs.nom}</strong><span className="discret">{epargne ? 'Épargne' : 'Dette, reste à rembourser'}</span></span></button>
-              <p className="chiffre">{connu(etat.montant)}</p>
-              {epargne && but != null && <><progress max={but} value={Math.min(Math.max(0, etat.montant ?? 0), but)} aria-label={`Progression, ${c.champs.nom}`} /><p className="discret">Objectif : {euros(but)}</p></>}
-              {epargne && c.champs.departCentimes == null && <p className="discret">Somme de départ non renseignée</p>}
-              {!epargne && etat.verse > 0 && <p className="discret">Déjà remboursé dans Siloto : {euros(etat.verse)}</p>}
-              <button type="button" className="bouton" onClick={() => setOuvert({ quoi: 'mouvement', coffre: c })}>{epargne ? 'Mettre de côté ou retirer' : 'Noter un remboursement'}</button>
-            </article>
-          );
-        })}</div>
-      </section>
-
-      <section className="section" aria-label="Dons et zakat">
-        <h2>Dons et zakat</h2>
-        <div className="carte"><a className="fiche" href="#/finances/dons"><span className="tuile"><Icone nom="don" /></span><span><strong>Vos dons et le calcul de la zakat</strong><span className="discret">Un don compte aussi comme une dépense</span></span><Icone nom="apres" /></a></div>
-      </section>
-
-      <section className="section" aria-label="Historique">
-        <h2>Historique du mois</h2>
-        {!historique.length ? <p className="discret">Rien de noté pour ce mois.</p> : (
-          <div className="journal">{parJour.map((j) => <div key={j}><h3>{dateDe(j).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</h3><ul className="carte">{historique.filter((m) => m.champs.jour === j).map((m) => {
-            const lie = tout.recurrents.find((r) => r.id === m.champs.recurrentId)?.champs.nom ?? tout.coffres.find((c) => c.id === m.champs.coffreId)?.champs.nom;
-            const env = tout.enveloppes.find((e) => e.id === m.champs.enveloppeId)?.champs.nom;
-            return <li key={m.id}><button type="button" className="fiche" onClick={() => setOuvert({ quoi: 'mouvement', fiche: m })}>
-              <span className="tuile"><Icone nom={m.champs.don ? 'don' : m.champs.recurrentId ? 'facture' : ICONES_SENS[m.champs.sens]} /></span>
-              <span><strong>{m.champs.libelle || lie || env || nomDon(m.champs.don) || SENS[m.champs.sens]}</strong><span className="discret">{env ?? SENS[m.champs.sens]}</span></span>
-              <span className={`montant${effet(m.champs) > 0 ? ' entree' : ''}`}>{effet(m.champs) > 0 ? '+ ' : '− '}{euros(m.champs.montantCentimes)}</span></button></li>;
-          })}</ul></div>)}</div>
-        )}
-      </section>
-
-      {ouvert?.quoi === 'mouvement' && <SaisieMouvement {...ouvert} tout={tout} fermer={fermer} supprimer={(id) => supprimer('mouvement', id, 'Mouvement supprimé')} />}
-      {ouvert?.quoi === 'recurrent' && <SaisieRecurrent fiche={ouvert.fiche} fermer={fermer} supprimer={(id) => supprimer('recurrent', id, 'Échéance supprimée')} />}
-      {ouvert?.quoi === 'enveloppe' && <SaisieEnveloppe fiche={ouvert.fiche} fermer={fermer} supprimer={(id) => supprimer('enveloppe', id, 'Enveloppe supprimée')} />}
-      {ouvert?.quoi === 'coffre' && <SaisieCoffre fiche={ouvert.fiche} fermer={fermer} supprimer={(id) => supprimer('coffre', id, 'Suivi supprimé')} />}
-      {ouvert?.quoi === 'solde' && <SaisieSolde fermer={fermer} />}
-      {efface && <Annulable key={efface.id} texte={efface.texte} annuler={() => void saisir(efface.type, efface.id, 'restaurer')} fin={() => setEfface(null)} />}
+    <main className={`page page-finances${titre ? ' sous-f' : ''}`}>
+      <header className="entete-f">
+        <div className="fond-f"><Paysage moment="nuit" /></div>
+        <div className="haut-f"><a className="bouton-menu" href="#/plus" aria-label="Menu"><Icone nom="tiroir" taille={25} /></a><a className="enseigne" href="#/" aria-label="Siloto"><Logo taille={30} /><span>Siloto</span></a>
+          <a className="rond" href="#/recherche" aria-label="Recherche"><Icone nom="recherche" taille={22} /></a><Notifications t={toutes} aujourdhui={aujourdhui} /><a className="rond" href="#/reglages" aria-label="Réglages"><Icone nom="roue" taille={22} /></a></div>
+        <div className="bas-f"><div><h1>{titre?.[0] ?? 'Finances'}</h1><p>{titre?.[1] ?? 'Gérez votre argent en toute sérénité'}</p></div>
+          {AVEC_MOIS.includes(partie) && <div className="mois-f"><button type="button" aria-label="Mois précédent" onClick={() => setMois(decalerMois(mois, -1))}><Icone nom="avant" /></button><label><Icone nom="calendrier" taille={19} /><span aria-hidden="true">{nomMois(mois)}</span><input type="month" aria-label="Mois affiché" value={mois} onChange={(e) => /^\d{4}-\d{2}$/.test(e.target.value) && setMois(e.target.value)} onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* le navigateur garde sa propre saisie */ } }} /></label><button type="button" aria-label="Mois suivant" onClick={() => setMois(decalerMois(mois, 1))}><Icone nom="apres" /></button></div>}</div>
+        <OngletsFinances adresse={adresse} />
+      </header>
+      {ecran()}
+      {boites()}
+      {efface && <Annulable key={efface.cle} texte={efface.texte} annuler={() => void (async () => { for (const f of efface.fiches) await saisir(f.type, f.id, 'restaurer'); })()} fin={() => setEfface(null)} />}
     </main>
   );
 }
 
-function Chiffre({ nom, valeur, sans = 'Non renseigné', detail }: { nom: string; valeur: string | null; sans?: string; detail: string }) {
-  return <div><dt>{nom}</dt><dd className={valeur === null ? 'rien' : 'chiffre'}>{valeur ?? sans}</dd><dd className="discret">{detail}</dd></div>;
+function Mois(p: Page) {
+  const { tout, mois, aujourdhui, ouvrir } = p, ceMois = mois === aujourdhui.slice(0, 7), s = situation(tout, mois, ceMois ? aujourdhui : `${mois}-28`), epargne = totalEpargne(tout), prets = totalPrets(tout);
+  const suivantes = prochaines(tout.recurrents, tout.mouvements, aujourdhui), passees = suivantes.filter((e) => e.jour < aujourdhui).length, aVenir = suivantes.filter((e) => e.jour >= aujourdhui).slice(0, 4), recentes = [...s.duMois].sort(plusRecentes).slice(0, 4);
+  return <>
+    {ceMois ? <Solde {...p} s={s} /> : <section className="carte emeraude solde-f" aria-label="Bilan du mois"><p>Revenus moins dépenses</p><p className="chiffre grand">{s.revenus === null || s.depense === null ? <span className="attente">Non renseigné</span> : euros(s.revenus - s.depense)}</p><p>{s.revenus === null || s.depense === null ? `Il manque ${s.revenus === null && s.depense === null ? 'les revenus et les dépenses' : s.revenus === null ? 'les revenus' : 'les dépenses'} de ce mois.` : `D’après les opérations notées en ${nomMois(mois).toLowerCase()}. Le solde disponible n’a de sens que pour le mois en cours.`}</p></section>}
+    <div className="deux-f">
+      <a className="carte flux" data-ton="revenu" href="#/finances/operations/revenus" aria-label="Revenus du mois"><span className="rond-f"><Icone nom="monte" taille={26} /></span><span><span>Revenus <small>(mois)</small></span><strong>{s.revenus === null ? <em>Rien de noté</em> : signes(s.revenus, '+')}</strong>{s.attendu.nombre > 0 && <small>{s.attendu.inconnus === s.attendu.nombre ? 'Attendu : montant inconnu' : `Encore attendu : ${euros(s.attendu.montant)}`}</small>}</span></a>
+      <a className="carte flux" data-ton="depense" href="#/finances/operations/depenses" aria-label="Dépenses du mois"><span className="rond-f"><Icone nom="descend" taille={26} /></span><span><span>Dépenses <small>(mois)</small></span><strong>{s.depense === null ? <em>Rien de noté</em> : signes(s.depense, '−')}</strong>{s.prevu.nombre > 0 && <small>{s.prevu.inconnus === s.prevu.nombre ? 'Prévu : montant inconnu' : `Encore prévu : ${euros(s.prevu.montant)}`}</small>}</span></a>
+    </div>
+    <div className="grille-f">
+      <Anneau {...p} />
+      <div className="paire-f">
+        <a className="carte emeraude resume-carte" href="#/finances/epargne" aria-label="Épargne"><Icone nom="pousse" taille={36} /><span><span className="nom-carte">Épargne</span><strong className="chiffre">{epargne.montant === null ? <em>Aucun objectif</em> : euros(epargne.montant)}</strong>{epargne.but !== null && <small>Objectif : {euros(epargne.but)}</small>}{epargne.but === null && epargne.nombre > 0 && <small>Sans objectif chiffré</small>}{epargne.sansDepart > 0 && <small>Une somme de départ manque</small>}</span><Icone nom="apres" />{epargne.part !== null && <span className="ligne-jauge"><Jauge part={epargne.part} nom="Progression de l’épargne" ton="or" /><b>{pour100(epargne.part)}</b></span>}</a>
+        <a className="carte resume-carte pret-carte" href="#/finances/prets" aria-label="Prêts"><Icone nom="pret" taille={36} /><span><span className="nom-carte">Prêts</span><strong className="chiffre">{prets.montant === null ? <em>{prets.total ? 'Tout est remboursé' : 'Aucun prêt'}</em> : euros(prets.montant)}</strong>{prets.montant !== null && <small>Reste à récupérer</small>}</span><Icone nom="apres" />{prets.nombre > 0 && <span className="etiquette-f"><Icone nom="proches" taille={18} />{prets.nombre > 1 ? `${prets.nombre} prêts en cours` : 'Un prêt en cours'}</span>}</a>
+      </div>
+    </div>
+    <section className="carte" aria-label="Budgets en cours"><Titre nom="Budgets en cours" icone="couches" lien="finances/budgets"><button type="button" className="rond petit-rond" aria-label="Ajouter un budget" onClick={() => ouvrir({ quoi: 'budget' })}><Icone nom="plus" /></button></Titre>
+      {s.enveloppes.length ? <div className="budgets">{s.enveloppes.slice(0, 8).map((e) => <CarteBudget key={e.id} e={e} ouvrir={ouvrir} aujourdhui={aujourdhui} />)}</div> : <p className="rien-f">Trajets, courses, santé, passeport : fixez un montant à ne pas dépasser, et suivez ce qu’il reste.</p>}
+    </section>
+    <div className="colonnes moities serrees">
+      <section className="carte" aria-label="Prochaines échéances"><Titre nom="Prochaines échéances" icone="calendrier" lien="finances/echeances" />{passees > 0 && <a className="avis-f lien-avis" href="#/finances/echeances"><Icone nom="info" /><span>{passees > 1 ? `${passees} échéances passées` : 'Une échéance passée'} à confirmer</span><Icone nom="apres" /></a>}{aVenir.length ? <ul className="liste-f">{aVenir.map((e) => <LigneEcheance key={e.recurrent.id + e.jour} e={e} tout={tout} ouvrir={ouvrir} aujourdhui={aujourdhui} />)}</ul> : <p className="rien-f">{tout.recurrents.length ? 'Rien de prévu dans les prochains jours.' : 'Loyer, factures, abonnements ou salaire : ajoutez-les une fois dans Échéances.'}</p>}</section>
+      <section className="carte" aria-label="Dernières opérations"><Titre nom="Dernières opérations" icone="echange" lien="finances/operations" />{recentes.length ? <ul className="liste-f">{recentes.map((m) => <LigneOperation key={m.id} f={m} tout={tout} ouvrir={ouvrir} aujourdhui={aujourdhui} />)}</ul> : <p className="rien-f">Rien de noté pour ce mois.</p>}</section>
+    </div>
+  </>;
 }
+const signes = (c: number, s: string) => `${s} ${euros(c)}`;
 
-async function enregistrerReglement(e: Echeance, montantCentimes: number, jour: string, corbeille: Set<string>) {
-  const id = idReglement(e.recurrent.id, e.jour);
-  if (corbeille.has(id)) await saisir('mouvement', id, 'restaurer');
-  await saisir('mouvement', id, 'modifier', { sens: e.recurrent.champs.genre === 'revenu' ? 'revenu' : 'depense', montantCentimes, jour, recurrentId: e.recurrent.id, echeance: e.jour, creeLe: maintenant() });
-}
-
-const Bas = ({ supprimer }: { supprimer?: () => void }) => (
-  <div className="actions"><button className="bouton principal">Enregistrer</button>{supprimer && <button type="button" className="bouton" onClick={supprimer}><Icone nom="corbeille" />Supprimer</button>}</div>
-);
-const Montant = ({ nom = 'montant', titre, valeur, requis }: { nom?: string; titre: string; valeur?: number | null; requis?: boolean }) => (
-  <label>{titre}<input name={nom} inputMode="decimal" autoComplete="off" required={requis} defaultValue={enTexte(valeur)} /></label>
-);
-
-function SaisieMouvement({ fiche, echeance, coffre, tout, fermer, supprimer }: { fiche?: F<Mouvement>; echeance?: Echeance; coffre?: F<Coffre>; tout: Tout; fermer: () => void; supprimer: (id: string) => void }) {
-  const m = fiche?.champs;
-  const duCoffre = coffre ?? tout.coffres.find((c) => c.id === m?.coffreId);
-  const choix: Mouvement['sens'][] = duCoffre ? (duCoffre.champs.genre === 'epargne' ? ['epargne', 'retrait'] : ['remboursement']) : m && !['depense', 'revenu'].includes(m.sens) ? [m.sens] : ['depense', 'revenu'];
-  const [sens, setSens] = useState<Mouvement['sens']>(m?.sens ?? choix[0]!);
-  const aujourdhui = jourDe(new Date());
-  const { envoi, erreur } = useEnvoi(async (d) => {
-    const montantCentimes = positif(d, 'montant'), jour = String(d.get('jour'));
-    if (jour > aujourdhui) throw new ErreurSaisie('Cette date est à venir. Ajoutez plutôt une échéance.');
-    if (echeance) return enregistrerReglement(echeance, montantCentimes, jour, tout.corbeille);
-    await saisir('mouvement', fiche?.id ?? crypto.randomUUID(), 'modifier', {
-      sens, montantCentimes, jour, libelle: texte(d, 'libelle'), enveloppeId: sens === 'depense' ? texte(d, 'enveloppe') : null,
-      ...(fiche ? {} : { coffreId: coffre?.id ?? null, creeLe: maintenant() }),
-    });
-  }, fermer);
+function Solde({ tout, ouvrir, aujourdhui, s }: Page & { s: ReturnType<typeof situation> }) {
+  const vieux = s.releve ? Math.round((Date.parse(aujourdhui) - Date.parse(s.releve.jour)) / 86_400_000) : 0, manquants = s.prevu.inconnus > 1 ? `${s.prevu.inconnus} échéances` : 'une échéance', oubliees = prochaines(tout.recurrents, tout.mouvements, aujourdhui, 0).filter((e) => e.jour < `${aujourdhui.slice(0, 7)}-01`).length;
+  const Ligne = ({ nom, v, aide, sans = 'Non renseigné' }: { nom: string; v: number | null; aide: string; sans?: string }) => <div><dt>{nom}<small>{aide}</small></dt><dd>{v === null ? sans : euros(v)}</dd></div>;
   return (
-    <Boite titre={echeance?.recurrent.champs.nom ?? duCoffre?.champs.nom ?? (fiche ? SENS[m!.sens] : 'Nouveau mouvement')} fermer={fermer}>
-      <form onSubmit={envoi}>
-        {!echeance && !m?.recurrentId && choix.length > 1 && <div className="filtres" role="group" aria-label="Sens">{choix.map((x) => <button key={x} type="button" className="bouton" aria-pressed={sens === x} onClick={() => setSens(x)}>{SENS[x]}</button>)}</div>}
-        <Montant titre="Montant en euros" valeur={m?.montantCentimes} requis />
-        {!echeance && <label>Libellé<input name="libelle" maxLength={200} placeholder="Facultatif" defaultValue={m?.libelle ?? ''} /></label>}
-        {!echeance && !m?.recurrentId && sens === 'depense' && tout.enveloppes.length > 0 && <label>Enveloppe<select name="enveloppe" defaultValue={m?.enveloppeId ?? ''}><option value="">Aucune</option>{tout.enveloppes.map((e) => <option key={e.id} value={e.id}>{e.champs.nom}</option>)}</select></label>}
-        <label>Date<input name="jour" type="date" required max={aujourdhui} defaultValue={m?.jour ?? aujourdhui} /></label>
-        {erreur}
-        <Bas supprimer={fiche && (() => supprimer(fiche.id))} />
-      </form>
-    </Boite>
+    <section className="carte emeraude solde-f" aria-label="Solde disponible">
+      <Icone nom="finances" taille={52} />
+      <div><p>{s.solde !== null && !s.sur ? 'Solde disponible, estimation' : 'Solde disponible'}</p>
+        <p className="chiffre grand">{s.solde === null || s.disponible === null ? <span className="attente">Non renseigné</span> : euros(s.disponible)}</p>
+        {s.solde === null ? <p>Indiquez le solde de votre compte pour le connaître.{s.disponible !== null && ` D’après les seules opérations du mois, il resterait ${euros(s.disponible)}.`}</p> : <p>Votre solde, moins ce qui est prévu et réservé.{s.prevu.inconnus > 0 && ` Sans compter ${manquants} au montant inconnu.`}{vieux > 31 && ` Solde relevé il y a ${vieux} jours, à mettre à jour.`}</p>}</div>
+      <div className="actions"><button type="button" className="bouton principal" onClick={() => ouvrir({ quoi: 'operation' })}><Icone nom="plus" />Ajouter une opération</button><button type="button" className="bouton" onClick={() => ouvrir({ quoi: 'solde' })}>{s.releve ? 'Mettre à jour mon solde' : 'Indiquer mon solde'}</button></div>
+      <details className="plus-f"><summary><span><Icone nom="info" taille={18} />Comprendre ce montant</span></summary>
+        <dl className="calcul-f"><Ligne nom="Solde réel" v={s.solde} aide={s.releve ? `Relevé le ${jourEntier(s.releve.jour)}, plus vos opérations depuis` : 'Aucun solde relevé'} />
+          <Ligne nom="Moins : prévu" sans="Rien" v={s.prevu.nombre ? s.prevu.montant : null} aide={s.prevu.nombre ? 'Échéances du mois, pas encore confirmées' : 'Aucune échéance en attente ce mois-ci'} />
+          <Ligne nom="Moins : réservé" v={s.enveloppes.some((e) => e.enCours && e.reste !== null) ? s.reserve : null} sans="Rien" aide="Reste de vos budgets, pour leur période en cours" />
+          <Ligne nom="Disponible" v={s.solde === null ? null : s.disponible} aide="Solde réel, moins prévu, moins réservé" />
+          <Ligne nom="Revenus reçus" v={s.revenus} aide="Ce mois-ci, déjà dans le solde" /><Ligne nom="Dépenses effectuées" v={s.depense} aide="Ce mois-ci, déjà retirées du solde" /></dl>
+        <p>L’épargne et l’argent prêté sont suivis à part. Ils ne sont jamais ajoutés au disponible.{oubliees > 0 && ` ${oubliees > 1 ? `${oubliees} échéances` : 'Une échéance'} du mois dernier sans règlement noté ${oubliees > 1 ? 'ne sont pas déduites' : 'n’est pas déduite'}.`}</p>
+      </details>
+    </section>
   );
 }
 
-function SaisieRecurrent({ fiche, fermer, supprimer }: { fiche?: F<Recurrent>; fermer: () => void; supprimer: (id: string) => void }) {
-  const r = fiche?.champs;
-  const { envoi, erreur } = useEnvoi(async (d) => {
-    const c = centimes(d, 'montant'), fin = texte(d, 'fin');
-    if (c === 0) throw new ErreurSaisie('Laissez le montant vide s’il est inconnu.');
-    if (fin && fin < String(d.get('debut'))) throw new ErreurSaisie('La fin doit venir après la première échéance.');
-    await saisir('recurrent', fiche?.id ?? crypto.randomUUID(), 'modifier', { nom: texte(d, 'nom'), genre: d.get('genre'), montantCentimes: c, debut: d.get('debut'), frequence: d.get('frequence'), fin, ...(fiche ? {} : { creeLe: maintenant() }) });
-  }, fermer);
+const R = 70, TOUR = 2 * Math.PI * R;
+/** Dépenses réelles du mois. Les cinq premières catégories, puis le reste réuni : la liste complète s'ouvre en dessous. */
+function Anneau({ tout, mois }: Page) {
+  const [vise, setVise] = useState<string | null>(null), [entier, setEntier] = useState(false);
+  const depenses = tout.mouvements.filter((m) => estDepense(m.champs)), parts = repartition(depenses.filter((m) => m.champs.jour.startsWith(mois)), tout.enveloppes, tout.recurrents), total = parts.reduce((t, p) => t + p.montant, 0);
+  // La couleur suit la catégorie d'un mois à l'autre : elle vient du classement de tout l'historique.
+  const rangs = repartition(depenses, tout.enveloppes, tout.recurrents).filter((p) => p.nom !== A_CLASSER).map((p) => plat(p.nom)), pris = new Set<number>();
+  const tete = (parts.length > 6 ? parts.slice(0, 5) : parts).map((p) => { const r = rangs.indexOf(plat(p.nom)); if (r < 0 || r > 4 || p.nom === A_CLASSER) return { ...p, serie: p.nom === A_CLASSER ? 0 : -1 }; pris.add(r); return { ...p, serie: r + 1 }; });
+  for (const p of tete) if (p.serie < 0) { const libre = [0, 1, 2, 3, 4].find((i) => !pris.has(i)); if (libre === undefined) p.serie = 0; else { pris.add(libre); p.serie = libre + 1; } }
+  const reste = parts.slice(tete.length), segments = reste.length ? [...tete, { nom: 'Autres catégories', montant: reste.reduce((t, p) => t + p.montant, 0), nombre: 0, part: reste.reduce((t, p) => t + p.part, 0), serie: 0 }] : tete, pc = pourcents(segments.map((p) => p.part));
+  let debut = 0;
+  const montre = segments.find((p) => p.nom === vise), lien = (nom: string) => `#/finances/operations/categorie/${encodeURIComponent(nom)}`;
   return (
-    <Boite titre={fiche ? 'Échéance' : 'Nouvelle échéance'} fermer={fermer}>
-      <form onSubmit={envoi}>
-        <label>Nom<input name="nom" required maxLength={100} defaultValue={r?.nom} /></label>
-        <label>Type<select name="genre" defaultValue={r?.genre ?? 'charge'}>{Object.entries(GENRES).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
-        <Montant titre="Montant en euros" valeur={r?.montantCentimes} />
-        <p className="discret">Laissez vide si vous ne le connaissez pas encore.</p>
-        <label>Première échéance à suivre<input name="debut" type="date" required defaultValue={r?.debut ?? jourDe(new Date())} /></label>
-        <label>Répétition<select name="frequence" defaultValue={r?.frequence ?? 'mensuel'}>{Object.entries(FREQUENCES).map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
-        <label>Dernier jour<input name="fin" type="date" defaultValue={r?.fin ?? ''} /></label>
-        <p className="discret">Facultatif. Pour un abonnement résilié, indiquez la date de fin plutôt que de le supprimer.</p>
-        {erreur}
-        <Bas supprimer={fiche && (() => supprimer(fiche.id))} />
-      </form>
-    </Boite>
+    <section className="carte" aria-label="Répartition des dépenses"><Titre nom="Répartition des dépenses" {...(parts.length ? { lien: 'finances/operations/depenses', mot: 'Voir le détail' } : {})} />
+      {!parts.length ? <p className="rien-f">Aucune dépense notée ce mois-ci. Le graphique se remplit avec vos opérations réelles, jamais avec vos budgets.</p> : <div className="repartition-f">
+        <div className="anneau-f"><svg viewBox="0 0 180 180" role="img" aria-label={`Dépenses du mois : ${segments.map((p, i) => `${p.nom} ${pc[i]} %`).join(', ')}`}>{segments.map((p) => { const l = p.part * TOUR, ecart = segments.length > 1 ? Math.min(2.5, l / 2) : 0, d = debut; debut += l; return <circle key={p.nom} cx="90" cy="90" r={R} className={`serie-${p.serie}${vise && vise !== p.nom ? ' estompe' : ''}`} strokeDasharray={`${l - ecart} ${TOUR - l + ecart}`} strokeDashoffset={-d} onPointerEnter={() => setVise(p.nom)} onPointerLeave={() => setVise(null)} onClick={() => { location.hash = p.nom === 'Autres catégories' && reste.length ? '#/finances/operations/depenses' : lien(p.nom); }} />; })}</svg>
+          <p><strong>{euros(montre?.montant ?? total)}</strong><span>{montre?.nom ?? 'Total'}</span></p></div>
+        <ul className="legende-f">{segments.map((p, i) => { const autres = p.nom === 'Autres catégories' && reste.length > 0, contenu = <><i className={`serie-${p.serie}`} /><Icone nom={autres ? 'suite' : iconeCategorie(p.nom, tout.enveloppes)} taille={21} /><span>{p.nom}</span><span className="pc">{pc[i]} %</span><b>{euros(p.montant)}</b></>; return <li key={p.nom} onPointerEnter={() => setVise(p.nom)} onPointerLeave={() => setVise(null)}>{autres ? <button type="button" aria-expanded={entier} onClick={() => setEntier(!entier)}>{contenu}</button> : <a href={lien(p.nom)}>{contenu}</a>}</li>; })}
+          {entier && reste.map((p) => <li key={p.nom} className="sous-part"><a href={lien(p.nom)}><i /><Icone nom={iconeCategorie(p.nom, tout.enveloppes)} taille={19} /><span>{p.nom}</span><span className="pc">{pour100(p.part)}</span><b>{euros(p.montant)}</b></a></li>)}</ul>
+      </div>}
+    </section>
   );
 }
 
-function SaisieEnveloppe({ fiche, fermer, supprimer }: { fiche?: F<Enveloppe>; fermer: () => void; supprimer: (id: string) => void }) {
-  const { envoi, erreur } = useEnvoi(async (d) => {
-    await saisir('enveloppe', fiche?.id ?? crypto.randomUUID(), 'modifier', { nom: texte(d, 'nom'), budgetCentimes: centimes(d, 'montant') || null, ...(fiche ? {} : { creeLe: maintenant() }) });
-  }, fermer);
-  return (
-    <Boite titre={fiche ? 'Enveloppe' : 'Nouvelle enveloppe'} fermer={fermer}>
-      <form onSubmit={envoi}>
-        <label>Nom<input name="nom" required maxLength={100} defaultValue={fiche?.champs.nom} /></label>
-        <Montant titre="Budget par mois, en euros" valeur={fiche?.champs.budgetCentimes} />
-        <p className="discret">Si vous changez le budget, il change aussi dans les mois passés.</p>
-        {erreur}
-        <Bas supprimer={fiche && (() => supprimer(fiche.id))} />
-      </form>
-    </Boite>
-  );
-}
-
-function SaisieCoffre({ fiche, fermer, supprimer }: { fiche?: F<Coffre>; fermer: () => void; supprimer: (id: string) => void }) {
-  const c = fiche?.champs;
-  const [genre, setGenre] = useState<Coffre['genre']>(c?.genre ?? 'epargne');
-  const { envoi, erreur } = useEnvoi(async (d) => {
-    await saisir('coffre', fiche?.id ?? crypto.randomUUID(), 'modifier', { nom: texte(d, 'nom'), genre, departCentimes: centimes(d, 'depart'), objectifCentimes: genre === 'epargne' ? centimes(d, 'objectif') || null : null, ...(fiche ? {} : { creeLe: maintenant() }) });
-  }, fermer);
-  return (
-    <Boite titre={fiche ? fiche.champs.nom : 'Épargne ou dette'} fermer={fermer}>
-      <form onSubmit={envoi}>
-        {!fiche && <div className="filtres" role="group" aria-label="Type">{([['epargne', 'Épargne'], ['dette', 'Dette']] as const).map(([v, n]) => <button key={v} type="button" className="bouton" aria-pressed={genre === v} onClick={() => setGenre(v)}>{n}</button>)}</div>}
-        <label>Nom<input name="nom" required maxLength={100} defaultValue={c?.nom} /></label>
-        <Montant nom="depart" titre={genre === 'epargne' ? 'Déjà épargné avant Siloto, en euros' : 'Reste à rembourser au départ, en euros'} valeur={c?.departCentimes} />
-        {genre === 'epargne' && <Montant nom="objectif" titre="Objectif en euros" valeur={c?.objectifCentimes} />}
-        <p className="discret">Les montants sont facultatifs.</p>
-        {erreur}
-        <Bas supprimer={fiche && (() => supprimer(fiche.id))} />
-      </form>
-    </Boite>
-  );
+function Plus({ ouvrir }: Page) {
+  const lien = (href: string, icone: 'historique' | 'importer' | 'don' | 'menu', nom: string, mot: string, ton: string) => <li><a className="ligne-f" href={href}><Pastille icone={icone} ton={ton} /><span className="corps-f"><strong>{nom}</strong><small>{mot}</small></span><Icone nom="apres" /></a></li>;
+  return <section className="section" aria-label="Plus"><ul className="carte liste-f">
+    {lien('#/finances/operations', 'historique', 'Historique et recherche', 'Retrouver, filtrer et corriger une opération', 'vert')}
+    {lien('#/finances/import', 'importer', 'Import bancaire', 'Ajouter les opérations d’un relevé CSV', 'petrole')}
+    {lien('#/finances/dons', 'don', 'Dons et zakat', 'Votre carnet de dons et une estimation de la zakat', 'or')}
+    <li><button type="button" className="ligne-f" onClick={() => ouvrir({ quoi: 'solde' })}><Pastille icone="finances" ton="vert" /><span className="corps-f"><strong>Solde de mon compte</strong><small>Indiquer celui que votre banque affiche</small></span><Icone nom="apres" /></button></li>
+    {lien('#/plus', 'menu', 'Tous vos espaces', 'Le reste de Siloto', 'neutre')}
+  </ul></section>;
 }
 
 function SaisieSolde({ fermer }: { fermer: () => void }) {
   const { envoi, erreur } = useEnvoi(async (d) => {
     const c = centimes(d, 'montant');
     if (c === null) throw new ErreurSaisie('Indiquez le solde affiché par votre banque.');
-    await saisir('solde', crypto.randomUUID(), 'modifier', { montantCentimes: d.get('decouvert') ? -c : c, jour: jourDe(new Date()), creeLe: maintenant() });
+    await saisir('solde', crypto.randomUUID(), 'modifier', { montantCentimes: d.get('decouvert') && c ? -c : c, jour: jourDe(new Date()), creeLe: maintenant() });
   }, fermer);
   return (
     <Boite titre="Solde de mon compte" fermer={fermer}>
