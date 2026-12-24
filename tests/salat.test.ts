@@ -84,6 +84,9 @@ describe('à la mosquée', () => {
 it('gère les changements de mois et la date hégirienne', () => {
   expect(decaler('2026-03-01', -1)).toBe('2026-02-28');
   expect(dateHegirienne('2026-12-22')).toBe('13 rajab 1448');
+  // Chaque jour d'une année : même texte que le calendrier complet d'Unicode, présent sur ordinateur.
+  const complet = new Intl.DateTimeFormat('fr-FR-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
+  for (let i = 0; i < 360; i++) { const j = decaler('2026-06-20', i); expect(complet.format(new Date(`${j}T12:00:00`))).toContain(dateHegirienne(j)); }
 });
 
 it('résume un parcours sans inventer ce qui manque', () => {

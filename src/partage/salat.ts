@@ -88,5 +88,10 @@ export const lundi = (j: string) => decaler(j, -((dateDe(j).getDay() + 6) % 7));
 export const idFixe = (famille: number, n: number) => `00000000-0000-8000-${8000 + famille}-${String(n).padStart(12, '0')}`;
 export const ID_REGLAGE = '00000000-0000-8000-8000-000000000002';
 
-const hegirien = new Intl.DateTimeFormat('fr-FR-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
-export const dateHegirienne = (jour: string) => hegirien.formatToParts(dateDe(jour)).filter((p) => p.type !== 'era').map((p) => p.value).join('').trim();
+/* Sur Android, le moteur web connaît le calendrier mais pas le nom français des mois : il écrivait « juillet » pour rajab. Les noms sont donc écrits ici, ceux d'Unicode CLDR. */
+export const MOIS_HEGIRIENS = ['mouharram', 'safar', 'rabia al awal', 'rabia ath-thani', 'joumada al oula', 'joumada ath-thania', 'rajab', 'chaabane', 'ramadan', 'chawwal', 'dhou al qi`da', 'dhou al-hijja'];
+const hegirien = new Intl.DateTimeFormat('fr-FR-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' });
+export function dateHegirienne(jour: string) {
+  const p = Object.fromEntries(hegirien.formatToParts(dateDe(jour)).map((x) => [x.type, x.value]));
+  return `${Number(p.day)} ${MOIS_HEGIRIENS[Number(p.month) - 1]} ${p.year}`;
+}
