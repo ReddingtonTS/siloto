@@ -62,9 +62,11 @@ La même application, les données restant sur l'appareil, avec deux barrières.
 | Application Android | Android Keystore : elle ne sort jamais du système sécurisé et disparaît avec l'application | Oui |
 | Safari, iPhone, iPad, Mac | Clé non exportable du navigateur, qu'il chiffre avec le trousseau d'Apple (lu dans le code de WebKit) | Oui |
 | Chrome et Edge sur ordinateur | Coupée en deux : une clé du navigateur, et un cookie que Windows ou macOS chiffre | Oui |
-| Chrome sur Android, Firefox, autres | Aucune : la clé serait lisible sur le disque | Non, mot de passe à chaque ouverture |
+| Chrome, Edge et Samsung Internet sur Android | Coupée en deux de la même façon, mais sans chiffrement propre par le système : seuls l'espace privé du navigateur et le chiffrement général du téléphone la protègent | Oui |
+| Firefox, autres | Aucune | Non, mot de passe à chaque ouverture |
 
-- Le cookie du troisième cas part aussi vers le serveur avec chaque demande. Seule, cette moitié n'ouvre rien : l'autre et les données ne quittent pas l'appareil. Le serveur ne la lit pas et ne l'enregistre pas.
+- Sur Android, installer Siloto depuis Chrome ne crée pas d'espace séparé : l'icône et Chrome partagent les mêmes données. Désinstaller l'icône ne les efface donc pas ; effacer les données de Chrome les efface toutes. L'application Android protège mieux la clé.
+- Le cookie des deux cas coupés en deux part aussi vers le serveur avec chaque demande. Seule, cette moitié n'ouvre rien : l'autre et les données ne quittent pas l'appareil. Le serveur ne la lit pas et ne l'enregistre pas.
 - Un appareil qui reste ouvert est protégé par son propre verrouillage. Qui le tient déverrouillé peut lire Siloto. Sur ordinateur, un logiciel lancé dans la même session peut aussi obtenir la clé.
 - iPhone et iPad peuvent effacer les données d'un site jamais installé sur l'écran d'accueil et resté sept jours sans visite dans Safari : installer Siloto sur l'écran d'accueil, et faire des copies.
 - Avec du réseau, un appareil déconnecté à distance revient à la page de connexion. Sans réseau, il continue de s'ouvrir s'il reste ouvert : son verrouillage est alors la seule protection.

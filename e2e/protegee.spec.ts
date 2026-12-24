@@ -67,7 +67,7 @@ const fouiller = (page: Page) => page.evaluate(async () => {
   return t;
 });
 
-/** Chrome sur Android, sans l'application : il ne sait pas protéger la clé, le mot de passe est donc redemandé à chaque ouverture. */
+/** Chrome sur Android, sans l'application. */
 const { defaultBrowserType: _, viewport: __, ...ANDROID } = devices['Pixel 7'];
 const fiche = (p: Page, texte: string) => expect(p.getByRole('article').filter({ hasText: texte })).toBeVisible();
 
@@ -180,13 +180,13 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await page.goto('/');
     await sansDebordement(page);
     await photo(page, 'protegee-connexion');
-    await expect(page.getByText("L'application Android de Siloto, elle, le retient.")).toBeVisible();
+    await expect(page.getByText('Siloto se souviendra ensuite de cet appareil')).toBeVisible();
+    // L'adresse doit pouvoir être installée par le menu de Chrome.
+    const installable = async () => (await (await tel.contexte.newCDPSession(page)).send('Page.getInstallabilityErrors')).installabilityErrors.map((e) => e.errorId);
+    expect((await installable()).filter((e) => e !== 'in-incognito')).toEqual([]);
     await entrer(page, 'un mauvais mot de passe');
     await expect(page.getByRole('alert')).toContainText('pas le bon');
     await entrer(page);
-    // Chrome sur Android ne sait pas protéger la clé : elle n'est pas gardée, et le mot de passe est redemandé.
-    await verrouille(page);
-    await deverrouiller(page);
     await page.getByRole('button', { name: "J'ai déjà une copie" }).click();
     await page.getByLabel('Fichier de copie').setInputFiles({ name: 'copie.json', mimeType: 'application/json', buffer: readFileSync(copie) });
     await page.getByLabel('Phrase secrète de la copie').fill('phrase de la copie');
@@ -196,8 +196,22 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await aller(page, 'Projets');
     await expect(page.getByRole('article')).toHaveCount(2);
     expect(await fouiller(page)).not.toMatch(/étagères|hors ligne/);
+    // Une nouvelle page ne reçoit rien de la précédente : seul ce que l'appareil garde peut l'ouvrir.
+    const seconde = await tel.contexte.newPage();
+    await seconde.goto('/#/projets');
+    await fiche(seconde, 'étagères');
+    await seconde.close();
+    await tel.contexte.setOffline(true);
     await page.reload();
     await fiche(page, 'étagères');
+    await tel.contexte.setOffline(false);
+    // Sans ce souvenir, le mot de passe est exigé à chaque ouverture.
+    await aller(page, 'Réglages');
+    await sansDebordement(page);
+    await page.getByLabel('Rester ouvert sur cet appareil').click();
+    await expect(page.getByLabel('Rester ouvert sur cet appareil')).not.toBeChecked();
+    expect(await page.evaluate(() => document.cookie)).toBe('');
+    await aller(page, 'Projets');
     await arrierePlan(page, 16);
     await verrouille(page);
     await tel.contexte.setOffline(true);
@@ -205,9 +219,6 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await deverrouiller(page);
     await fiche(page, 'étagères');
     await tel.contexte.setOffline(false);
-    await aller(page, 'Réglages');
-    await expect(page.getByLabel('Rester ouvert sur cet appareil')).toHaveCount(0);
-    await sansDebordement(page);
   });
 
   await test.step('changement du mot de passe : les données et les autres appareils ne bougent pas', async () => {

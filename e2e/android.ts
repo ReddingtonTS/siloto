@@ -1,5 +1,6 @@
 /**
- * Les situations de tous les jours dans l'application Android, sur un téléphone simulé et relié par « adb » (données fictives).
+ * Les situations de tous les jours sur un téléphone Android simulé et relié par « adb » (données fictives) : dans l'application Android,
+ * ou dans Chrome avec NAVIGATEUR=chrome.
  * L'écran est lu et commandé par le lien de débogage de la version de test. Siloto tourne sur l'ordinateur, par « e2e/porte.sh ».
  */
 import { execFileSync } from 'node:child_process';
@@ -7,7 +8,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { setTimeout as attendreMs } from 'node:timers/promises';
 import { LIGNE_CONFIANCE } from '../src/web/verrou/chiffrement.ts';
 
-const PAQUET = 'fr.siloto.app', APK = process.env.APK!, PORT = process.env.PORT_HTTPS ?? '8793', PHOTOS = process.env.PHOTOS, LIEN = '9223', CODE = '1234';
+const CHROME = process.env.NAVIGATEUR === 'chrome', PAQUET = CHROME ? 'com.android.chrome' : 'fr.siloto.app', APK = process.env.APK!;
+/** Chrome accepte « localhost » sans certificat ; l'application exige https. */
+const PORT = CHROME ? process.env.PORT ?? '8792' : process.env.PORT_HTTPS ?? '8793', ADRESSE = `${CHROME ? 'http' : 'https'}://localhost:${PORT}`, 
+  PHOTOS = process.env.PHOTOS, LIEN = '9223', CODE = '1234';
 const MOT = 'quatre mots sans lien', TEMOIN = 'Etageres du salon', HORS_LIGNE = 'Note prise sans reseau', PRENOM = 'Camille';
 
 const brut = (...a: string[]) => execFileSync('adb', a, { maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -35,9 +39,9 @@ async function brancher() {
   prise = await jusqua('la page de Siloto', async () => {
     const pid = essai(() => shell(`pidof ${PAQUET}`));
     if (!pid) return null;
-    adb('forward', `tcp:${LIEN}`, `localabstract:webview_devtools_remote_${pid}`);
-    const pages = await (await fetch(`http://127.0.0.1:${LIEN}/json`)).json() as { type: string; webSocketDebuggerUrl: string }[];
-    const p = pages.find((x) => x.type === 'page');
+    adb('forward', `tcp:${LIEN}`, `localabstract:${CHROME ? 'chrome_devtools_remote' : `webview_devtools_remote_${pid}`}`);
+    const pages = await (await fetch(`http://127.0.0.1:${LIEN}/json`)).json() as { type: string; url: string; webSocketDebuggerUrl: string }[];
+    const p = pages.find((x) => x.type === 'page' && x.url.startsWith(ADRESSE));
     if (!p) return null;
     const w = new WebSocket(p.webSocketDebuggerUrl);
     await new Promise((oui, non) => { w.onopen = oui; w.onerror = () => non(new Error('lien refusé')); });
@@ -86,7 +90,8 @@ async function noter(nom: string) {
 }
 
 /* ---- Le téléphone ---- */
-const lancer = () => shell(`am start -W -n ${PAQUET}/.Principale`);
+/** Dans Chrome, l'adresse est rouverte dans le même onglet. */
+const lancer = () => shell(CHROME ? `am start -W -a android.intent.action.VIEW -d ${ADRESSE}/ --es com.android.browser.application_id fr.siloto.essai ${PAQUET}` : `am start -W -n ${PAQUET}/.Principale`);
 const arreter = () => { shell('input keyevent 3'); shell('sleep 2'); shell(`am force-stop ${PAQUET}`); };
 const reseau = (oui: boolean) => {
   shell(`cmd connectivity airplane-mode ${oui ? 'disable' : 'enable'}`);
@@ -101,7 +106,7 @@ function photo(nom: string) {
 const toucherAndroid = (nom: RegExp) => jusqua(`la commande Android ${nom}`, () => {
   shell('uiautomator dump /data/local/tmp/ecran.xml');
   for (const n of shell('cat /data/local/tmp/ecran.xml').match(/<node [^>]*>/g) ?? []) {
-    if (!nom.test(/ text="([^"]*)"/.exec(n)?.[1] ?? '')) continue;
+    if (![/ text="([^"]*)"/, / content-desc="([^"]*)"/].some((r) => { const t = r.exec(n)?.[1]; return t && nom.test(t); })) continue;
     const [, a, b, c, d] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n)!.map(Number);
     shell(`input tap ${(a! + c!) / 2} ${(b! + d!) / 2}`);
     return true;
@@ -112,11 +117,22 @@ const toucherAndroid = (nom: RegExp) => jusqua(`la commande Android ${nom}`, () 
 const saisirAdresse = () => jusqua('l’adresse saisie en entier', async () => {
   shell('input keyevent 123; input keyevent $(for i in $(seq 40); do echo 67; done)');
   await toucherAndroid(/^https:\/\/…$/);
-  shell(`input text https://localhost:${PORT}`);
+  shell(`input text ${ADRESSE}`);
   await attendreMs(1500);
   shell('uiautomator dump /data/local/tmp/ecran.xml');
-  return shell('cat /data/local/tmp/ecran.xml').includes(`text="https://localhost:${PORT}"`);
+  return shell('cat /data/local/tmp/ecran.xml').includes(`text="${ADRESSE}"`);
 }, 120);
+/** Première ouverture : l'application demande l'adresse, Chrome la reçoit par un lien. */
+async function ouvrirAdresse() {
+  lancer();
+  if (!CHROME) {
+    await saisirAdresse();
+    photo('adresse');
+    shell('input keyevent 111');
+    await toucherAndroid(/^Continuer$/);
+  }
+  await brancher();
+}
 const verrouEcran = () => /(mDreamingLockscreen|isKeyguardShowing|mKeyguardShowing|showing)=true/.test(shell('dumpsys window policy; dumpsys window | grep -i keyguard'));
 async function deverrouillerEcran() {
   await jusqua('le téléphone déverrouillé', async () => {
@@ -176,24 +192,25 @@ async function situation(nom: string, f: () => Promise<void>, partie = '') {
 adb('wait-for-device');
 await pret();
 await droits();
-console.log(`Android ${shell('getprop ro.build.version.release')}, WebView ${/versionName=(\S+)/.exec(shell('dumpsys package com.google.android.webview'))?.[1]}, SELinux ${shell('getenforce')}`);
-essai(() => adb('uninstall', PAQUET));
-adb('install', '-r', APK);
+console.log(`Android ${shell('getprop ro.build.version.release')}, ${CHROME ? 'Chrome' : 'WebView'} ${/versionName=(\S+)/.exec(shell(`dumpsys package ${CHROME ? PAQUET : 'com.google.android.webview'}`))?.[1]}, SELinux ${shell('getenforce')}`);
+if (CHROME) {
+  // Sans les écrans d'accueil de Chrome.
+  shell(`echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent ${PAQUET}; pm clear ${PAQUET}; pm grant ${PAQUET} android.permission.POST_NOTIFICATIONS || true`);
+} else {
+  essai(() => adb('uninstall', PAQUET));
+  adb('install', '-r', APK);
+}
 adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
 
 let cle = Buffer.alloc(0);
 await situation('Première connexion, adresse et mot de passe saisis une fois', async () => {
-  lancer();
-  await saisirAdresse();
-  photo('adresse');
-  shell('input keyevent 111');
-  await toucherAndroid(/^Continuer$/);
-  await brancher();
+  await ouvrirAdresse();
   await voir('Créer votre espace', 60);
   // Retient la clé des données au passage, pour vérifier ensuite qu'elle n'est écrite nulle part.
   await commande('Runtime.enable', {});
   await commande('Runtime.addBinding', { name: 'temoin' });
-  await dans(`(() => { const b = btoa; window.btoa = (t) => { if (t.length === 32) temoin(b(t)); return b(t); }; })()`);
+  await dans(CHROME ? `(() => { const c = crypto.subtle.encrypt.bind(crypto.subtle); crypto.subtle.encrypt = (a, k, d) => { if (d.byteLength === 32) temoin(btoa(String.fromCharCode(...new Uint8Array(d)))); return c(a, k, d); }; })()`
+    : `(() => { const b = btoa; window.btoa = (t) => { if (t.length === 32) temoin(b(t)); return b(t); }; })()`);
   await saisir("Code d'installation", process.env.CODE_INSTALLATION ?? 'installation-de-test');
   await saisir('Votre mot de passe', MOT);
   await saisir('Le même, encore une fois', MOT);
@@ -203,8 +220,8 @@ await situation('Première connexion, adresse et mot de passe saisis une fois', 
   await dans(`document.querySelector('input[type=checkbox]').click()`);
   await cliquer('Continuer');
   await voir('Bienvenue', 90);
-  // Android rend la clé qu'il protège : c'est bien celle qui a été vue passer.
-  const rendue = await dans<string>(`(async () => {
+  // Android rend la clé qu'il protège : c'est bien celle qui a été vue passer. Dans Chrome, elle est chiffrée deux fois : par le mot de passe, puis pour l'appareil.
+  const rendue = CHROME ? vues.length > 1 && new Set(vues).size === 1 && vues[0] : await dans<string>(`(async () => {
     const d = await new Promise((oui) => { const r = indexedDB.open('siloto'); r.onsuccess = () => oui(r.result); });
     const c = await new Promise((oui) => { const r = d.transaction('meta').objectStore('meta').get(${j(LIGNE_CONFIANCE)}); r.onsuccess = () => oui(r.result); });
     d.close();
@@ -220,6 +237,29 @@ await situation('Première connexion, adresse et mot de passe saisis une fois', 
   await dans(`navigator.serviceWorker.ready.then(() => true)`);
   photo('projets');
 });
+
+if (CHROME) await situation('Installation par le menu de Chrome, puis ouverture par l\'icône', async () => {
+  const erreurs = (await commande('Page.getInstallabilityErrors', {})) as unknown as { result: { installabilityErrors: unknown[] } };
+  if (erreurs.result.installabilityErrors.length) throw new Error(`Non installable : ${JSON.stringify(erreurs.result)}`);
+  const etape = async (nom: string, bouton: RegExp) => { photo(`installer-${nom}`); await toucherAndroid(bouton); await attendreMs(2500); };
+  photo('installer-avant');
+  await toucherAndroid(/^(Customize and control Google Chrome|More options)$/);
+  await attendreMs(2000);
+  await etape('menu', /^(Install app|Add to Home screen|Install and add to Home screen)/i);
+  await etape('choix', /^(Install|Install app|Add)$/i);
+  await attendreMs(4000);
+  photo('installer-confirmation');
+  essai(() => shell('input keyevent 0'));
+  await toucherAndroid(/^(Add to home screen|Add automatically|Add|Install)$/i).catch(() => {});
+  await attendreMs(15_000);
+  arreter();
+  await attendreMs(2000);
+  photo('installer-accueil');
+  await toucherAndroid(/^Siloto$/);
+  await attendreMs(5000);
+  photo('installer-ouverte');
+  await accesDirect('Ouverture par l’icône');
+}, '1');
 
 await situation('Fermeture complète, puis réouverture (deux fois)', async () => {
   for (let i = 0; i < 2; i++) { arreter(); lancer(); await accesDirect('Réouverture'); }
@@ -287,7 +327,7 @@ await situation('Copie chiffrée enregistrée dans Téléchargements', async () 
   await saisir('Phrase secrète', 'phrase de la copie', 'Créer la copie');
   await saisir('La même phrase, encore une fois', 'phrase de la copie', 'Créer la copie');
   await cliquer('Créer la copie');
-  await toucherAndroid(/^(Save|SAVE|Enregistrer|ENREGISTRER)$/);
+  if (!CHROME) await toucherAndroid(/^(Save|SAVE|Enregistrer|ENREGISTRER)$/);
   const fichier = await jusqua('le fichier de copie', () => essai(() => shell('ls /sdcard/Download/*siloto* /sdcard/Documents/*siloto* 2>/dev/null || true')).split('\n')[0]);
   await attendreMs(3000);
   const copie = JSON.parse(brut('exec-out', `cat '${fichier}'`).toString()) as { format: string };
@@ -322,20 +362,16 @@ await situation('Déconnexion volontaire : mot de passe exigé, puis données re
   await saisir('Mot de passe', MOT);
   await cliquer('Ouvrir Siloto');
   await voir('Accueil', 60);
-  // Fermée net, à peine ouverte : la session toute neuve doit déjà être écrite.
-  shell(`am force-stop ${PAQUET}`);
+  // Fermée net, à peine ouverte : la session toute neuve doit déjà être écrite. Chrome, lui, l'écrit en quittant l'écran.
+  if (CHROME) arreter(); else shell(`am force-stop ${PAQUET}`);
   lancer();
   await accesDirect('Après reconnexion');
 }, '3');
 
-await situation('Désinstallation, réinstallation : nouvelle authentification, appareil vide', async () => {
-  adb('uninstall', PAQUET);
-  adb('install', APK);
-  lancer();
-  await saisirAdresse();
-  shell('input keyevent 111');
-  await toucherAndroid(/^Continuer$/);
-  await brancher();
+await situation(CHROME ? 'Données de Chrome effacées : nouvelle authentification, appareil vide' : 'Désinstallation, réinstallation : nouvelle authentification, appareil vide', async () => {
+  if (CHROME) shell(`pm clear ${PAQUET}`);
+  else { adb('uninstall', PAQUET); adb('install', APK); }
+  await ouvrirAdresse();
   await voir('Bon retour', 60);
   await saisir('Mot de passe', MOT);
   await cliquer('Ouvrir Siloto');

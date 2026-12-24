@@ -96,7 +96,7 @@ export function ChoisirMotDePasse({ suite }: { suite: () => void }) {
   );
 }
 
-const PROTECTION = { android: "La clé est protégée par le système sécurisé d'Android.", trousseau: "Le navigateur chiffre la clé avec le trousseau d'Apple.", cookie: "La clé est protégée par le navigateur et par votre session d'ordinateur." };
+const PROTECTION = { android: "La clé est protégée par le système sécurisé d'Android.", trousseau: "Le navigateur chiffre la clé avec le trousseau d'Apple.", cookie: "La clé est protégée par le navigateur et par votre session d'ordinateur.", telephone: "La clé reste dans l'espace privé du navigateur, fermé aux autres applications. Effacer les données du navigateur l'efface, avec tout Siloto : gardez une copie." };
 
 export function ResterOuvert() {
   const [oui, setOui] = useState<boolean>(), sorte = sorteDAppareil();

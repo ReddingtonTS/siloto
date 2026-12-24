@@ -28,7 +28,11 @@ Contrôle sans compte ni envoi : `npm run build:protegee && npx tsx scripts/essa
 
 Retour en arrière : l'ancienne version garde ses données. Elle reprend une copie de la nouvelle seulement si celle-ci ne contient aucune saisie d'un type récent (corrections, imports bancaires, ajustements, carnet de dons, zakat) ni champ récent. Sinon elle la refuse sans rien modifier. Pour cette raison, publier d'abord la refonte de Finances sur la version sans compte rend le retour possible avec toutes les saisies.
 
-### Application Android
+### Sur un téléphone Android
+
+Le plus simple : ouvrir l'adresse dans Chrome, saisir le mot de passe, puis menu de Chrome, « Installer l'application ». La clé y est moins bien protégée que dans l'application Android (voir `docs/securite.md`).
+
+### Application Android, facultative
 
 `gradle -p android assembleDebug` compile la version de test (Java 17 ou plus, SDK Android). Envoyer la branche `essai-android` la compile sur GitHub et l'essaie sur un téléphone simulé, sans rien publier. Pour un vrai téléphone, il faut une version signée avec une clé stable et gardée hors du dépôt : sans cette même clé, Android refuse une mise à jour et oblige à désinstaller, ce qui efface les données de l'application. La clé existe, hors du dépôt et hors de GitHub. En garder une copie en lieu sûr.
 

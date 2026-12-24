@@ -4,14 +4,16 @@ import { cleOuverte, LIGNE_CONFIANCE } from './chiffrement.ts';
 
 /**
  * Un appareil « qui reste ouvert » rouvre Siloto sans mot de passe, même après des jours. La clé des données y est gardée, toujours chiffrée
- * avec un secret que le système de l'appareil protège :
+ * avec un secret propre à l'appareil :
  * - application Android : une clé d'Android Keystore, impossible à extraire ;
  * - iPhone, iPad et Mac, dans Safari : une clé du navigateur, qu'il chiffre lui-même avec le trousseau d'Apple ;
- * - Chrome et Edge sur ordinateur : une clé du navigateur et une moitié rangée dans un cookie, chiffré par Windows ou macOS.
- * Ailleurs, dont Chrome sur Android, la clé serait lisible sur le disque : rien n'est gardé et le mot de passe est redemandé.
+ * - Chrome et Edge sur ordinateur : une clé du navigateur et une moitié rangée dans un cookie, chiffré par Windows ou macOS ;
+ * - Chrome et ses proches sur Android : les deux mêmes moitiés, mais le système n'en chiffre aucune à part. Seuls l'espace privé du navigateur
+ *   et le chiffrement général du téléphone les protègent.
+ * Ailleurs, rien n'est gardé et le mot de passe est redemandé.
  * Rien de cela ne protège contre qui tient l'appareil déverrouillé.
  */
-type Sorte = 'android' | 'trousseau' | 'cookie';
+type Sorte = 'android' | 'trousseau' | 'cookie' | 'telephone';
 type Octets = Uint8Array<ArrayBuffer>;
 interface Scelle { iv: Octets; donnees: ArrayBuffer }
 interface Confiance { sorte: Sorte; android?: string; garde?: CryptoKey; scelle?: Scelle }
@@ -21,9 +23,10 @@ export function sorteDAppareil(n: { vendor: string; maxTouchPoints: number; user
   if (android) return 'android';
   if (n.vendor === 'Apple Computer, Inc.') return 'trousseau';
   const u = n.userAgentData;
-  // Un téléphone Android qui demande « la version pour ordinateur » se dit sous Linux, mais garde son écran tactile.
-  const ordinateur = !!u && !u.mobile && (/^(Windows|macOS|Chrome ?OS|Chromium OS)$/.test(u.platform) || (u.platform === 'Linux' && n.maxTouchPoints === 0));
-  return ordinateur && u.brands.some((b) => b.brand === 'Chromium') ? 'cookie' : null;
+  if (!u?.brands.some((b) => b.brand === 'Chromium')) return null;
+  // Un téléphone ou une tablette Android qui demande « la version pour ordinateur » se dit sous Linux, mais garde son écran tactile.
+  if (u.platform === 'Android' || (u.platform === 'Linux' && n.maxTouchPoints > 0)) return 'telephone';
+  return !u.mobile && /^(Windows|macOS|Chrome ?OS|Chromium OS|Linux)$/.test(u.platform) ? 'cookie' : null;
 }
 
 const cadre = new TextEncoder().encode('siloto-confiance'), hasard = (n: number) => crypto.getRandomValues(new Uint8Array(n));
@@ -35,6 +38,7 @@ async function sceller(cle: CryptoKey, donnees: BufferSource): Promise<Scelle> {
 const desceller = (cle: CryptoKey, s: Scelle) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: s.iv, additionalData: cadre }, cle, s.donnees);
 
 /* La moitié en cookie part aussi vers le serveur avec chaque demande. Seule, elle ne sert à rien : l'autre moitié et les données ne quittent pas l'appareil. */
+const enMoities = (s: Sorte | null) => s === 'cookie' || s === 'telephone';
 const COOKIE = '__Secure-siloto-moitie', DUREE = 400 * 86_400;
 const poserMoitie = (v: string, duree = DUREE) => { document.cookie = `${COOKIE}=${v}; Path=/; Max-Age=${duree}; Secure; SameSite=Strict`; };
 const lireMoitie = () => document.cookie.split('; ').find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
@@ -49,7 +53,7 @@ export const resteOuvert = async (b: BaseLocale) => (await lire(b)) !== undefine
 export async function oublierConfiance(b: BaseLocale) {
   await b.meta.delete(LIGNE_CONFIANCE);
   const s = sorteDAppareil();
-  if (s === 'cookie') poserMoitie('', 0);
+  if (enMoities(s)) poserMoitie('', 0);
   if (s === 'android') await demanderAndroid('oublier').catch(() => {});
 }
 
@@ -63,7 +67,7 @@ export async function garderOuvert(b: BaseLocale): Promise<boolean> {
   else {
     const garde = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     let donnees: BufferSource = new Uint8Array(cle);
-    if (sorte === 'cookie') {
+    if (enMoities(sorte)) {
       const moitie = encodeURIComponent(enTexte(hasard(32)));
       poserMoitie(moitie);
       if (lireMoitie() !== moitie) return false;

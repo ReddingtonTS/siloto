@@ -30,9 +30,9 @@ Object.defineProperty(globalThis, 'document', { configurable: true, value: {
   get cookie() { return [...biscuits].map(([k, v]) => `${k}=${v}`).join('; '); },
   set cookie(t: string) { const [paire, ...reste] = t.split('; '), i = paire!.indexOf('='); if (reste.includes('Max-Age=0')) biscuits.delete(paire!.slice(0, i)); else biscuits.set(paire!.slice(0, i), paire!.slice(i + 1)); },
 } });
-function simuler(sorte: 'android' | 'trousseau' | 'cookie' | null) {
+function simuler(sorte: 'android' | 'trousseau' | 'cookie' | 'telephone' | null) {
   biscuits.clear();
-  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: sorte === 'trousseau' ? { vendor: 'Apple Computer, Inc.', maxTouchPoints: 5 } : { vendor: 'Google Inc.', maxTouchPoints: sorte === 'cookie' ? 0 : 5, userAgentData: { platform: sorte === 'cookie' ? 'Windows' : 'Android', mobile: sorte !== 'cookie', brands: [{ brand: 'Chromium' }] } } });
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: sorte === 'trousseau' ? { vendor: 'Apple Computer, Inc.', maxTouchPoints: 5 } : { vendor: 'Google Inc.', maxTouchPoints: sorte === 'cookie' ? 0 : 5, userAgentData: { platform: sorte === 'cookie' ? 'Windows' : 'Android', mobile: sorte !== 'cookie', brands: [{ brand: sorte ? 'Chromium' : 'Autre' }] } } });
   keystore.presente = true;
   const xor = (t: string) => Buffer.from(Buffer.from(t, 'base64').map((x, i) => x ^ keystore.cle[i % 32]!)).toString('base64');
   const pont = { onmessage: null as ((e: { data: string }) => void) | null, postMessage(m: string) {
@@ -109,7 +109,7 @@ describe('données chiffrées sur l’appareil', () => {
     expect(await rouvrir(vide, cle)).toBe(false);
   });
 
-  it.each(['trousseau', 'cookie', 'android'] as const)('se souvient de l’appareil (%s), sans clé lisible, puis plus après oubli', async (sorte) => {
+  it.each(['trousseau', 'cookie', 'telephone', 'android'] as const)('se souvient de l’appareil (%s), sans clé lisible, puis plus après oubli', async (sorte) => {
     simuler(sorte);
     const cle = cleOuverte()!.slice();
     expect(await cleDeConfiance(b)).toBeNull();
@@ -119,7 +119,7 @@ describe('données chiffrées sur l’appareil', () => {
     const garde = ligne.android ? Buffer.from(ligne.android, 'base64') : Buffer.from(ligne.scelle!.donnees);
     expect(garde.includes(Buffer.from(cle))).toBe(false);
     // La seule clé du navigateur ne suffit pas quand le système n'en garde qu'une moitié ailleurs.
-    if (sorte === 'cookie') { const c = document.cookie; biscuits.clear(); expect(await cleDeConfiance(b)).toBeNull(); document.cookie = c; }
+    if (sorte === 'cookie' || sorte === 'telephone') { const c = document.cookie; biscuits.clear(); expect(await cleDeConfiance(b)).toBeNull(); document.cookie = c; }
     donnerCle(null);
     expect(await rouvrir(b, await cleDeConfiance(b))).toBe(true);
     expect((await lireFiches(b, 'mouvement'))[0]!.champs).toEqual(depense);
@@ -147,8 +147,9 @@ describe('données chiffrées sur l’appareil', () => {
     const c = (platform: string, mobile: boolean, maxTouchPoints = 0, brand = 'Chromium') => sorteDAppareil({ vendor: 'Google Inc.', maxTouchPoints, userAgentData: { platform, mobile, brands: [{ brand }] } }, false);
     expect(sorteDAppareil({ vendor: 'Apple Computer, Inc.', maxTouchPoints: 5 }, false)).toBe('trousseau');
     expect([c('Windows', false), c('Windows', false, 10), c('macOS', false), c('Linux', false)]).toEqual(Array(4).fill('cookie'));
-    // Téléphone, tablette, téléphone qui demande la version pour ordinateur, autre moteur.
-    expect([c('Android', true, 5), c('Android', false, 5), c('Linux', false, 5), c('Windows', false, 0, 'Autre')]).toEqual(Array(4).fill(null));
+    // Téléphone, tablette, puis l'un ou l'autre qui demande la version pour ordinateur.
+    expect([c('Android', true, 5), c('Android', false, 5), c('Linux', false, 5)]).toEqual(Array(3).fill('telephone'));
+    expect([c('Windows', false, 0, 'Autre'), c('Android', true, 5, 'Autre')]).toEqual([null, null]);
     expect(sorteDAppareil({ vendor: '', maxTouchPoints: 0 }, false)).toBeNull();
     expect(sorteDAppareil({ vendor: 'Google Inc.', maxTouchPoints: 5 }, true)).toBe('android');
   });

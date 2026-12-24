@@ -25,7 +25,6 @@ export const NouveauMotDePasse = ({ libelle = 'Votre mot de passe' }: { libelle?
 export const Souvenir = () => (
   <p className="discret">{!veutRester() ? 'Vous avez choisi de saisir votre mot de passe à chaque ouverture.'
     : sorteDAppareil() ? 'Siloto se souviendra ensuite de cet appareil et s\'ouvrira directement.'
-    : /Android/.test(navigator.userAgent) ? 'Dans ce navigateur, le mot de passe sera redemandé à chaque ouverture. L\'application Android de Siloto, elle, le retient.'
     : 'Dans ce navigateur, le mot de passe sera redemandé à chaque ouverture. Chrome, Edge et Safari le retiennent.'}</p>
 );
 
