@@ -16,6 +16,7 @@ import { Memorisation } from './ecrans/religion/Memorisation.tsx';
 import { Reglages } from './ecrans/Reglages.tsx';
 import { Salat } from './ecrans/Salat.tsx';
 import { Sport } from './ecrans/Sport.tsx';
+import { RappelsFamille } from './rappels-famille.tsx';
 import { RappelsJeune } from './rappels-jeune.tsx';
 import { Seuil } from './ecrans/Seuil.tsx';
 import { lancerSynchro, SANS_COMPTE, useSynchroAutomatique } from './etat.ts';
@@ -118,7 +119,7 @@ export function Application() {
 
   if (phase === 'chargement') return null;
   if (phase === 'reception') return <main className="page"><p className="carte" role="status">Vos données arrivent.</p></main>;
-  if (phase === 'ouvert') return <><RappelsJeune /><Ouverte nom={nom} deconnecte={deconnecte} relier={relier} efface={() => void verifier()} /></>;
+  if (phase === 'ouvert') return <><RappelsJeune /><RappelsFamille /><Ouverte nom={nom} deconnecte={deconnecte} relier={relier} efface={() => void verifier()} /></>;
   const deverrouille = () => { if (phase !== 'verrouille') aChoisir.current = false; void (compte.id ? lierCompte(local, compte.id) : Promise.resolve()).then(verifier); };
   if (phase === 'verrouille') return <Verrou autre={compte.autre} suite={deverrouille} />;
   if (phase === 'proteger') return <Proteger existe={compte.motDePasse === true} suite={deverrouille} />;
@@ -171,7 +172,7 @@ function Ouverte({ nom, deconnecte, relier, efface }: { nom: string; deconnecte:
   useEffect(() => {
     // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.
     scrollTo(0, 0);
-  }, [page, seance, (page === 'finances' || page === 'sport' || page === 'calendrier') && adresse, revision?.id]);
+  }, [page, seance, (page === 'finances' || page === 'sport' || page === 'calendrier' || page === 'famille') && adresse, revision?.id]);
   const ecran = () => {
     switch (page) {
       case 'salat': return <Salat />;
@@ -179,7 +180,7 @@ function Ouverte({ nom, deconnecte, relier, efface }: { nom: string; deconnecte:
       case 'finances': return <Finances adresse={adresse} />;
       case 'calendrier': return <Calendrier partie={detail} />;
       case 'religion': return <Religion partie={detail} />;
-      case 'famille': return <Famille />;
+      case 'famille': return <Famille adresse={adresse} />;
       case 'projets': return <Projets />;
       case 'bilans': return <Bilans />;
       case 'recherche': return <Recherche />;

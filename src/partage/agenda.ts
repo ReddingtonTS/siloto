@@ -10,17 +10,26 @@ export const de = <T>(t: Toutes, type: TypeFiche) => (t[type] ?? []) as unknown 
 export const joursEntre = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const dernierDuMois = (a: number, m: number) => new Date(Date.UTC(a, m, 0)).getUTCDate();
 
+export type Regle = Pick<Evenement, 'jour' | 'repetition'> & Partial<Pick<Evenement, 'tousLes' | 'reports' | 'pause'>>;
 /** Vrai si l'événement tombe ce jour. Le 31 devient le dernier jour des mois plus courts, le 29 février le 28. */
-export function tombe(e: Pick<Evenement, 'jour' | 'repetition'>, jour: string): boolean {
+export function tombe(e: Regle, jour: string): boolean {
+  if (e.pause) return false;
+  if (e.repetition !== 'jamais' && e.reports?.length) {
+    if (e.reports.some((r) => r.vers === jour)) return true;
+    if (e.reports.some((r) => r.jour === jour)) return false;
+  }
   if (jour < e.jour) return false;
+  const n = e.tousLes ?? 1;
   if (e.repetition === 'jamais') return jour === e.jour;
-  if (e.repetition === 'jour') return true;
-  if (e.repetition === 'semaine') return joursEntre(e.jour, jour) % 7 === 0;
-  const [a, m, j] = jour.split('-').map(Number) as [number, number, number], [, em, ej] = e.jour.split('-').map(Number) as [number, number, number];
-  return (e.repetition === 'mois' || m === em) && j === Math.min(ej, dernierDuMois(a, m));
+  if (e.repetition === 'jour') return joursEntre(e.jour, jour) % n === 0;
+  if (e.repetition === 'semaine') return joursEntre(e.jour, jour) % (7 * n) === 0;
+  const [a, m, j] = jour.split('-').map(Number) as [number, number, number], [ea, em, ej] = e.jour.split('-').map(Number) as [number, number, number];
+  return (e.repetition === 'mois' ? ((a - ea) * 12 + m - em) % n === 0 : m === em && (a - ea) % n === 0) && j === Math.min(ej, dernierDuMois(a, m));
 }
 
 export const NOMS_EVENEMENT: Record<Evenement['genre'], string> = { personnel: 'Personnel', rendezVous: 'Rendez-vous', famille: 'Moment en famille', couple: 'Moment en couple', foyer: 'Foyer', sport: 'Sport prévu', coran: 'Lecture du Coran', priere: 'Prière à la mosquée' };
+/** Le type d'un événement, tel qu'il s'affiche partout. */
+export const nomEvenement = (e: Evenement) => (e.contact ? 'Prise de nouvelles' : NOMS_EVENEMENT[e.genre]);
 const SINGULIERS: Partial<Record<Unite, string>> = { minutes: 'minute', heures: 'heure', séances: 'séance', répétitions: 'répétition', pages: 'page', versets: 'verset', sourates: 'sourate' };
 export const quantite = (n: number, unite: Unite | null | undefined) => [n.toLocaleString('fr-FR'), unite && n < 2 ? SINGULIERS[unite] ?? unite : unite].filter(Boolean).join(' ');
 
@@ -31,7 +40,7 @@ export function agenda(t: Toutes, debut: string, fin: string): Ligne[] {
     if (jour && jour >= debut && jour <= fin) lignes.push({ id, type, titre, detail, jour, heure, page });
   };
   for (let j = debut; j <= fin; j = decaler(j, 1)) {
-    for (const e of de<Evenement>(t, 'evenement')) if (tombe(e.champs, j)) poser('evenement', e.id, e.champs.titre, [NOMS_EVENEMENT[e.champs.genre] === e.champs.titre ? '' : NOMS_EVENEMENT[e.champs.genre], e.champs.quantite == null ? '' : quantite(e.champs.quantite, e.champs.unite), e.champs.lieu].filter(Boolean).join(', '), j, 'calendrier', e.champs.heure ?? null);
+    for (const e of de<Evenement>(t, 'evenement')) if (tombe(e.champs, j)) poser('evenement', e.id, e.champs.titre, [nomEvenement(e.champs) === e.champs.titre ? '' : nomEvenement(e.champs), e.champs.quantite == null ? '' : quantite(e.champs.quantite, e.champs.unite), e.champs.lieu].filter(Boolean).join(', '), j, 'calendrier', e.champs.heure ?? null);
     for (const p of de<Proche>(t, 'proche')) if (p.champs.anniversaire && tombe({ jour: p.champs.anniversaire, repetition: 'an' }, j)) poser('proche', p.id, `Anniversaire de ${p.champs.nom}`, 'Famille', j, 'famille');
   }
   for (let m = debut.slice(0, 7); m <= fin.slice(0, 7); m = decaler(`${m}-28`, 5).slice(0, 7)) {
@@ -57,10 +66,11 @@ export function fichierIcs(evenements: { id: string; champs: Evenement }[], main
 }
 function lignesIcs(id: string, e: Evenement, maintenant: Date): string[] {
   const j = e.jour.replaceAll('-', ''), h = e.heure?.replace(':', '');
+  const instant = (x: string) => (h ? `:${x.replaceAll('-', '')}T${h}00` : `;VALUE=DATE:${x.replaceAll('-', '')}`), reports = e.repetition === 'jamais' ? [] : e.reports ?? [];
   const regle = { jamais: null, jour: 'DAILY', semaine: 'WEEKLY', mois: 'MONTHLY', an: 'YEARLY' }[e.repetition];
   return [
     'BEGIN:VEVENT', `UID:${id}@siloto`, `DTSTAMP:${maintenant.toISOString().replace(/[-:]|\.\d+/g, '')}`,
-    h ? `DTSTART:${j}T${h}00` : `DTSTART;VALUE=DATE:${j}`, h ? 'DURATION:PT1H' : 'DURATION:P1D', ...(regle ? [`RRULE:FREQ=${regle}`] : []),
+    h ? `DTSTART:${j}T${h}00` : `DTSTART;VALUE=DATE:${j}`, h ? 'DURATION:PT1H' : 'DURATION:P1D', ...(regle ? [`RRULE:FREQ=${regle}${(e.tousLes ?? 1) > 1 ? `;INTERVAL=${e.tousLes}` : ''}`] : []), ...reports.flatMap((r) => [`EXDATE${instant(r.jour)}`, `RDATE${instant(r.vers)}`]),
     `SUMMARY:${echapper(e.titre)}`, ...(e.lieu ? [`LOCATION:${echapper(e.lieu)}`] : []), ...(e.note ? [`DESCRIPTION:${echapper(e.note)}`] : []),
     ...(e.rappelMinutes != null ? ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${echapper(e.titre)}`, `TRIGGER:-PT${e.rappelMinutes}M`, 'END:VALARM'] : []),
     'END:VEVENT',

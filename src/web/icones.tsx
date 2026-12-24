@@ -1,7 +1,7 @@
 import {
   ArrowUpRight, Scale, Bike, BookOpen, Cake, CalendarDays, ChartColumnBig, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, Cloud, Coins, Dumbbell, FileText, Flame, FolderLock, Footprints, Goal,
   HandHeart, House, KeyRound, Landmark, LayoutGrid, Link, Lock, MapPin, Moon, MoonStar, Mountain, Pencil, Phone, PiggyBank, Plus, Receipt, Repeat, Search, SlidersHorizontal, SquareKanban,
-  Bell, Bookmark, BookmarkCheck, CircleCheck, CirclePlus, Info, List, Minus, History, Layers, Menu, PersonRunning, Settings, Sun, SunMoon, Sunrise, Target, Timer, Trash2, Upload, Users, Wallet, Weight, Wrench, X, EllipsisVertical, Download, ZoomIn, ZoomOut, GraduationCap, Headphones, Pause, Play, SkipBack, SkipForward, Volume2, Ellipsis, Library, Maximize, Minimize, ScrollText, UserRound, ShoppingCart, Car, HeartPulse, BookUser, Zap, Wifi, Smartphone, Ticket, Utensils, Shirt, Plane, Baby, Gift, Fuel, Banknote, Tag, ArrowUp, ArrowDown, ArrowLeftRight, Sprout, Handshake, createLucideIcon, type LucideIcon,
+  Bell, Bookmark, BookmarkCheck, CircleCheck, CirclePlus, Info, List, Minus, History, Layers, Menu, PersonRunning, Settings, Sun, SunMoon, Sunrise, Target, Timer, Trash2, Upload, Users, Wallet, Weight, Wrench, X, EllipsisVertical, Download, ZoomIn, ZoomOut, GraduationCap, Headphones, Pause, Play, SkipBack, SkipForward, Volume2, Ellipsis, Library, Maximize, Minimize, ScrollText, UserRound, ShoppingCart, Car, HeartPulse, BookUser, Zap, Wifi, Smartphone, Ticket, Utensils, Shirt, Plane, Baby, Gift, Fuel, Banknote, Tag, ArrowUp, ArrowDown, ArrowLeftRight, Sprout, Handshake, Heart, MessageCircle, Tv, CalendarClock, createLucideIcon, type LucideIcon,
 } from 'lucide-react';
 
 // Quelques dessins absents de Lucide, tracés sur la même grille et au même trait.
@@ -17,7 +17,7 @@ const ICONES = {
   outil: Wrench, nuage: Cloud, vers: ArrowUpRight, soleil: Sun, lune: Moon, auto: SunMoon, lever: Sunrise, veloRoute: Bike, vtt: Mountain, marche: Footprints, football: Goal, renforcement: Dumbbell, gateau: Cake, papier: FileText, facture: Receipt, 
   signet: Bookmark, signetPose: BookmarkCheck, liste: List, moins: Minus, info: Info, valide: CircleCheck, ajout: CirclePlus, dome: Dome, couches: Layers, course: PersonRunning, proches: Foyer, barres: Barres, roue: Settings, minuteur: Timer, cloche: Bell, tiroir: Menu, historique: History, mosquee: Mosquee,
   maison: House, courses: ShoppingCart, voiture: Car, sante: HeartPulse, passeport: BookUser, energie: Zap, internet: Wifi, telephone: Smartphone, loisirs: Ticket, restaurant: Utensils, vetements: Shirt, voyage: Plane, enfant: Baby, ecole: GraduationCap, cadeau: Gift, carburant: Fuel, especes: Banknote, etiquette: Tag,
-  balance: Scale, monte: ArrowUp, descend: ArrowDown, echange: ArrowLeftRight, pousse: Sprout, pret: Handshake,
+  balance: Scale, monte: ArrowUp, descend: ArrowDown, echange: ArrowLeftRight, pousse: Sprout, pret: Handshake, coeur: Heart, bulle: MessageCircle, ecran: Tv, reporter: CalendarClock,
   epargne: PiggyBank, dette: Landmark, pieces: Coins, don: HandHeart, repeter: Repeat, flamme: Flame, appel: Phone, heure: Clock, lire: Play, pause: Pause, precedent: SkipBack, suivant: SkipForward, volume: Volume2, casque: Headphones, options: EllipsisVertical, etude: GraduationCap, lieu: MapPin, modifier: Pencil, importer: Upload, telecharger: Download, agrandir: ZoomIn, reduire: ZoomOut, bibliotheque: Library, personne: UserRound, parchemin: ScrollText, suite: Ellipsis, pleinEcran: Maximize, finPleinEcran: Minimize,
 } satisfies Record<string, LucideIcon>;
 

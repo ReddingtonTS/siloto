@@ -9,13 +9,13 @@ export type Autorisation = NotificationPermission | 'absente';
 /** Sur iPhone et iPad, les notifications n'existent qu'une fois Siloto ajouté à l'écran d'accueil. */
 export const autorisation = (): Autorisation => ('Notification' in window && 'serviceWorker' in navigator ? Notification.permission : 'absente');
 
-/** Affiche une notification sur cet appareil. Aucun serveur : Siloto doit être ouvert. Faux si elle n'a pas pu partir. */
-export async function notifier(texte: string, etiquette: string): Promise<boolean> {
+/** Affiche une notification sur cet appareil, qui ouvre `adresse`. Aucun serveur : Siloto doit être ouvert. Faux si elle n'a pas pu partir. */
+export async function notifier(texte: string, etiquette: string, adresse = 'religion/jeunes'): Promise<boolean> {
   if (autorisation() !== 'granted') return false;
   try {
     const sw = await navigator.serviceWorker.getRegistration();
     if (!sw?.active) return false;
-    await sw.showNotification('Siloto', { body: texte, tag: etiquette, lang: 'fr', icon: `${import.meta.env.BASE_URL}icone-192.png` });
+    await sw.showNotification('Siloto', { body: texte, tag: etiquette, lang: 'fr', data: { adresse }, icon: `${import.meta.env.BASE_URL}icone-192.png` });
     return true;
   } catch {
     return false;

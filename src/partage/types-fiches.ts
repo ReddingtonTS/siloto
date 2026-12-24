@@ -237,17 +237,29 @@ export const UNITES = ['km', 'minutes', 'heures', 'séances', 'répétitions', '
 
 // Famille et foyer
 const proche = z.strictObject({ nom: titre, lien: court, frequenceJours: z.number().int().min(1).max(730).nullable().optional(), anniversaire: jourLibre, note: long, creeLe: cree });
-const echange = z.strictObject({ procheId: z.uuid(), jour, genre: z.enum(['appel', 'message', 'visite', 'autre']), note: long, creeLe: cree });
+/** Un contact noté. `genreNom` : ce qui a été fait, en toutes lettres, pour un type choisi librement. `evenementId` et `prevuLe` : le rappel, et la date prévue, d'où vient ce contact. */
+export const CONTACTS = ['appel', 'message', 'visite', 'autre'] as const;
+const echange = z.strictObject({ procheId: z.uuid(), jour, genre: z.enum(CONTACTS), genreNom: z.string().max(100).nullable().optional(), note: long, evenementId: reference, prevuLe: jourLibre, creeLe: cree });
 const evenement = z.strictObject({
   titre, jour, heure: z.iso.time({ precision: -1 }).nullable().optional(), genre: z.enum(['personnel', 'rendezVous', 'famille', 'couple', 'foyer', 'sport', 'coran', 'priere']),
   repetition: z.enum(['jamais', 'jour', 'semaine', 'mois', 'an']), lieu: court, note: long, rappelMinutes: z.number().int().min(0).max(40320).nullable().optional(), creeLe: cree,
   /** Ce qui est visé ce jour-là, dans l'unité choisie. Absent : l'activité est faite ou ne l'est pas. */
   quantite: z.number().positive().max(100_000).nullable().optional(), unite: z.enum(UNITES).nullable().optional(),
   sport: z.enum(SPORTS).nullable().optional(), objectifId: reference,
+  /** Intervalle entre deux dates, dans l'unité de `repetition` : 15 avec `jour` veut dire tous les quinze jours. Absent : 1. */
+  tousLes: z.number().int().min(1).max(365).nullable().optional(),
+  /** Dates d'une répétition reportées une par une. Le reste de la répétition ne bouge pas. */
+  reports: z.array(z.strictObject({ jour, vers: jour })).max(500).nullable().optional(),
+  /** Rappel désactivé : il reste enregistré, sans date ni notification. */
+  pause: z.boolean().nullable().optional(),
+  /** Famille : les personnes concernées, choisies parmi les proches. */
+  procheIds: z.array(z.uuid()).max(100).nullable().optional(),
+  /** Famille : rappel de prise de nouvelles. `contactNom` et `contactFait` : type personnalisé, et ce qui sera noté une fois fait. */
+  contact: z.enum(CONTACTS).nullable().optional(), contactNom: z.string().max(100).nullable().optional(), contactFait: z.string().max(100).nullable().optional(),
 });
 /** Avancée d'une activité prévue, un jour donné. Le sport et la lecture n'en ont pas : ils se déduisent de ce qui est noté dans leur espace. */
 const suivi = z.strictObject({ evenementId: z.uuid(), jour, quantite: z.number().min(0).max(100_000).nullable().optional(), fait: z.boolean().optional() });
-const tache = z.strictObject({ titre, faite: z.boolean().optional(), jour: jourLibre, creeLe: cree });
+const tache = z.strictObject({ titre, faite: z.boolean().optional(), jour: jourLibre, note: long, creeLe: cree });
 
 // Projets et objectifs
 const projet = z.strictObject({ nom: titre, description: long, objectif: long, statut: z.enum(['actif', 'pause', 'termine']), debut: jourLibre, fin: jourLibre, budgetCentimes: montant.nullable().optional(), lien: lienWeb.nullable().optional(), creeLe: cree });

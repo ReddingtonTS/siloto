@@ -61,7 +61,8 @@ export class BaseLocale extends Dexie {
   meta!: Table<{ cle: string; valeur: unknown }, string>;
 
   constructor(nom = 'siloto', protegee = PROTEGEE) {
-    super(nom);
+    // Sans le cache de lecture de Dexie : une page ouverte juste après une saisie y retrouvait parfois l'ancienne valeur, et la gardait.
+    super(nom, { cache: 'disabled' });
     this.version(1).stores({ fiches: 'id, type', file: '++ordre, ficheId, opId', conflits: 'id, ficheId', meta: 'cle' });
     this.version(2).stores({ fichiers: 'id' });
     this.version(3).stores({ ouvrages: 'cle' });

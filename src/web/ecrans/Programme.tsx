@@ -4,6 +4,7 @@ import { idReglement } from '../../partage/finances.ts';
 import { avancement, programme, type Etat, type Prevu } from '../../partage/programme.ts';
 import { Boite, ErreurSaisie, nombre, useEnvoi } from '../composants.tsx';
 import { changer } from '../etat.ts';
+import { marquer } from '../famille.ts';
 import { Icone, type NomIcone } from '../icones.tsx';
 import { iconeDe } from '../modules.ts';
 import { ICONES_SPORT } from './Sport.tsx';
@@ -12,8 +13,9 @@ const ETATS: Record<Etat, string> = { aFaire: 'À faire', enCours: 'En cours', r
 const GENRES: Partial<Record<string, NomIcone>> = { sport: 'course', coran: 'livre', priere: 'dome', famille: 'proches', couple: 'proches', foyer: 'accueil', rendezVous: 'heure' };
 const icone = (p: Prevu): NomIcone => (p.sport ? ICONES_SPORT[p.sport] : p.genre ? GENRES[p.genre] ?? 'calendrier' : iconeDe(p));
 
-/** Enregistre au bon endroit : l'habitude, la tâche ou l'étape garde sa propre coche, l'événement a un suivi par jour. */
+/** Enregistre au bon endroit : l'habitude, la tâche ou l'étape garde sa propre coche, l'événement a un suivi par jour, et une prise de nouvelles rejoint aussi l'historique du proche. */
 function noter(p: Prevu, jour: string, fait: boolean, quantite?: number | null) {
+  if (p.contact) return marquer(p.id, p.contact, jour, fait);
   if (p.type === 'habitude') return changer('pointage', idReglement(p.id, jour), () => ({ habitudeId: p.id, jour, fait }));
   if (p.type === 'evenement') return changer('suivi', idReglement(p.id, jour), () => ({ evenementId: p.id, jour, fait, quantite: quantite ?? null }));
   return changer(p.type, p.id, () => ({ faite: fait }));

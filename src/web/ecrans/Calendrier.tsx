@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NOMS_EVENEMENT, versIcs, type Ligne } from '../../partage/agenda.ts';
+import { estFamille } from '../../partage/famille.ts';
 import { decalerMois } from '../../partage/finances.ts';
 import { CATEGORIES, habitudesSemaine, montants, NOMS_CATEGORIE, planning, quotidien, regrouper, type Categorie, type Element, type Entree } from '../../partage/planning.ts';
 import { dateDe, dateHegirienne, decaler, jourDe, lundi } from '../../partage/salat.ts';
@@ -11,6 +12,7 @@ import { jourLong, useEditeur, Vide, type Champ, type Edition } from '../formula
 import { Icone, type NomIcone } from '../icones.tsx';
 import { iconeDe, moduleDe } from '../modules.ts';
 import { remettre } from '../sans-compte/sauvegarde.ts';
+import { ICONES_CONTACT, useFamille } from './famille/boites.tsx';
 import { Habitudes, pointer } from './Habitudes.tsx';
 import { useReglagePriere } from './Salat.tsx';
 import { useBarreDuBas } from './sport/commun.tsx';
@@ -33,7 +35,7 @@ export function LigneAgenda({ l, ouvrir, date = false }: { l: Ligne; ouvrir?: ((
 const ICONES: Record<Categorie, NomIcone> = { personnel: 'personne', religion: 'mosquee', sport: 'course', famille: 'proches', finances: 'finances' };
 const PROPRES: Partial<Record<string, NomIcone>> = { proche: 'gateau', echange: 'proches', tache: 'accueil', projet: 'couches', etape: 'couches', document: 'papier', rappelJeune: 'lune' };
 const PAR_GENRE: Partial<Record<Evenement['genre'], NomIcone>> = { rendezVous: 'heure', coran: 'livre', foyer: 'accueil' };
-const iconeElement = (x: Element): NomIcone => PROPRES[x.type] ?? (x.evenement ? (x.evenement.sport ? ICONES_SPORT[x.evenement.sport] : PAR_GENRE[x.evenement.genre]) : x.recurrent && x.recurrent.genre !== 'revenu' ? 'facture' : undefined) ?? ICONES[x.categorie];
+const iconeElement = (x: Element): NomIcone => PROPRES[x.type] ?? (x.evenement ? (x.evenement.contact ? ICONES_CONTACT[x.evenement.contact] : x.evenement.sport ? ICONES_SPORT[x.evenement.sport] : PAR_GENRE[x.evenement.genre]) : x.recurrent && x.recurrent.genre !== 'revenu' ? 'facture' : undefined) ?? ICONES[x.categorie];
 const FREQUENCES: Record<Recurrent['frequence'], string> = { hebdomadaire: 'Chaque semaine', mensuel: 'Chaque mois', bimestriel: 'Tous les deux mois', trimestriel: 'Tous les trois mois', semestriel: 'Tous les six mois', annuel: 'Chaque année', unique: 'Une seule fois' };
 const dire = (h: string) => h.replace(':', ' h ');
 const mots = (l: (string | false | null | undefined)[]) => l.filter(Boolean).join(' · ');
@@ -81,7 +83,7 @@ export function Calendrier({ partie }: { partie: string | undefined }) {
   const toutes = useToutes(), maintenant = useMaintenant(), { reglage } = useReglagePriere();
   const pret = !!toutes, aujourdhui = jourDe(maintenant), demande = partie === 'moment' ? 'famille' : partie === 'nouveau' ? 'personnel' : undefined;
   const [jour, setJour] = useState(aujourdhui), [mois, setMois] = useState(aujourdhui.slice(0, 7)), [filtre, setFiltre] = useState<Categorie | null>(null), [detail, setDetail] = useState<Entree | null>(null), [portee, setPortee] = useState(3);
-  const { rendu, ouvrir } = useEditeur();
+  const { rendu, ouvrir } = useEditeur(), famille = useFamille();
   useBarreDuBas();
   useEffect(() => {
     if (!demande || !pret) return;
@@ -99,11 +101,11 @@ export function Calendrier({ partie }: { partie: string | undefined }) {
   const modifier = (id: string, e: Evenement): Edition => ({ type: 'evenement', titre: e.titre, champs: champs(e.jour), fiche: { id, champs: e }, avant: <>
     {e.repetition !== 'jamais' && <p className="discret">Cet événement se répète : une modification ou une suppression vaut pour toutes ses dates.</p>}
     <button type="button" className="bouton" onClick={() => void remettre('rappel-siloto.ics', versIcs(id, e, new Date()), 'text/calendar').catch(() => {})}><Icone nom="calendrier" />Ajouter à l'agenda du téléphone</button><p className="discret">Le fichier reprend la dernière version enregistrée. Ouvert par votre agenda, il y ajoute l'événement et son rappel.</p></> });
-  const ouvrirLigne = (e: Entree) => { const x = e.elements[0]!; if (x.evenement) ouvrir(modifier(x.id, x.evenement)); else setDetail(e); };
+  const ouvrirLigne = (e: Entree) => { const x = e.elements[0]!; if (x.evenement && estFamille(x.evenement)) famille.ouvrir({ quoi: 'evenement', id: x.id, jour: x.jour }); else if (x.evenement) ouvrir(modifier(x.id, x.evenement)); else setDetail(e); };
   const allerAu = (m: string) => { setMois(m); setJour(m === aujourdhui.slice(0, 7) ? aujourdhui : `${m}-01`); };
   const duJour = regrouper(duMois.filter((x) => x.jour === jour)), habitudes = habitudesSemaine(toutes, aujourdhui), prochains = suite.slice(0, 5);
   const rienAVenir = <Vide>{filtre ? `Rien de prévu dans « ${NOMS_CATEGORIE[filtre]} » sur les douze prochains mois.` : 'Rien à venir. Les échéances de vos autres espaces apparaîtront aussi ici.'}</Vide>;
-  const boites = <>{rendu}{detail && <Detail e={detail} fermer={() => setDetail(null)} />}</>;
+  const boites = <>{rendu}{famille.rendu}{detail && <Detail e={detail} fermer={() => setDetail(null)} />}</>;
   const retour = (titre: string) => <header className="entete-h"><a href="#/calendrier" aria-label="Revenir au Planning"><Icone nom="avant" taille={26} /></a><h1>{titre}</h1></header>;
 
   if (partie === 'habitudes') return <main className="page page-sport page-planning">{retour('Mes habitudes')}<Habitudes /></main>;

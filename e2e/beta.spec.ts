@@ -18,19 +18,23 @@ test('famille, projets, calendrier et recherche', async ({ browser }) => {
     await boite(page).getByLabel('Me le rappeler').fill('7');
     await boite(page).getByLabel('Date de naissance').fill(`1990${jour(3).slice(4)}`);
     await enregistrer(page);
-    const sacha = page.getByRole('article', { name: 'Sacha' });
-    await sacha.getByRole('button', { name: 'Noter un échange' }).click();
-    await boite(page).getByLabel('Date').fill(jour(-10));
-    await enregistrer(page);
-    await expect(sacha).toContainText('prendre des nouvelles');
+    const sacha = region(page, 'Proches').getByRole('listitem', { name: 'Sacha' });
+    await sacha.getByRole('link').click();
+    const noter = async (n: number) => { await page.getByRole('button', { name: 'Noter un contact' }).click(); await boite(page).getByLabel('Date').fill(jour(n)); await enregistrer(page); await expect(boite(page)).toHaveCount(0); };
+    await noter(-10);
+    await page.goto('./#/famille');
+    await expect(sacha).toContainText('Peut-être prendre des nouvelles');
+    await expect(sacha).toContainText('Anniversaire dans 3 jours');
     await photo(page, 'b1-famille');
-    await sacha.getByRole('button', { name: 'Noter un échange' }).click();
-    await enregistrer(page);
-    await expect(sacha).not.toContainText('prendre des nouvelles');
+    await sacha.getByRole('link').click();
+    await noter(0);
+    await page.goto('./#/famille');
+    await expect(sacha).toContainText('Contact à jour');
     await region(page, 'Foyer').getByRole('button', { name: 'Ajouter' }).click();
     await boite(page).getByLabel('À faire').fill('Changer une ampoule');
     await enregistrer(page);
     await page.getByRole('checkbox', { name: 'Changer une ampoule' }).evaluate((b: HTMLElement) => { b.click(); b.click(); b.click(); });
+    await region(page, 'Foyer').getByText('Terminées (1)').click();
     await expect(page.getByRole('checkbox', { name: 'Changer une ampoule' })).toBeChecked();
   });
 
@@ -53,11 +57,13 @@ test('famille, projets, calendrier et recherche', async ({ browser }) => {
 
   await test.step('calendrier et agenda du téléphone', async () => {
     await aller(page, 'Famille');
-    await page.getByRole('link', { name: 'Prévoir un moment' }).click();
-    await boite(page).getByLabel('Titre').fill('Pique-nique');
+    await page.getByRole('button', { name: 'Prévoir un moment' }).click();
+    await boite(page).getByLabel('Nom du moment').fill('Pique-nique');
     await boite(page).getByRole('textbox', { name: 'Heure' }).fill('12:30');
-    await boite(page).getByLabel('Rappel').selectOption({ label: 'Une heure avant' });
+    await boite(page).getByLabel('Me prévenir').selectOption({ label: 'Une heure avant' });
     await enregistrer(page);
+    await expect(boite(page)).toHaveCount(0);
+    await aller(page, 'Planning');
     const choisi = region(page, 'Jour choisi');
     await expect(choisi).toContainText('Famille · Moment en famille');
     await expect(choisi).toContainText('12 h 30');
@@ -80,7 +86,7 @@ test('famille, projets, calendrier et recherche', async ({ browser }) => {
   await test.step('recherche et corbeille', async () => {
     await region(page, 'Jour choisi').getByRole('button', { name: 'Pique-nique' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Supprimer' }).click();
-    await expect(page.getByText('Élément supprimé')).toBeVisible();
+    await expect(page.getByText('Moment supprimé')).toBeVisible();
     await aller(page, 'Recherche');
     await page.getByLabel('Rechercher partout').fill('potager');
     await expect(page.getByRole('list', { name: 'Résultats' }).getByRole('listitem')).toHaveCount(3);

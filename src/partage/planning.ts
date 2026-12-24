@@ -60,7 +60,7 @@ export function montants(l: Element[]): { total: number | null; inconnus: number
 }
 
 /** Ce qui revient chaque jour noierait les listes : il se voit en touchant une date. */
-export const quotidien = (x: Element) => x.evenement?.repetition === 'jour';
+export const quotidien = (x: Element) => x.evenement?.repetition === 'jour' && (x.evenement.tousLes ?? 1) === 1;
 
 export interface Semaine { id: string; nom: string; fait: boolean; fois: number; sur: number; jour: string }
 /** Les habitudes de la semaine en cours, lues dans les pointages qui alimentent aussi l'accueil. Un jour compte une fois. */

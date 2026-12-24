@@ -1,4 +1,4 @@
-import { agenda, de, NOMS_EVENEMENT, quantite, tombe, type Toutes } from './agenda.ts';
+import { agenda, de, nomEvenement, quantite, tombe, type Toutes } from './agenda.ts';
 import { rang } from './coran.ts';
 import { aSuivre, echeances } from './finances.ts';
 import { confirmees, pagesCoran } from './lecture-coran.ts';
@@ -14,6 +14,8 @@ export interface Prevu {
   etat: Etat | null;
   /** `module` : l'état vient d'une sortie ou d'une lecture notée ailleurs, il ne se saisit donc pas ici. */
   source: 'module' | 'main' | null;
+  /** Rappel de prise de nouvelles, dans Famille. */
+  contact?: Evenement;
 }
 
 const MESURES_SPORT: Partial<Record<Unite, (a: Activite) => number | null | undefined>> = {
@@ -90,8 +92,8 @@ export function programme(t: Toutes, jour: string): Prevu[] {
     const m = mesures.get(id), s = suivis.get(id), fait = m ? m.fait : s?.quantite ?? null;
     return {
       id, type: 'evenement', genre: e.genre, sport: e.sport ?? null, titre: e.titre, heure: e.heure ?? null, page: { sport: 'sport', coran: 'lire', priere: 'salat' }[e.genre as string] ?? 'calendrier',
-      detail: [e.quantite == null ? NOMS_EVENEMENT[e.genre] : '', e.lieu].filter(Boolean).join(', '),
-      vise: e.quantite == null ? null : { quantite: e.quantite, unite: e.unite ?? null }, fait, source: m ? 'module' : 'main', etat: m ? m.etat : s?.fait ? 'realise' : etatDe(e.quantite, fait, !!fait),
+      detail: [e.quantite == null ? nomEvenement(e) : '', e.lieu].filter(Boolean).join(', '),
+      vise: e.quantite == null ? null : { quantite: e.quantite, unite: e.unite ?? null }, fait, source: m ? 'module' : 'main', etat: m ? m.etat : s?.fait ? 'realise' : etatDe(e.quantite, fait, !!fait), ...(e.contact && { contact: e }),
     };
   });
   const simple = (type: TypeFiche, id: string, titre: string, detail: string, page: string, etat: Etat | null, source: Prevu['source']) => r.push({ id, type, titre, detail, page, etat, source, heure: null, vise: null, fait: null });
