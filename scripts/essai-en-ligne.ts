@@ -7,9 +7,9 @@ import { join } from 'node:path';
 /**
  * Met la version protégée à une adresse d'essai. Sans compte ouvert, y déroule tout le parcours avec des données fictives, puis vide ses accès.
  * Si un compte existe déjà, met seulement l'application à jour : aucun compte, clé, code ni session n'est touché.
- * Tout porte le nom « siloto-essai » : ni le site actuel, ni une future version définitive ne sont touchés.
+ * Tout porte le nom « siloto-essai », ou « siloto » avec VERSION=definitive : l'un ne touche jamais l'autre, ni le site actuel.
  */
-const NOM = 'siloto-essai', CONFIG = 'wrangler.essai.json', APERCU = process.argv.includes('--apercu');
+const NOM = process.env.VERSION === 'definitive' ? 'siloto' : 'siloto-essai', CONFIG = 'wrangler.essai.json', APERCU = process.argv.includes('--apercu');
 
 const arreter = (m: string): never => { console.error(`::error::${m}`); process.exit(1); };
 
@@ -93,10 +93,10 @@ try {
     // Les sessions peuvent bouger pendant l'envoi : une personne se connecte, une autre expire.
     if (apres.comptes !== avant.comptes || apres.cles < avant.cles || apres.codes < avant.codes || !etat.installe) arreter('Les accès ont changé pendant la mise à jour.');
     for (const c of ['/index.html', '/sw.js', '/verrou-sw.js']) if ((await lire(c)).status !== 401) arreter(`« ${c} » devrait être refusé à une personne inconnue.`);
-    console.log("::notice::Application d'essai mise à jour. Les comptes, clés et codes existants sont conservés.");
+    console.log("::notice::Application mise à jour. Les comptes, clés et codes existants sont conservés.");
   } else {
     try { lancer(['playwright', 'test', '-c', 'playwright.protegee.config.ts', '--trace', 'off'], { ADRESSE: origine }); } finally { vider(); }
-    console.log("::notice::Le parcours complet a réussi à l'adresse d'essai. Son adresse se lit dans Cloudflare, page Workers, « siloto-essai ».");
+    console.log(`::notice::Le parcours complet a réussi en ligne. Son adresse se lit dans Cloudflare, page Workers, « ${NOM} ».`);
   }
 } finally {
   rmSync(dossier, { recursive: true });

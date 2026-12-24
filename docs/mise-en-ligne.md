@@ -19,6 +19,10 @@ GitHub, onglet Actions, « Publier Siloto », « Run workflow ». Les fichiers d
 
 Contrôle sans compte ni envoi : `npm run build:protegee && npx tsx scripts/essai-en-ligne.ts --apercu`.
 
+### Version définitive
+
+Envoyer la branche `version-definitive` crée de la même façon `siloto`, avec sa propre base : l'essai, ses comptes et ses données fictives n'y passent pas. Le premier envoi déroule le parcours complet puis vide la base : n'y créer le compte qu'une fois l'envoi terminé. Ensuite, chaque envoi met seulement l'application à jour. Avec l'accord de la personne propriétaire seulement.
+
 ### Passer de la version actuelle à la version protégée
 
 1. Sur chaque appareil, dans la version actuelle : Réglages, « Faire une copie ». Ranger le fichier hors de l'appareil.

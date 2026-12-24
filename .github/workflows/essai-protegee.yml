@@ -1,11 +1,13 @@
-name: Essai en ligne de la version protégée
-# Seulement quand la branche « essai-en-ligne » est envoyée. Elle n'existe pas tant que la personne propriétaire n'a pas donné son accord.
+name: Version protégée en ligne
+# Seulement quand la branche « essai-en-ligne » ou « version-definitive » est envoyée, chacune sur accord de la personne propriétaire.
 on:
   push:
-    branches: [essai-en-ligne]
+    branches: [essai-en-ligne, version-definitive]
 permissions:
   contents: read
-concurrency: essai-en-ligne
+concurrency: ${{ github.ref_name }}
+env:
+  VERSION: ${{ github.ref_name == 'version-definitive' && 'definitive' || 'essai' }}
 jobs:
   essayer:
     runs-on: ubuntu-24.04
