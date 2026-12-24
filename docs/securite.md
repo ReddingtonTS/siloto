@@ -39,26 +39,46 @@ La même application, les données restant sur l'appareil, avec deux barrières.
 - Aucun fichier de l'application n'est remis sans session. Seuls la page de connexion, le manifeste et les icônes sont publics (`estPublic`). Cela dépend de `run_worker_first: true` dans `wrangler.protegee.jsonc` : ne jamais le retirer.
 - Deux comptes au maximum, limite inscrite dans la base elle-même. Le compte principal se crée avec le code d'installation. Le second demande une invitation du principal : un code à usage unique, valable deux jours. Aucune autre inscription n'existe.
 - Chaque compte ne voit et ne modifie que ses clés, ses codes et ses appareils. Le principal peut retirer l'accès du second, sans rien voir de lui, sauf que son compte existe.
-- Connexion par clé d'accès, avec dix codes de secours par compte. Mêmes règles que ci-dessus : preuve de moins de dix minutes, session de 90 jours révocable. Supprimer une clé ferme les sessions qu'elle a ouvertes.
+- Connexion par mot de passe, avec dix codes de secours par compte. Une clé d'accès peut s'y ajouter, sans être nécessaire. Le mot de passe ne part jamais : le navigateur en calcule une preuve (PBKDF2-SHA-256, 600 000 tours, sel propre à l'installation), et la base ne garde que l'empreinte de cette preuve. Un même mot de passe ne peut pas servir aux deux comptes.
+- Mêmes règles que ci-dessus : preuve de moins de dix minutes pour les actions sensibles, session de 90 jours révocable. Chaque ouverture avec du réseau fait repartir ces 90 jours. Supprimer une clé d'accès ferme les sessions qu'elle a ouvertes.
 - Dix échecs depuis une même provenance bloquent tout essai pendant le quart d'heure en cours, même avec un bon code. Les codes de secours et d'invitation ont environ 99 bits : ce blocage limite le bruit, il n'est pas ce qui les protège. Des essais venus de nombreuses adresses ne sont pas bloqués ensemble.
-- L'hébergement sert seulement à distribuer l'application, après avoir reconnu la personne. La base D1 ne contient aucune fiche, aucune sauvegarde et aucun prénom : un numéro de compte tiré au hasard, les clés publiques, des empreintes de codes et de cookies, le type des appareils (« Chrome sur Android ») et les dates de connexion. Le journal est effacé après 90 jours. `tests/porte.test.ts` fige la liste des colonnes.
+- L'hébergement sert seulement à distribuer l'application, après avoir reconnu la personne. La base D1 ne contient aucune fiche, aucune sauvegarde et aucun prénom : un numéro de compte tiré au hasard, l'empreinte de la preuve du mot de passe et son sel, les clés publiques, des empreintes de codes et de cookies, le type des appareils (« Chrome sur Android ») et les dates de connexion. Le journal est effacé après 90 jours. `tests/porte.test.ts` fige la liste des colonnes.
 - Aucune adresse ne reçoit ni ne rend une fiche. `e2e/protegee.spec.ts` contrôle chaque demande du navigateur, adresse comprise.
 - Comme tout hébergeur, Cloudflare voit l'adresse IP, le navigateur et les fichiers demandés. Une page du Coran pas encore gardée se demande par son numéro : « Tout garder », dans les Réglages, évite aussi cela.
 - Un laissez-passer signé évite de relire la base pour chaque fichier. Après une déconnexion à distance, les fichiers de l'application restent donc accessibles dix minutes au plus. Ils ne contiennent aucune donnée.
 
-**Ce que prouve l'empreinte.** La clé d'accès est une authentification à distance : l'appareil signe un défi unique, et le serveur vérifie cette signature, l'adresse du site et la vérification de la personne. L'empreinte, le visage ou le code servent à l'appareil pour autoriser cette signature et ne le quittent jamais. Le verrou ci-dessous est différent : c'est une protection locale, par une phrase, que le serveur ne connaît pas.
+**Ce que prouve l'empreinte.** La clé d'accès, facultative, est une authentification à distance : l'appareil signe un défi unique, et le serveur vérifie cette signature, l'adresse du site et la vérification de la personne. L'empreinte, le visage ou le code servent à l'appareil pour autoriser cette signature et ne le quittent jamais. Le verrou ci-dessous est différent : c'est une protection locale. L'application Android ne demande aucune empreinte : la clé rangée dans le téléphone n'est pas une authentification à distance.
 
 **Le verrou**, sur l'appareil (`src/web/verrou`) :
 
-- Chaque ligne de la base est chiffrée (XChaCha20-Poly1305) avec une clé tirée au hasard, elle-même chiffrée par la phrase de l'appareil (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). Une ligne ne peut être ni modifiée ni échangée avec une autre.
+- Chaque ligne de la base est chiffrée (XChaCha20-Poly1305) avec une clé tirée au hasard, elle-même chiffrée par le mot de passe (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). Une ligne ne peut être ni modifiée ni échangée avec une autre.
 - Restent lisibles : les identifiants, le type de chaque fiche, leur nombre, et le numéro aléatoire du compte. Le thème choisi et les pages du Coran gardées hors ligne ne sont pas chiffrés.
-- La phrase est demandée à chaque ouverture, même hors ligne, mais pas après un simple rafraîchissement. La clé passe alors par la mémoire du service worker, jamais par le disque : elle est rendue une seule fois, au même onglet, et oubliée après quinze secondes. La connexion, elle, est vérifiée à chaque fois. Contrepartie : pendant ces quinze secondes, la clé reste en mémoire même si l'onglet vient d'être fermé. Un verrouillage ou une déconnexion ne confie rien. Siloto se verrouille après 15 minutes en arrière-plan ou 30 minutes sans geste, sauf pendant une récitation.
-- La phrase n'est enregistrée nulle part. Oubliée, elle oblige à effacer l'appareil puis à reprendre une copie.
-- Avec du réseau, un appareil déconnecté à distance revient à la page de connexion. Sans réseau, seule la phrase le protège.
-- Il n'y a pas de limite au nombre d'essais de la phrase : quelqu'un qui aurait copié la base pourrait en essayer ailleurs. La longueur de la phrase et les 600 000 tours sont la seule protection.
-- Un navigateur ne garde qu'un jeu de données. Si l'autre compte s'y connecte, Siloto le signale et exige toujours la phrase d'origine. Pour partager un ordinateur, utiliser deux profils du navigateur.
-- Retirer un compte ou un appareil n'efface pas ses données locales et n'empêche pas de les ouvrir hors ligne avec la phrase.
+- Le mot de passe est saisi une fois par appareil, à la connexion. Il ouvre aussi les données, avec un calcul et un sel différents de la preuve envoyée. Il n'est enregistré nulle part. Changer le mot de passe ne change ni la clé ni les données. Oublié, il oblige à entrer avec un code de secours, à effacer l'appareil, puis à reprendre une copie.
+- Ensuite, l'appareil « reste ouvert » : il garde la clé des données, toujours chiffrée par un secret que son système protège (voir le tableau). « Verrouiller maintenant », « Se déconnecter », une déconnexion à distance vue avec du réseau et l'effacement oublient cette clé. Un réglage permet de saisir le mot de passe à chaque ouverture ; Siloto se verrouille alors après 15 minutes en arrière-plan ou 30 minutes sans geste, sauf pendant une récitation.
+- Quand rien n'est gardé, un simple rafraîchissement ne redemande rien : la clé passe par la mémoire du service worker, jamais par le disque. Elle est rendue une seule fois, au même onglet, et oubliée après quinze secondes.
+
+| Appareil | Où est la clé qui protège celle des données | Ouverture directe |
+| --- | --- | --- |
+| Application Android | Android Keystore : elle ne sort jamais du système sécurisé et disparaît avec l'application | Oui |
+| Safari, iPhone, iPad, Mac | Clé non exportable du navigateur, qu'il chiffre avec le trousseau d'Apple (lu dans le code de WebKit) | Oui |
+| Chrome et Edge sur ordinateur | Coupée en deux : une clé du navigateur, et un cookie que Windows ou macOS chiffre | Oui |
+| Chrome sur Android, Firefox, autres | Aucune : la clé serait lisible sur le disque | Non, mot de passe à chaque ouverture |
+
+- Le cookie du troisième cas part aussi vers le serveur avec chaque demande. Seule, cette moitié n'ouvre rien : l'autre et les données ne quittent pas l'appareil. Le serveur ne la lit pas et ne l'enregistre pas.
+- Un appareil qui reste ouvert est protégé par son propre verrouillage. Qui le tient déverrouillé peut lire Siloto. Sur ordinateur, un logiciel lancé dans la même session peut aussi obtenir la clé.
+- iPhone et iPad peuvent effacer les données d'un site jamais installé sur l'écran d'accueil et resté sept jours sans visite dans Safari : installer Siloto sur l'écran d'accueil, et faire des copies.
+- Avec du réseau, un appareil déconnecté à distance revient à la page de connexion. Sans réseau, il continue de s'ouvrir s'il reste ouvert : son verrouillage est alors la seule protection.
+- Il n'y a pas de limite au nombre d'essais du mot de passe sur une base copiée. Sa longueur, 15 caractères au moins, et les 600 000 tours sont la seule protection.
+- Un navigateur ne garde qu'un jeu de données. Si l'autre compte s'y connecte, Siloto le signale et exige toujours le mot de passe d'origine. Pour partager un ordinateur, utiliser deux profils du navigateur.
+- Retirer un compte ou un appareil n'efface pas ses données locales et n'empêche pas de les ouvrir hors ligne.
 - Le verrou ne protège pas un appareil déjà ouvert, ni contre un logiciel malveillant installé dessus.
+
+**L'application Android** (`android/`) :
+
+- Elle affiche Siloto à une seule adresse, en https, et n'ajoute que trois choses : la clé dans Android Keystore, l'enregistrement d'un fichier et la position approximative, demandée seulement pour les horaires de prière. Le lien entre la page et le téléphone n'existe qu'à cette adresse. Les autres liens s'ouvrent dans le navigateur.
+- La clé sert sans empreinte ni code, pour ne rien redemander. Aucune sauvegarde ni transfert par Google : un nouveau téléphone redemande le mot de passe et reprend une copie.
+- L'adresse n'est pas dans le dépôt : l'application la demande une fois.
+- `e2e/android.ts` la met à l'essai sur un téléphone simulé et cherche dans son dossier le mot de passe, les fiches et la clé en clair.
 
 ## Livre de cours, dans la version sans compte
 

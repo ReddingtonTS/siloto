@@ -12,7 +12,7 @@
 | Construction | Données | Accès |
 | --- | --- | --- |
 | `build:sans-compte`, publiée | Sur l'appareil | Libre |
-| `build:protegee` | Sur l'appareil, chiffrées | Connexion en ligne, puis phrase de l'appareil |
+| `build:protegee` | Sur l'appareil, chiffrées | Mot de passe, une fois par appareil |
 | `build`, en réserve | Sur un serveur, synchronisées | Connexion |
 
 `src/web/mode.ts` dit laquelle est construite. La version protégée reprend les écrans de la version sans compte. Le chiffrement se place sous Dexie (`verrou/chiffrement.ts`) : les modules lisent et écrivent sans le savoir. Il est fait en JavaScript, car une transaction IndexedDB se referme pendant l'attente du chiffrement du navigateur.

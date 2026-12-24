@@ -22,11 +22,15 @@ Contrôle sans compte ni envoi : `npm run build:protegee && npx tsx scripts/essa
 ### Passer de la version actuelle à la version protégée
 
 1. Sur chaque appareil, dans la version actuelle : Réglages, « Faire une copie ». Ranger le fichier hors de l'appareil.
-2. À la nouvelle adresse : se connecter, choisir la phrase de l'appareil, puis « J'ai déjà une copie ». « Vérifier sans rien changer » ouvre la copie et dit ce qu'elle contient. « Reprendre cette copie » la reprend.
+2. À la nouvelle adresse : se connecter avec le mot de passe, puis « J'ai déjà une copie ». « Vérifier sans rien changer » ouvre la copie et dit ce qu'elle contient. « Reprendre cette copie » la reprend.
 3. Comparer quelques écrans avec l'ancienne version, puis utiliser seulement la nouvelle.
 4. Garder les copies et ne pas effacer l'ancienne version : ses données restent dans le navigateur, sans changement.
 
 Retour en arrière : l'ancienne version garde ses données. Elle reprend une copie de la nouvelle seulement si celle-ci ne contient aucune saisie d'un type récent (corrections, imports bancaires, ajustements, carnet de dons, zakat) ni champ récent. Sinon elle la refuse sans rien modifier. Pour cette raison, publier d'abord la refonte de Finances sur la version sans compte rend le retour possible avec toutes les saisies.
+
+### Application Android
+
+`gradle -p android assembleDebug` compile la version de test (Java 17 ou plus, SDK Android). Envoyer la branche `essai-android` la compile sur GitHub et l'essaie sur un téléphone simulé, sans rien publier. Pour un vrai téléphone, il faut une version signée avec une clé stable et gardée hors du dépôt : sans cette même clé, Android refuse une mise à jour et oblige à désinstaller, ce qui efface les données de l'application. Cette clé reste à créer.
 
 ### Rendre le dépôt privé
 
