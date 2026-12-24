@@ -30,7 +30,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: bash e2e/android-certificat.sh ${{ runner.temp }}/certificat
-      - run: gradle -p android --no-daemon lintDebug assembleDebug
+      - run: gradle -p android --no-daemon lintDebug assembleDebug assembleRelease
       - run: npm run build:protegee
       - name: Démarrer Siloto sur cette machine
         run: |
@@ -58,6 +58,25 @@ jobs:
           tail -50 telephone.log; exit 1
       - run: node --import tsx e2e/android.ts
         env: { PARTIE: "${{ matrix.partie }}", PHOTOS: photos, CODE_INSTALLATION: installation-de-test }
+      - name: Version à installer, signée ici avec une clé jetable
+        if: matrix.partie == 1
+        run: |
+          B=$(ls -d "$ANDROID_HOME"/build-tools/36* | tail -1)
+          NUE=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          keytool -genkeypair -keystore jetable.jks -storepass jetable -alias essai -keyalg RSA -validity 60 -dname CN=Essai
+          "$B/apksigner" sign --ks jetable.jks --ks-pass pass:jetable --out essai.apk "$NUE"
+          adb wait-for-device; adb uninstall fr.siloto.app || true
+          adb install essai.apk
+          adb install -r essai.apk
+          adb shell am start -W -n fr.siloto.app/.Principale; sleep 8
+          adb shell uiautomator dump /data/local/tmp/e.xml; adb shell cat /data/local/tmp/e.xml | grep -q 'Adresse de Siloto'
+          adb exec-out screencap -p > photos/version-a-installer.png
+          "$B/aapt2" dump badging essai.apk | grep -E '^(package|minSdk|targetSdk|uses-permission|application-debuggable)' || true
+      - name: Version à signer, en texte
+        if: matrix.partie == 1 && matrix.android == 36
+        run: |
+          NUE=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          sha256sum "$NUE"; echo "APK $(base64 -w0 "$NUE")"
       - if: failure()
         run: pgrep -a qemu || echo absent; free -m; sudo dmesg | tail -n 8; for f in porte.log tls.log telephone.log; do echo "== $f"; tail -n 60 $f || true; done
       - if: always()
