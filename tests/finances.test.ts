@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { aRappeler, decalerMois, echeances, enPause, etatCoffre, etatPret, idReglement, occurrence, occurrences, prochaines, situation, type Donnees } from '../src/partage/finances.ts';
+import { aSuivre, idMensualite, reglement, totalCredits, aRappeler, decalerMois, echeances, enPause, etatCoffre, etatPret, idReglement, occurrence, occurrences, prochaines, situation, type Donnees } from '../src/partage/finances.ts';
 import { verifierFiche, type Mouvement, type Recurrent } from '../src/partage/types-fiches.ts';
 
 const M = '2026-12';
@@ -114,4 +114,20 @@ it('virement interne, remboursement reçu et autre compte gardent leur sens', ()
 it('supprimer une opération la retire de tous les totaux', () => {
   const m = [mv(1, 'depense', 10, '2026-12-03'), mv(2, 'depense', 5, '2026-12-04')];
   expect([situation({ ...vide, mouvements: m }, M).depense, situation({ ...vide, mouvements: m.slice(1) }, M).depense, situation({ ...vide, mouvements: [] }, M).depense]).toEqual([1_500, 500, null]);
+});
+
+it('crédits : mensualité, dernier paiement et échéances arrêtées', () => {
+  const creeLe = '2026-01-01T00:00:00Z', credit = { id: id(70), champs: { nom: 'Voiture', genre: 'dette' as const, departCentimes: 70_000, creeLe } }, cle = idMensualite(credit.id);
+  expect(idMensualite(cle)).toBe(credit.id);
+  expect(cle).toMatch(/^[0-9a-f]{8}-/);
+  const r = [{ id: cle, champs: { nom: 'Voiture', genre: 'charge' as const, montantCentimes: 35_000, debut: '2026-01-15', frequence: 'mensuel' as const, creeLe } }];
+  expect(reglement(r[0]!, [credit], [])).toEqual({ sens: 'remboursement', enveloppeId: null, coffreId: credit.id });
+  expect(reglement(r[0]!, [], []).sens).toBe('depense');
+  const paye = (n: number, jour: string) => ({ id: id(n), champs: { sens: 'remboursement' as const, montantCentimes: 35_000, jour, coffreId: credit.id, recurrentId: cle, echeance: jour, creeLe } });
+  const un = [paye(1, '2026-01-15')], deux = [...un, paye(2, '2026-02-15')];
+  expect(totalCredits([credit], r, un)).toMatchObject({ nombre: 1, montant: 35_000, mensuel: 35_000 });
+  expect(echeances(aSuivre(r, [credit], un), un, '2026-03')).toHaveLength(1);
+  expect(totalCredits([credit], r, deux)).toMatchObject({ nombre: 0, montant: 0, mensuel: 0 });
+  expect(echeances(aSuivre(r, [credit], deux), deux, '2026-03')).toHaveLength(0);
+  expect(echeances(aSuivre(r, [credit], deux), deux, '2026-02')[0]?.reglee).toBeDefined();
 });

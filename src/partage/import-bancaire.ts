@@ -1,5 +1,5 @@
 import { budgetDe, plat, SUGGESTIONS } from './categories.ts';
-import { effet, entre, idReglement, prochainesAutour, type Echeance } from './finances.ts';
+import { effet, entre, idReglement, prochainesAutour, reglement, type Echeance } from './finances.ts';
 import { resteARembourser } from './remboursements.ts';
 import type { Champs, Coffre, Enveloppe, Mouvement, Recurrent, TypeFiche } from './types-fiches.ts';
 
@@ -294,7 +294,7 @@ export function tropRembourses(l: Proposition[], mouvements: A<Mouvement>[]): Se
 
 export interface Ecriture { type: TypeFiche; id: string; champs: Champs }
 /** Les fiches à écrire, sans rien écrire. Une opération reliée garde tout ce qui avait été noté : seule la ligne de la banque s'y ajoute. */
-export function preparer(propositions: Proposition[], rejets: Rejet[], i: { importId: string; nomFichier: string; compte: string; horsSolde: boolean; le: string; enveloppes?: A<Enveloppe>[] }, nouvelId: () => string = () => crypto.randomUUID()): Ecriture[] {
+export function preparer(propositions: Proposition[], rejets: Rejet[], i: { importId: string; nomFichier: string; compte: string; horsSolde: boolean; le: string; enveloppes?: A<Enveloppe>[]; coffres?: A<Coffre>[] }, nouvelId: () => string = () => crypto.randomUUID()): Ecriture[] {
   const fiches: Ecriture[] = [], compte = { ajoutees: 0, reliees: 0, dejaLa: 0 }, nonRetenues = rejets.map((r) => ({ texte: r.texte.slice(0, 1000), raison: r.raison })), jours = propositions.map((p) => p.ligne.jour).sort();
   for (const p of propositions) {
     const l = p.ligne, banque = { importId: i.importId, compte: i.compte, jour: l.jour, jourValeur: l.jourValeur, libelle: l.libelle, montantCentimes: l.montantCentimes, reference: l.reference };
@@ -305,7 +305,7 @@ export function preparer(propositions: Proposition[], rejets: Rejet[], i: { impo
     compte.ajoutees++;
     if (p.choix === 'echeance' && p.echeance) {
       const r = p.echeance.recurrent;
-      fiches.push({ type: 'mouvement', id: idReglement(r.id, p.echeance.jour), champs: { ...base, sens: r.champs.genre === 'revenu' ? 'revenu' : 'depense', recurrentId: r.id, echeance: p.echeance.jour, enveloppeId: r.champs.genre === 'revenu' ? null : budgetDe(r.champs.categorie, i.enveloppes ?? []) } });
+      fiches.push({ type: 'mouvement', id: idReglement(r.id, p.echeance.jour), champs: { ...base, ...reglement(r, i.coffres ?? [], i.enveloppes ?? []), recurrentId: r.id, echeance: p.echeance.jour } });
       continue;
     }
     let coffreId = p.coffreId;

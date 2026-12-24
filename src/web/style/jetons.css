@@ -80,7 +80,7 @@
 /* Finances : émeraude et champagne. Les tons disent la nature d'une opération, les séries colorent l'anneau (contrôlées pour les daltonismes, dans cet ordre). */
 .page-finances, .barre-f {
   --f-vert: #0f6b45; --f-vert-doux: #dcefd9; --f-rouge: #b03a35; --f-rouge-doux: #fbe0da; --f-or: #8f6210; --f-or-doux: #f8e9c9; --f-petrole: #1d6479; --f-petrole-doux: #d8eaef; --f-prune: #6b4a86; --f-prune-doux: #ebe1f2; --f-neutre: #55625a; --f-neutre-doux: #ece8dd;
-  --f-serie-1: #007a55; --f-serie-2: #d09a20; --f-serie-3: #1c86ad; --f-serie-4: #c0533a; --f-serie-5: #8b5fa8; --f-serie-0: #a8a294; --f-champagne: #f2cf7e;
+  --f-serie-1: #127a52; --f-serie-2: #f2b830; --f-serie-3: #ee6c3c; --f-serie-4: #58c7bb; --f-serie-5: #bd6cc2; --f-serie-0: #82afe3; --f-champagne: #f2cf7e;
 }
 :root[data-theme='sombre'] .page-finances { --f-vert: #8fd8a8; --f-vert-doux: #1b5140; --f-rouge: #f5a79b; --f-rouge-doux: #4d2f2b; --f-or: #f0c667; --f-or-doux: #45401f; --f-petrole: #8fcfe2; --f-petrole-doux: #164653; --f-prune: #d0b2e8; --f-prune-doux: #3b3450; --f-neutre: #b9cdbb; --f-neutre-doux: #1c4b3b; --f-serie-1: #2fa57c; --f-serie-2: #c98f1c; --f-serie-3: #2f93c4; --f-serie-4: #d0644a; --f-serie-5: #a377c4; --f-serie-0: #7d8f84; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) .page-finances { --f-vert: #8fd8a8; --f-vert-doux: #1b5140; --f-rouge: #f5a79b; --f-rouge-doux: #4d2f2b; --f-or: #f0c667; --f-or-doux: #45401f; --f-petrole: #8fcfe2; --f-petrole-doux: #164653; --f-prune: #d0b2e8; --f-prune-doux: #3b3450; --f-neutre: #b9cdbb; --f-neutre-doux: #1c4b3b; --f-serie-1: #2fa57c; --f-serie-2: #c98f1c; --f-serie-3: #2f93c4; --f-serie-4: #d0644a; --f-serie-5: #a377c4; --f-serie-0: #7d8f84; } }
