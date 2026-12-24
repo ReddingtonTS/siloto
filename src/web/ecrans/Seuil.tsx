@@ -3,6 +3,9 @@ import { connecter, envoyer, installer, messageErreur, nomAppareil } from '../ap
 import { Logo, momentDe, Paysage } from '../decor.tsx';
 import { Icone } from '../icones.tsx';
 
+/** L'empreinte ouvre seulement la clé rangée dans l'appareil. Ce qui prouve l'identité au serveur, c'est la signature de cette clé. */
+const PreuveExpliquee = () => <p className="discret">Votre appareil crée une clé d'accès et la garde. Votre empreinte, votre visage ou son code servent à l'utiliser, et ne quittent jamais l'appareil. Siloto reçoit une preuve signée par cette clé, qu'il vérifie en ligne.</p>;
+
 export function CodesSecours({ codes, suite }: { codes: string[]; suite: () => void }) {
   const [garde, setGarde] = useState(false);
   const [copie, setCopie] = useState(false);
@@ -21,9 +24,11 @@ export function CodesSecours({ codes, suite }: { codes: string[]; suite: () => v
   );
 }
 
-export function Seuil({ phase, suite }: { phase: 'indisponible' | 'installation' | 'connexion'; suite: () => void }) {
+/** `invitable` : la version protégée accepte un second compte, sur invitation. */
+export function Seuil({ phase, suite, invitable = false }: { phase: 'indisponible' | 'installation' | 'connexion'; suite: () => void; invitable?: boolean }) {
   const [codes, setCodes] = useState<string[] | null>(null);
   const [secours, setSecours] = useState(false);
+  const [invite, setInvite] = useState(false);
   const [erreur, setErreur] = useState('');
   const [occupe, setOccupe] = useState(false);
 
@@ -48,13 +53,15 @@ export function Seuil({ phase, suite }: { phase: 'indisponible' | 'installation'
       <button type="button" className="bouton principal" onClick={suite}>Réessayer</button>
     </>
   );
-  else if (phase === 'installation') contenu = (
+  else if (phase === 'installation' || invite) contenu = (
     <form className="section" onSubmit={envoi(async (d) => setCodes((await installer(texte(d, 'code'), texte(d, 'nom'))).codes))}>
       <h1>Créer votre espace</h1>
-      <p>Siloto n'a qu'un seul compte, le vôtre. Votre appareil vous reconnaîtra par empreinte, visage ou code. Il n'y a pas de mot de passe.</p>
+      <p>{invite ? "Cette invitation crée le second et dernier compte de Siloto. Il est séparé du premier." : invitable ? 'Ce compte sera le compte principal. Personne ne peut s\'inscrire sans votre invitation.' : "Siloto n'a qu'un seul compte, le vôtre."} Il n'y a pas de mot de passe.</p>
+      <PreuveExpliquee />
       <label>Votre prénom<input name="nom" required maxLength={80} autoComplete="given-name" /></label>
-      <label>Code d'installation<input name="code" type="password" required autoComplete="off" /></label>
+      <label>{invite ? "Code d'invitation" : "Code d'installation"}<input name="code" type="password" required autoComplete="off" /></label>
       <button className="bouton principal" disabled={occupe}><Icone nom="cle" />Créer ma clé d'accès</button>
+      {invite && <button type="button" className="bouton" onClick={() => { setErreur(''); setInvite(false); }}>Revenir</button>}
     </form>
   );
   else if (secours) contenu = (
@@ -72,6 +79,7 @@ export function Seuil({ phase, suite }: { phase: 'indisponible' | 'installation'
       <p>Ouvrez Siloto avec votre empreinte, votre visage ou le code de votre appareil.</p>
       <button type="button" className="bouton principal" disabled={occupe} onClick={() => void tenter(async () => { await connecter(); suite(); })}><Icone nom="cle" />Ouvrir Siloto</button>
       <button type="button" className="bouton" onClick={() => setSecours(true)}>Utiliser un code de secours</button>
+      {invitable && <button type="button" className="bouton" onClick={() => { setErreur(''); setInvite(true); }}>J'ai reçu une invitation</button>}
     </>
   );
 

@@ -3,7 +3,7 @@ import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BaseLocale, lireFiches, viderAppareil } from '../src/web/base-locale.ts';
 import { ecrire, purger } from '../src/web/sans-compte/fiches.ts';
-import { creerCopie, empreinte, reprendreCopie } from '../src/web/sans-compte/sauvegarde.ts';
+import { creerCopie, empreinte, reprendreCopie, verifierCopie } from '../src/web/sans-compte/sauvegarde.ts';
 import { donnerCle } from '../src/web/verrou/chiffrement.ts';
 import { changerPhrase, creerVerrou, ouvrirVerrou } from '../src/web/verrou/verrou.ts';
 
@@ -114,4 +114,18 @@ it('la version sans connexion n’est pas chiffrée et ne change pas', async () 
   const c = new BaseLocale(nom = `clair-${n++}`, false);
   await ecrire(c, 'mouvement', id, 'modifier', depense);
   expect((await brute()).fiches![0]).toMatchObject({ id, champs: depense });
+});
+
+describe('vérifier une copie sans la reprendre', () => {
+  it('dit ce qu’elle contient et ce qui lui manque, sans rien écrire', async () => {
+    const copie = await creerCopie(b, 'phrase de la copie');
+    expect(await verifierCopie(b, copie, 'phrase de la copie')).toEqual({ parType: { mouvement: 1 }, corbeille: 0, livres: 1, documents: 0, manquants: 0 });
+    await ecrire(b, 'projet', crypto.randomUUID(), 'modifier', { nom: 'Ajouté après', statut: 'actif', creeLe: '2026-12-06T10:00:00Z' });
+    expect((await verifierCopie(b, copie, 'phrase de la copie')).manquants).toBe(1);
+    const vide = new BaseLocale(`verrou-${n++}`, true);
+    expect((await verifierCopie(vide, copie, 'phrase de la copie')).parType).toEqual({ mouvement: 1 });
+    expect([await vide.fiches.count(), await vide.livres.count(), await vide.meta.count()]).toEqual([0, 0, 0]);
+    await expect(verifierCopie(b, copie, 'mauvaise phrase')).rejects.toThrow('Phrase secrète incorrecte');
+    await expect(verifierCopie(b, copie.replace(/"donnees":"..../, '"donnees":"AAAA'), 'phrase de la copie')).rejects.toThrow('fichier abîmé');
+  });
 });

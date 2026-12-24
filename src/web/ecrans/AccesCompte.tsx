@@ -5,15 +5,40 @@ interface Securite {
   cles: { id: string; nom: string; creeLe: string; utiliseeLe: string | null }[];
   appareils: { id: string; appareil: string; vueLe: string; actuel: boolean }[];
   codesRestants: number;
+  /** Pour le compte principal de la version protégée. */
+  second?: { compte: { nom: string; creeLe: string } | null; invitationJusquA: string | null };
   journal: { id: string; action: string; detail: string | null; le: string }[];
 }
 
 const ACTIONS: Record<string, string> = {
   'compte.cree': 'Compte créé', 'connexion.cle': "Connexion par clé d'accès", 'connexion.secours': 'Connexion par code de secours', deconnexion: 'Déconnexion',
   'appareil.deconnecte': 'Appareil déconnecté', 'cle.ajoutee': "Clé d'accès ajoutée", 'cle.supprimee': "Clé d'accès supprimée", 'codes.renouveles': 'Codes de secours renouvelés',
+  'invitation.creee': 'Invitation créée', 'invitation.annulee': 'Invitation annulée', 'invitation.acceptee': 'Second compte créé', 'compte.retire': 'Second compte retiré', 'essais.bloques': 'Essais de connexion répétés, bloqués',
   export: 'Données exportées', 'fiche.supprimee': 'Fiche mise à la corbeille', 'fiche.restauree': 'Fiche restaurée', 'corbeille.videe': 'Corbeille vidée',
 };
 const quand = (d: string) => new Date(d).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Une seule autre personne, invitée par le compte principal. */
+function SecondCompte({ s, agir, confirmer, apresConfirmation }: { s: NonNullable<Securite['second']>; agir: Agir; confirmer: string | null; apresConfirmation: (cle: string, faire: () => void) => () => void }) {
+  const [code, setCode] = useState<string | null>(null), { compte, invitationJusquA } = s;
+  const inviter = () => agir(async () => setCode((await avecPreuve(() => envoyer<{ code: string }>('/second/inviter'))).code));
+  return (
+    <section className="section"><h2>Second compte</h2><div className="carte">
+      {compte ? <>
+        <div className="ligne"><div><strong>{compte.nom}</strong><p className="discret">{`Depuis le ${quand(compte.creeLe)}`}</p></div>
+          <button type="button" className="bouton" onClick={apresConfirmation('second', () => agir(() => avecPreuve(() => envoyer('/second/retirer')), 'Second compte retiré.'))}>{confirmer === 'second' ? 'Confirmer le retrait' : "Retirer l'accès"}</button></div>
+        {confirmer === 'second' && <p className="alerte">Cette personne ne pourra plus se connecter. Demandez-lui de faire une copie avant.</p>}
+        <p className="discret">Siloto est complet : aucun autre compte ne peut être créé. Chaque compte ne voit que ses propres données, sur ses propres appareils.</p>
+      </> : <>
+        <p>Vous pouvez inviter une seule autre personne. Elle aura son propre accès et ne verra pas vos données.</p>
+        {code && invitationJusquA && <><p>Transmettez-lui ce code, valable une fois. Il ne sera plus affiché.</p><p className="codes"><strong data-invitation>{code}</strong></p></>}
+        {invitationJusquA && <p className="discret">{`Invitation ouverte jusqu'au ${quand(invitationJusquA)}.`}</p>}
+        <div className="actions"><button type="button" className="bouton" onClick={inviter}>{invitationJusquA ? 'Remplacer l\'invitation' : 'Créer une invitation'}</button>
+          {invitationJusquA && <button type="button" className="bouton" onClick={() => { setCode(null); agir(() => envoyer('/second/annuler'), 'Invitation annulée.'); }}>Annuler l'invitation</button>}</div>
+      </>}
+    </div></section>
+  );
+}
 
 export type Agir = (faire: () => Promise<unknown>, succes?: string) => void;
 
@@ -52,6 +77,7 @@ export function AccesCompte({ surCodes, children }: { surCodes: (codes: string[]
           {s.appareils.map((a) => <div className="ligne" key={a.id}><div><strong>{a.appareil}</strong><p className="discret">{a.actuel ? 'Cet appareil' : `Vu le ${quand(a.vueLe)}`}</p></div>
             {!a.actuel && <button type="button" className="bouton" onClick={apresConfirmation(a.id, () => agir(() => envoyer('/appareils/deconnecter', { id: a.id }), 'Appareil déconnecté.'))}>{confirmer === a.id ? 'Confirmer' : 'Déconnecter'}</button>}</div>)}
         </div></section>
+        {s.second && <SecondCompte s={s.second} agir={agir} confirmer={confirmer} apresConfirmation={apresConfirmation} />}
         {children?.(agir)}
         <section className="section"><h2>Opérations récentes</h2><ul className="carte">{s.journal.map((j) => <li key={j.id}>{ACTIONS[j.action] ?? j.action}<p className="discret">{quand(j.le)}{j.detail && !j.action.startsWith('fiche') ? `, ${j.detail}` : ''}</p></li>)}</ul></section>
       </>}

@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState, type FormEvent } from 'react';
+import type { TypeFiche } from '../../partage/types-fiches.ts';
 import { lireMeta, local } from '../base-locale.ts';
 import { Icone } from '../icones.tsx';
-import { creerCopie, ErreurCopie, remettre, reprendreCopie } from './sauvegarde.ts';
+import { creerCopie, ErreurCopie, remettre, reprendreCopie, verifierCopie } from './sauvegarde.ts';
 
 const jour = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 const message = (e: unknown) => (e instanceof ErreurCopie ? e.message : 'Une erreur est survenue. Réessayez dans un instant.');
@@ -74,16 +75,27 @@ export function FaireCopie() {
 
 const compte = (n: number, un: string, plusieurs: string) => (n > 1 ? `${n} ${plusieurs}` : `${n} ${un}`);
 
+/** Les mots les plus parlants pour la personne. Les autres types sont comptés ensemble. */
+const NOMS: Partial<Record<TypeFiche, [string, string]>> = { mouvement: ['opération', 'opérations'], don: ['don', 'dons'], priere: ['prière', 'prières'], activite: ['activité sportive', 'activités sportives'], evenement: ['événement', 'événements'], projet: ['projet', 'projets'], proche: ['proche', 'proches'], cours: ['cours', 'cours'] };
+
+function decrire(v: Awaited<ReturnType<typeof verifierCopie>>) {
+  const types = Object.entries(v.parType) as [TypeFiche, number][], reste = types.reduce((s, [t, n]) => s + (NOMS[t] ? 0 : n), 0);
+  const parts = [...types.flatMap(([t, n]) => { const m = NOMS[t]; return m ? [compte(n, ...m)] : []; }), ...(reste ? [compte(reste, 'autre élément', 'autres éléments')] : []), ...(v.livres ? [compte(v.livres, 'livre', 'livres')] : []), ...(v.documents ? [compte(v.documents, 'document', 'documents')] : []), ...(v.corbeille ? [`${v.corbeille} dans la corbeille`] : [])];
+  return `Cette copie s'ouvre et peut être reprise. Elle contient : ${parts.join(', ') || 'aucun élément'}. ${v.manquants ? `${compte(v.manquants, "élément de cet appareil n'y est pas, ou y est", "éléments de cet appareil n'y sont pas, ou y sont")} dans une version plus ancienne.` : "Tout ce qui est sur cet appareil s'y trouve."} Rien n'a été modifié.`;
+}
+
 export function ReprendreCopie({ suite }: { suite?: () => void }) {
   const [retour, setRetour] = useState('');
   const [occupe, setOccupe] = useState(false);
   async function envoi(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = e.currentTarget, d = new FormData(f);
+    const f = e.currentTarget, d = new FormData(f), verifier = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'verifier';
     setRetour('');
     setOccupe(true);
     try {
-      const r = await reprendreCopie(local, await (d.get('fichier') as File).text(), String(d.get('phrase')));
+      const texte = await (d.get('fichier') as File).text(), phrase = String(d.get('phrase'));
+      if (verifier) return setRetour(decrire(await verifierCopie(local, texte, phrase)));
+      const r = await reprendreCopie(local, texte, phrase);
       f.reset();
       setRetour(`Copie reprise : ${compte(r.ajoutees, 'élément ajouté', 'éléments ajoutés')}, ${compte(r.remplacees, 'mis à jour', 'mis à jour')}.`);
       suite?.();
@@ -94,7 +106,8 @@ export function ReprendreCopie({ suite }: { suite?: () => void }) {
       <p>Les éléments de la copie s'ajoutent à ceux de cet appareil. Si un élément existe des deux côtés, le plus récent est gardé.</p>
       <label>Fichier de copie<input name="fichier" type="file" accept=".json,application/json" required /></label>
       <label>Phrase secrète de la copie<input name="phrase" type="password" required autoComplete="off" /></label>
-      <button className="bouton" disabled={occupe}>{occupe ? 'Lecture en cours' : 'Reprendre cette copie'}</button>
+      <div className="actions"><button className="bouton" disabled={occupe}>{occupe ? 'Lecture en cours' : 'Reprendre cette copie'}</button>
+        <button className="bouton" value="verifier" disabled={occupe}>Vérifier sans rien changer</button></div>
       {retour && <p role="status">{retour}</p>}
     </form>
   );

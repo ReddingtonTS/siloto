@@ -24,7 +24,7 @@ import { Logo, Motif } from './decor.tsx';
 import { PROTEGEE } from './mode.ts';
 import { estOuvert } from './verrou/chiffrement.ts';
 import { allerConnexion, verifierSession } from './verrou/session.ts';
-import { aUnVerrou, surveiller } from './verrou/verrou.ts';
+import { aUnVerrou, compteLie, lierCompte, surveiller } from './verrou/verrou.ts';
 import { Verrou } from './verrou/Verrou.tsx';
 import { Bascule } from './ecrans/Apparence.tsx';
 import { Icone } from './icones.tsx';
@@ -42,10 +42,15 @@ type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'pro
 export function Application() {
   const [phase, setPhase] = useState<Phase>('chargement');
   const [nom, setNom] = useState('');
+  /** Compte connecté, quand le réseau a permis de le vérifier. */
+  const [compte, setCompte] = useState<{ id?: string; autre: boolean }>({ autre: false });
 
   const verifier = useCallback(async () => {
     if (PROTEGEE && !estOuvert()) {
-      if ((await verifierSession()) === 'fermee') return allerConnexion();
+      const s = await verifierSession();
+      if (s.etat === 'fermee') return allerConnexion();
+      const lie = await compteLie(local);
+      setCompte({ id: s.compte, autre: !!s.compte && !!lie && lie !== s.compte });
       return setPhase((await aUnVerrou(local)) ? 'verrouille' : 'proteger');
     }
     if (SANS_COMPTE) {
@@ -73,7 +78,7 @@ export function Application() {
   useEffect(() => {
     if (!PROTEGEE || phase !== 'ouvert') return;
     // Au retour dans Siloto, une déconnexion faite depuis un autre appareil prend effet.
-    const retour = () => { if (!document.hidden) void verifierSession().then((s) => { if (s === 'fermee') allerConnexion(); }); };
+    const retour = () => { if (!document.hidden) void verifierSession().then((s) => { if (s.etat === 'fermee') allerConnexion(); }); };
     document.addEventListener('visibilitychange', retour);
     const arreter = surveiller();
     return () => { arreter(); document.removeEventListener('visibilitychange', retour); };
@@ -82,7 +87,7 @@ export function Application() {
 
   if (phase === 'chargement') return null;
   if (phase === 'ouvert') return <><RappelsJeune /><Ouverte nom={nom} deconnecte={deconnecte} efface={() => void verifier()} /></>;
-  if (phase === 'proteger' || phase === 'verrouille') return <Verrou nouveau={phase === 'proteger'} suite={() => void verifier()} />;
+  if (phase === 'proteger' || phase === 'verrouille') return <Verrou nouveau={phase === 'proteger'} autre={compte.autre} suite={() => void (compte.id ? lierCompte(local, compte.id) : Promise.resolve()).then(verifier)} />;
   if (SANS_COMPTE) return <Bienvenue suite={() => void verifier()} />;
   return <Seuil phase={phase} suite={() => void verifier()} />;
 }

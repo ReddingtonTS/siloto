@@ -37,6 +37,7 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
     setCookie(c, SESSION, jeton, { ...cookie, maxAge: acces.DUREE_SESSION / 1000 });
     deleteCookie(c, DEFI, cookie);
   };
+  const adresse = (c: Context) => c.req.header('cf-connecting-ip') ?? 'inconnue';
   const garderDefi = (c: Context, jeton: string) => setCookie(c, DEFI, jeton, { ...cookie, maxAge: 300 });
 
   app.onError((e, c) => {
@@ -58,18 +59,18 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
   });
 
   api.get('/etat', async (c) => {
-    const [moi, s] = await Promise.all([acces.lireCompte(p), session(c)]);
-    return c.json({ installe: !!moi, connecte: !!s, nom: s ? moi?.nom : undefined });
+    const [installe, s] = await Promise.all([acces.estInstalle(p), session(c)]), moi = s && (await acces.lireCompte(p, s.compte));
+    return c.json({ installe, connecte: !!s, nom: moi?.nom, compte: moi?.identifiant });
   });
   api.post('/installation/options', async (c) => {
     const d = await lire(c, z.object({ code: z.string().max(200), nom }));
-    const r = await acces.optionsInstallation(p, d.code, d.nom);
+    const r = await acces.limiter(p, adresse(c), () => acces.optionsInstallation(p, d.code, d.nom));
     garderDefi(c, r.defi);
     return c.json(r.options);
   });
   api.post('/installation', async (c) => {
     const d = await lire(c, z.object({ code: z.string().max(200), nom, appareil: nom, reponse }));
-    const r = await acces.installer(p, { ...d, reponse: d.reponse as unknown as RegistrationResponseJSON, jeton: getCookie(c, DEFI) });
+    const r = await acces.limiter(p, adresse(c), () => acces.installer(p, { ...d, reponse: d.reponse as unknown as RegistrationResponseJSON, jeton: getCookie(c, DEFI) }));
     garderSession(c, r.jeton);
     return c.json({ codes: r.codes });
   });
@@ -80,13 +81,14 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
   });
   api.post('/connexion', async (c) => {
     const d = await lire(c, z.object({ appareil: nom, reponse }));
-    const jeton = await acces.connecter(p, { appareil: d.appareil, reponse: d.reponse as unknown as AuthenticationResponseJSON, jeton: getCookie(c, DEFI), session: await session(c) });
+    const ouverte = await session(c);
+    const jeton = await acces.limiter(p, adresse(c), () => acces.connecter(p, { appareil: d.appareil, reponse: d.reponse as unknown as AuthenticationResponseJSON, jeton: getCookie(c, DEFI), session: ouverte }));
     if (jeton) garderSession(c, jeton);
     return c.json({ ok: true });
   });
   api.post('/secours', async (c) => {
     const d = await lire(c, z.object({ code: z.string().max(100), appareil: nom }));
-    garderSession(c, await acces.connecterParCode(p, d.code, d.appareil));
+    garderSession(c, await acces.limiter(p, adresse(c), () => acces.connecterParCode(p, d.code, d.appareil)));
     return c.json({ ok: true });
   });
 
@@ -103,7 +105,7 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
   };
 
   api.post('/deconnexion', async (c) => {
-    await acces.fermerSession(p, c.get('session').id, 'deconnexion');
+    await acces.fermerSession(p, c.get('session').compte, c.get('session').id, 'deconnexion');
     deleteCookie(c, SESSION, cookie);
     deleteCookie(c, PASSE, cookie);
     return c.json({ ok: true });
@@ -111,27 +113,40 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
   api.get('/securite', async (c) => c.json(await acces.securite(p, c.get('session'))));
   api.post('/cles/options', async (c) => {
     prouver(c);
-    const r = await acces.optionsAjout(p);
+    const r = await acces.optionsAjout(p, c.get('session').compte);
     garderDefi(c, r.defi);
     return c.json(r.options);
   });
   api.post('/cles', async (c) => {
     prouver(c);
     const d = await lire(c, z.object({ nom, reponse }));
-    await acces.ajouterCle(p, { nom: d.nom, reponse: d.reponse as unknown as RegistrationResponseJSON, jeton: getCookie(c, DEFI) });
+    await acces.ajouterCle(p, c.get('session').compte, { nom: d.nom, reponse: d.reponse as unknown as RegistrationResponseJSON, jeton: getCookie(c, DEFI) });
     return c.json({ ok: true });
   });
   api.post('/cles/supprimer', async (c) => {
     prouver(c);
-    await acces.supprimerCle(p, (await lire(c, z.object({ id: z.string().max(2000) }))).id);
+    await acces.supprimerCle(p, c.get('session'), (await lire(c, z.object({ id: z.string().max(2000) }))).id);
     return c.json({ ok: true });
   });
   api.post('/codes', async (c) => {
     prouver(c);
-    return c.json({ codes: await acces.nouveauxCodes(p) });
+    return c.json({ codes: await acces.nouveauxCodes(p, c.get('session').compte) });
   });
   api.post('/appareils/deconnecter', async (c) => {
-    await acces.fermerSession(p, (await lire(c, z.object({ id: z.uuid() }))).id, 'appareil.deconnecte');
+    await acces.fermerSession(p, c.get('session').compte, (await lire(c, z.object({ id: z.uuid() }))).id, 'appareil.deconnecte');
+    return c.json({ ok: true });
+  });
+  api.post('/second/inviter', async (c) => {
+    prouver(c);
+    return c.json(await acces.inviter(p, c.get('session')));
+  });
+  api.post('/second/annuler', async (c) => {
+    await acces.annulerInvitation(p, c.get('session'));
+    return c.json({ ok: true });
+  });
+  api.post('/second/retirer', async (c) => {
+    prouver(c);
+    await acces.retirerInvite(p, c.get('session'));
     return c.json({ ok: true });
   });
   api.all('*', (c) => c.json({ code: 'introuvable', message: 'Adresse inconnue.' }, 404));

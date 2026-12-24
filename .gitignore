@@ -11,3 +11,4 @@ test-results
 playwright-report
 .donnees
 __pycache__
+wrangler.essai.json

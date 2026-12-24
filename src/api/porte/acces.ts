@@ -10,17 +10,23 @@ export interface Porte extends Cadre { base: BaseAcces }
 
 const MINUTE = 60_000, JOUR = 1440 * MINUTE;
 export const DUREE_SESSION = 90 * JOUR;
-const DUREE_PREUVE = 10 * MINUTE, JOURNAL_GARDE = 365 * JOUR, NOMBRE_CODES = 10;
+const DUREE_PREUVE = 10 * MINUTE, JOURNAL_GARDE = 365 * JOUR, NOMBRE_CODES = 10, DUREE_INVITATION = 2 * JOUR;
+/** Au dixième échec depuis une même provenance, plus aucun essai n'est examiné avant la fin du quart d'heure. */
+export const ESSAIS_MAX = 10;
+const DUREE_ESSAIS = 15 * MINUTE;
+/** Le compte principal invite et retire l'autre. Aucun troisième numéro n'existe, dans la base non plus. */
+const PRINCIPAL = 1, INVITE = 2;
 
-export interface Session { id: string; appareil: string; creeLe: number; vueLe: number; prouveeLe: number; expireLe: number }
-type LigneCle = Omit<Cle, 'transports'> & { transports: string; nom: string; creeLe: number; utiliseeLe: number | null };
+export interface Compte { id: number; nom: string; identifiant: string; creeLe: number }
+export interface Session { id: string; compte: number; appareil: string; creeLe: number; vueLe: number; prouveeLe: number; expireLe: number }
+type LigneCle = Omit<Cle, 'transports'> & { compte: number; transports: string; nom: string; creeLe: number; utiliseeLe: number | null };
 
 const le = (p: Porte) => p.maintenant().getTime();
 const r = (p: Porte, sql: string, ...v: unknown[]) => p.base.prepare(sql).bind(...v);
 const lireCle = (l: LigneCle): Cle => ({ id: l.id, clePublique: l.clePublique, compteur: l.compteur, transports: JSON.parse(l.transports) as string[] });
 
-const noter = (p: Porte, action: string, detail: string | null = null) => r(p, 'INSERT INTO journal (id, action, detail, le) VALUES (?, ?, ?, ?)', crypto.randomUUID(), action, detail, le(p));
-const ajouter = (p: Porte, k: Cle, nom: string) => r(p, 'INSERT INTO cles (id, clePublique, compteur, transports, nom, creeLe) VALUES (?, ?, ?, ?, ?, ?)', k.id, k.clePublique, k.compteur, JSON.stringify(k.transports), nom, le(p));
+const noter = (p: Porte, compte: number, action: string, detail: string | null = null) => r(p, 'INSERT INTO journal (id, compte, action, detail, le) VALUES (?, ?, ?, ?, ?)', crypto.randomUUID(), compte, action, detail, le(p));
+const ajouter = (p: Porte, compte: number, k: Cle, nom: string) => r(p, 'INSERT INTO cles (id, compte, clePublique, compteur, transports, nom, creeLe) VALUES (?, ?, ?, ?, ?, ?, ?)', k.id, compte, k.clePublique, k.compteur, JSON.stringify(k.transports), nom, le(p));
 /** Un défi accepté ne peut pas resservir : la même empreinte deux fois fait échouer toute la transaction. */
 const consommer = async (p: Porte, d: Defi) => r(p, 'INSERT INTO defis (empreinte, expireLe) VALUES (?, ?)', await empreinte(d.d), d.x);
 
@@ -36,62 +42,121 @@ async function ensemble(p: Porte, requetes: Requete[], refus: Record<string, Err
   }
 }
 
-async function ouvrirSession(p: Porte, appareil: string) {
+async function ouvrirSession(p: Porte, compte: number, appareil: string, cle: string | null) {
   const jeton = aleatoire(32), t = le(p);
-  return { jeton, requete: r(p, 'INSERT INTO sessions (id, empreinte, appareil, creeLe, vueLe, prouveeLe, expireLe) VALUES (?, ?, ?, ?, ?, ?, ?)', crypto.randomUUID(), await empreinte(jeton), appareil, t, t, t, t + DUREE_SESSION) };
+  return { jeton, requete: r(p, 'INSERT INTO sessions (id, compte, cle, empreinte, appareil, creeLe, vueLe, prouveeLe, expireLe) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', crypto.randomUUID(), compte, cle, await empreinte(jeton), appareil, t, t, t, t + DUREE_SESSION) };
 }
 
-async function renouvelerCodes(p: Porte) {
+async function renouvelerCodes(p: Porte, compte: number) {
   const codes = Array.from({ length: NOMBRE_CODES }, nouveauCodeSecours);
-  const requetes = await Promise.all(codes.map(async (c) => r(p, 'INSERT INTO codes (empreinte) VALUES (?)', await empreinte(normaliserCode(c)))));
-  return { codes, requetes: [r(p, 'DELETE FROM codes'), ...requetes] };
+  const requetes = await Promise.all(codes.map(async (c) => r(p, 'INSERT INTO codes (empreinte, compte) VALUES (?, ?)', await empreinte(normaliserCode(c)), compte)));
+  return { codes, requetes: [r(p, 'DELETE FROM codes WHERE compte = ?', compte), ...requetes] };
 }
 
 /* ---- Compte et clés d'accès ---- */
 
-export const lireCompte = (p: Porte) => r(p, 'SELECT nom, identifiant FROM compte WHERE id = 1').first<{ nom: string; identifiant: string }>();
+export const lireCompte = (p: Porte, id: number) => r(p, 'SELECT * FROM comptes WHERE id = ?', id).first<Compte>();
+export const estInstalle = async (p: Porte) => (await lireCompte(p, PRINCIPAL)) !== null;
 
-const dejaInstalle = () => new ErreurApi(409, 'deja_installe', 'Le compte existe déjà.');
-async function verifierInstallation(p: Porte, code: string) {
-  if (await lireCompte(p)) throw dejaInstalle();
-  if (!(await memeSecret(code.trim(), p.config.codeInstallation))) throw new ErreurApi(403, 'code_invalide', "Ce code d'installation n'est pas valable.");
+const placePrise = () => new ErreurApi(409, 'deja_installe', 'Ce compte existe déjà.');
+/** Le code d'installation ne crée que le compte principal, l'invitation que le second. Sans l'un des deux, personne ne s'inscrit. */
+async function placeOuverte(p: Porte, code: string): Promise<number> {
+  if (!(await estInstalle(p))) {
+    if (await memeSecret(code.trim(), p.config.codeInstallation)) return PRINCIPAL;
+  } else if (await r(p, 'SELECT id FROM invitations WHERE empreinte = ? AND expireLe > ?', await empreinte(normaliserCode(code)), le(p)).first()) return INVITE;
+  throw new ErreurApi(403, 'code_invalide', "Ce code n'est pas valable ou a expiré.");
 }
 
 export async function optionsInstallation(p: Porte, code: string, nom: string) {
-  await verifierInstallation(p, code);
+  await placeOuverte(p, code);
   return optionsCreation(p, 'installation', nom, aleatoire(32));
 }
 
 export async function installer(p: Porte, e: { code: string; nom: string; reponse: RegistrationResponseJSON; jeton?: string; appareil: string }) {
-  await verifierInstallation(p, e.code);
+  const compte = await placeOuverte(p, e.code);
   const defi = await lireDefi(p, e.jeton, 'installation'), cle = await verifierEnregistrement(p, e.reponse, defi);
-  const s = await ouvrirSession(p, e.appareil), c = await renouvelerCodes(p);
+  const s = await ouvrirSession(p, compte, e.appareil, cle.id), c = await renouvelerCodes(p, compte);
   await ensemble(p, [
     await consommer(p, defi),
-    r(p, 'INSERT INTO compte (id, nom, identifiant, creeLe) VALUES (1, ?, ?, ?)', e.nom, defi.i, le(p)),
-    ajouter(p, cle, e.appareil), ...c.requetes, s.requete, noter(p, 'compte.cree', e.appareil),
-  ], { compte: dejaInstalle() });
+    r(p, 'INSERT INTO comptes (id, nom, identifiant, creeLe) VALUES (?, ?, ?, ?)', compte, e.nom, defi.i, le(p)),
+    r(p, 'DELETE FROM invitations WHERE id = ?', compte),
+    ajouter(p, compte, cle, e.appareil), ...c.requetes, s.requete, noter(p, compte, 'compte.cree', e.appareil),
+    ...(compte === INVITE ? [noter(p, PRINCIPAL, 'invitation.acceptee', e.nom)] : []),
+  ], { comptes: placePrise(), cles: new ErreurApi(409, 'cle_connue', "Cette clé d'accès est déjà enregistrée.") });
   return { codes: c.codes, jeton: s.jeton };
 }
 
-export async function optionsAjout(p: Porte) {
-  const moi = await lireCompte(p);
+/* ---- Second compte, géré par le compte principal ---- */
+
+const reserve = (s: Session) => { if (s.compte !== PRINCIPAL) throw new ErreurApi(403, 'reserve', 'Seul le compte principal peut faire cela.'); };
+
+/** Une nouvelle invitation remplace la précédente. */
+export async function inviter(p: Porte, s: Session) {
+  reserve(s);
+  if (await lireCompte(p, INVITE)) throw new ErreurApi(409, 'complet', 'Siloto a déjà ses deux comptes.');
+  const code = nouveauCodeSecours(), expireLe = le(p) + DUREE_INVITATION;
+  await ensemble(p, [r(p, 'INSERT OR REPLACE INTO invitations (id, empreinte, expireLe) VALUES (?, ?, ?)', INVITE, await empreinte(normaliserCode(code)), expireLe), noter(p, s.compte, 'invitation.creee')]);
+  return { code, expireLe: date(expireLe) };
+}
+
+export async function annulerInvitation(p: Porte, s: Session) {
+  reserve(s);
+  await ensemble(p, [r(p, 'DELETE FROM invitations'), noter(p, s.compte, 'invitation.annulee')]);
+}
+
+/** Retire l'accès en ligne. Les données de cette personne sont sur ses appareils : elles y restent. */
+export async function retirerInvite(p: Porte, s: Session) {
+  reserve(s);
+  await ensemble(p, [...['sessions', 'cles', 'codes', 'journal'].map((t) => r(p, `DELETE FROM ${t} WHERE compte = ?`, INVITE)), r(p, 'DELETE FROM comptes WHERE id = ?', INVITE), noter(p, s.compte, 'compte.retire')]);
+}
+
+export async function optionsAjout(p: Porte, compte: number) {
+  const moi = await lireCompte(p, compte);
   if (!moi) throw new ErreurApi(409, 'non_installe', "Le compte n'existe pas encore.");
-  const { results } = await r(p, 'SELECT * FROM cles').all<LigneCle>();
+  const { results } = await r(p, 'SELECT * FROM cles WHERE compte = ?', compte).all<LigneCle>();
   return optionsCreation(p, 'ajout', moi.nom, moi.identifiant, results.map(lireCle));
 }
 
-export async function ajouterCle(p: Porte, e: { nom: string; reponse: RegistrationResponseJSON; jeton?: string }) {
+export async function ajouterCle(p: Porte, compte: number, e: { nom: string; reponse: RegistrationResponseJSON; jeton?: string }) {
   const defi = await lireDefi(p, e.jeton, 'ajout'), cle = await verifierEnregistrement(p, e.reponse, defi);
-  await ensemble(p, [await consommer(p, defi), ajouter(p, cle, e.nom), noter(p, 'cle.ajoutee', e.nom)], { cles: new ErreurApi(409, 'cle_connue', "Cette clé d'accès est déjà enregistrée.") });
+  await ensemble(p, [await consommer(p, defi), ajouter(p, compte, cle, e.nom), noter(p, compte, 'cle.ajoutee', e.nom)], { cles: new ErreurApi(409, 'cle_connue', "Cette clé d'accès est déjà enregistrée.") });
 }
 
-export async function supprimerCle(p: Porte, id: string) {
+/** Une clé supprimée ferme aussi les sessions qu'elle a ouvertes : un appareil perdu ne garde pas son accès. */
+export async function supprimerCle(p: Porte, s: Session, id: string) {
   // La condition est dans la suppression : deux demandes simultanées ne peuvent pas retirer les deux dernières clés.
-  const cle = await r(p, 'DELETE FROM cles WHERE id = ? AND (SELECT count(*) FROM cles) > 1 RETURNING nom', id).first<{ nom: string }>();
-  if (cle) return void (await noter(p, 'cle.supprimee', cle.nom).run());
-  if (await r(p, 'SELECT id FROM cles WHERE id = ?', id).first()) throw new ErreurApi(409, 'derniere_cle', "C'est votre seule clé d'accès. Ajoutez-en une autre avant de la supprimer.");
+  const cle = await r(p, 'DELETE FROM cles WHERE id = ?1 AND compte = ?2 AND (SELECT count(*) FROM cles WHERE compte = ?2) > 1 RETURNING nom', id, s.compte).first<{ nom: string }>();
+  if (cle) return void (await p.base.batch([r(p, 'DELETE FROM sessions WHERE cle = ? AND compte = ? AND id <> ?', id, s.compte, s.id), noter(p, s.compte, 'cle.supprimee', cle.nom)]));
+  if (await r(p, 'SELECT id FROM cles WHERE id = ? AND compte = ?', id, s.compte).first()) throw new ErreurApi(409, 'derniere_cle', "C'est votre seule clé d'accès. Ajoutez-en une autre avant de la supprimer.");
   throw new ErreurApi(404, 'introuvable', "Cette clé d'accès n'existe plus.");
+}
+
+/* ---- Tentatives répétées ---- */
+
+/**
+ * Compte l'essai avant de l'examiner : des demandes simultanées ne passent donc pas entre deux lectures. Un essai réussi remet à zéro.
+ * Une fois la limite atteinte, plus rien n'est écrit : insister n'use pas la base.
+ */
+export async function limiter<T>(p: Porte, adresse: string, essai: () => Promise<T>): Promise<T> {
+  const t = le(p), provenance = await empreinte(`${p.config.secretSession}:${reseau(adresse)}`);
+  const l = await r(p, `INSERT INTO tentatives (provenance, nombre, finLe) VALUES (?1, 1, ?2)
+    ON CONFLICT (provenance) DO UPDATE SET nombre = CASE WHEN finLe <= ?3 THEN 1 ELSE nombre + 1 END, finLe = CASE WHEN finLe <= ?3 THEN ?2 ELSE finLe END
+    WHERE finLe <= ?3 OR nombre < ?4 RETURNING nombre`, provenance, t + DUREE_ESSAIS, t, ESSAIS_MAX).first<{ nombre: number }>();
+  if (!l) throw new ErreurApi(429, 'trop_essais', "Trop d'essais. Attendez un quart d'heure, puis recommencez.");
+  try {
+    const v = await essai();
+    await r(p, 'DELETE FROM tentatives WHERE provenance = ?', provenance).run();
+    return v;
+  } catch (e) {
+    if (l.nombre === ESSAIS_MAX && (await estInstalle(p))) await noter(p, PRINCIPAL, 'essais.bloques').run();
+    throw e;
+  }
+}
+/** En IPv6, une même ligne dispose d'une infinité d'adresses : seul son réseau (les quatre premiers groupes) compte. */
+export function reseau(adresse: string): string {
+  if (!adresse.includes(':')) return adresse;
+  const [debut = '', fin] = adresse.toLowerCase().split('::'), a = debut.split(':').filter(Boolean), z = fin?.split(':').filter(Boolean) ?? [];
+  return [...a, ...Array.from({ length: fin === undefined ? 0 : Math.max(0, 8 - a.length - z.length) }, () => '0'), ...z].slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':');
 }
 
 /* ---- Connexion ---- */
@@ -102,27 +167,28 @@ export async function connecter(p: Porte, e: { reponse: AuthenticationResponseJS
   const k = await r(p, 'SELECT * FROM cles WHERE id = ?', e.reponse.id).first<LigneCle>();
   const compteur = k && (await verifierConnexion(p, e.reponse, defi, lireCle(k)));
   if (!k || compteur === null) throw new ErreurApi(401, 'cle_refusee', "Cette clé d'accès n'est pas reconnue.");
+  if (e.session && e.session.compte !== k.compte) throw new ErreurApi(403, 'autre_compte', "Cette clé d'accès est celle de l'autre compte.");
   const commun = [await consommer(p, defi), r(p, 'UPDATE cles SET compteur = ?, utiliseeLe = ? WHERE id = ?', compteur, le(p), k.id)];
   if (e.session) {
     await ensemble(p, [...commun, r(p, 'UPDATE sessions SET prouveeLe = ? WHERE id = ?', le(p), e.session.id)]);
     return null;
   }
-  const s = await ouvrirSession(p, e.appareil);
-  await ensemble(p, [...commun, s.requete, noter(p, 'connexion.cle', e.appareil)]);
+  const s = await ouvrirSession(p, k.compte, e.appareil, k.id);
+  await ensemble(p, [...commun, s.requete, noter(p, k.compte, 'connexion.cle', e.appareil)]);
   return s.jeton;
 }
 
 export async function connecterParCode(p: Porte, code: string, appareil: string) {
-  const pris = await r(p, 'UPDATE codes SET utiliseLe = ? WHERE empreinte = ? AND utiliseLe IS NULL RETURNING empreinte', le(p), await empreinte(normaliserCode(code))).first();
+  const pris = await r(p, 'UPDATE codes SET utiliseLe = ? WHERE empreinte = ? AND utiliseLe IS NULL RETURNING compte', le(p), await empreinte(normaliserCode(code))).first<{ compte: number }>();
   if (!pris) throw new ErreurApi(401, 'code_invalide', "Ce code de secours n'est pas valable ou a déjà servi.");
-  const s = await ouvrirSession(p, appareil);
-  await ensemble(p, [s.requete, noter(p, 'connexion.secours', appareil)]);
+  const s = await ouvrirSession(p, pris.compte, appareil, null);
+  await ensemble(p, [s.requete, noter(p, pris.compte, 'connexion.secours', appareil)]);
   return s.jeton;
 }
 
-export async function nouveauxCodes(p: Porte) {
-  const c = await renouvelerCodes(p);
-  await ensemble(p, [...c.requetes, noter(p, 'codes.renouveles')]);
+export async function nouveauxCodes(p: Porte, compte: number) {
+  const c = await renouvelerCodes(p, compte);
+  await ensemble(p, [...c.requetes, noter(p, compte, 'codes.renouveles')]);
   return c.codes;
 }
 
@@ -137,28 +203,34 @@ export async function lireSession(p: Porte, jeton: string | undefined): Promise<
 
 export const preuveRecente = (p: Porte, s: Session) => le(p) - s.prouveeLe < DUREE_PREUVE;
 
-export async function fermerSession(p: Porte, id: string, action: 'deconnexion' | 'appareil.deconnecte') {
-  const s = await r(p, 'DELETE FROM sessions WHERE id = ? RETURNING appareil', id).first<{ appareil: string }>();
+export async function fermerSession(p: Porte, compte: number, id: string, action: 'deconnexion' | 'appareil.deconnecte') {
+  const s = await r(p, 'DELETE FROM sessions WHERE id = ? AND compte = ? RETURNING appareil', id, compte).first<{ appareil: string }>();
   if (!s) throw new ErreurApi(404, 'introuvable', "Cet appareil n'est plus connecté.");
-  await noter(p, action, s.appareil).run();
+  await noter(p, compte, action, s.appareil).run();
 }
 
 const date = (n: number | null) => (n === null ? null : new Date(n).toISOString());
 
 export async function securite(p: Porte, actuelle: Session) {
-  const [cles, appareils, codes, journal] = await p.base.batch<never>([
-    r(p, 'SELECT id, nom, creeLe, utiliseeLe FROM cles ORDER BY creeLe'), r(p, 'SELECT id, appareil, creeLe, vueLe FROM sessions WHERE expireLe > ? ORDER BY vueLe DESC', le(p)),
-    r(p, 'SELECT count(*) AS n FROM codes WHERE utiliseLe IS NULL'), r(p, 'SELECT id, action, detail, le FROM journal ORDER BY le DESC LIMIT 30'),
-  ]) as unknown as [{ results: LigneCle[] }, { results: Session[] }, { results: { n: number }[] }, { results: { id: string; action: string; detail: string | null; le: number }[] }];
+  const moi = actuelle.compte;
+  const [cles, appareils, codes, journal, invites, invitations] = await p.base.batch<never>([
+    r(p, 'SELECT id, nom, creeLe, utiliseeLe FROM cles WHERE compte = ? ORDER BY creeLe', moi), r(p, 'SELECT id, appareil, creeLe, vueLe FROM sessions WHERE compte = ? AND expireLe > ? ORDER BY vueLe DESC', moi, le(p)),
+    r(p, 'SELECT count(*) AS n FROM codes WHERE compte = ? AND utiliseLe IS NULL', moi), r(p, 'SELECT id, action, detail, le FROM journal WHERE compte = ? ORDER BY le DESC LIMIT 30', moi),
+    r(p, 'SELECT nom, creeLe FROM comptes WHERE id = ?', INVITE), r(p, 'SELECT expireLe FROM invitations WHERE expireLe > ?', le(p)),
+  ]) as unknown as [{ results: LigneCle[] }, { results: Session[] }, { results: { n: number }[] }, { results: { id: string; action: string; detail: string | null; le: number }[] }, { results: { nom: string; creeLe: number }[] }, { results: { expireLe: number }[] }];
+  const invite = invites.results[0], invitation = invitations.results[0];
   return {
     cles: cles.results.map((k) => ({ ...k, creeLe: date(k.creeLe), utiliseeLe: date(k.utiliseeLe) })),
     appareils: appareils.results.map((a) => ({ id: a.id, appareil: a.appareil, creeLe: date(a.creeLe), vueLe: date(a.vueLe), actuel: a.id === actuelle.id })),
     codesRestants: codes.results[0]!.n,
     journal: journal.results.map((j) => ({ ...j, le: date(j.le) })),
+    // Le compte invité ne voit rien de l'autre, et le principal ne voit de l'invité que son prénom.
+    ...(moi === PRINCIPAL ? { second: { compte: invite ? { nom: invite.nom, creeLe: date(invite.creeLe) } : null, invitationJusquA: invitation ? date(invitation.expireLe) : null } } : {}),
   };
 }
 
 /** Chaque nuit : ce qui a expiré ne sert plus à rien. */
 export const entretenir = (p: Porte) => p.base.batch([
-  r(p, 'DELETE FROM sessions WHERE expireLe <= ?', le(p)), r(p, 'DELETE FROM defis WHERE expireLe <= ?', le(p)), r(p, 'DELETE FROM journal WHERE le <= ?', le(p) - JOURNAL_GARDE),
+  r(p, 'DELETE FROM sessions WHERE expireLe <= ?', le(p)), r(p, 'DELETE FROM defis WHERE expireLe <= ?', le(p)),
+  r(p, 'DELETE FROM invitations WHERE expireLe <= ?', le(p)), r(p, 'DELETE FROM tentatives WHERE finLe <= ?', le(p)), r(p, 'DELETE FROM journal WHERE le <= ?', le(p) - JOURNAL_GARDE),
 ]);

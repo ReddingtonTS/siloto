@@ -8,7 +8,7 @@ const Conseil = () => <p className="discret">Au moins {LONGUEUR_MIN} caractères
 const DEUX = 'Les deux phrases sont différentes.';
 
 /** Avant toute donnée : choisir la phrase la première fois, la saisir ensuite. */
-export function Verrou({ nouveau, suite }: { nouveau: boolean; suite: () => void }) {
+export function Verrou({ nouveau, autre, suite }: { nouveau: boolean; /** Ces données viennent d'un autre compte que celui connecté. */ autre: boolean; suite: () => void }) {
   const [erreur, setErreur] = useState(''), [occupe, setOccupe] = useState(false), [oubli, setOubli] = useState(false);
   async function envoi(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -31,6 +31,7 @@ export function Verrou({ nouveau, suite }: { nouveau: boolean; suite: () => void
         </> : <>
           <h1>{nouveau ? 'Protéger cet appareil' : 'Siloto est verrouillé'}</h1>
           <p>{nouveau ? 'Vos données resteront sur cet appareil, chiffrées avec une phrase que vous choisissez. Siloto la demandera à chaque ouverture, même sans réseau.' : 'Saisissez la phrase de cet appareil pour ouvrir vos données.'}</p>
+          {autre && !nouveau && <p className="alerte">Cet appareil garde les données d'un autre compte que le vôtre. Si ce ne sont pas les vôtres, utilisez votre propre appareil, ou un autre profil dans ce navigateur.</p>}
           <form className="section" onSubmit={(e) => void envoi(e)}>
             {/* Nom fixe : il aide le gestionnaire de mots de passe à proposer la bonne phrase. */}
             <input type="text" name="username" value="Siloto" autoComplete="username" readOnly hidden />

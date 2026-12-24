@@ -1,12 +1,12 @@
 import { ErreurReseau, lire } from '../api.ts';
 
 /** Avec du réseau, la connexion est vérifiée à chaque ouverture : un appareil déconnecté à distance revient à la page de connexion. Sans réseau, seule la phrase ouvre Siloto. */
-export async function verifierSession(): Promise<'ouverte' | 'fermee' | 'inconnue'> {
+export async function verifierSession(): Promise<{ etat: 'ouverte' | 'fermee' | 'inconnue'; compte?: string }> {
   try {
-    const e = await Promise.race([lire<{ connecte: boolean }>('/etat'), new Promise<never>((_, non) => setTimeout(() => non(new ErreurReseau()), 4_000))]);
-    return e.connecte ? 'ouverte' : 'fermee';
+    const e = await Promise.race([lire<{ connecte: boolean; compte?: string }>('/etat'), new Promise<never>((_, non) => setTimeout(() => non(new ErreurReseau()), 4_000))]);
+    return { etat: e.connecte ? 'ouverte' : 'fermee', compte: e.compte };
   } catch {
-    return 'inconnue';
+    return { etat: 'inconnue' };
   }
 }
 export const allerConnexion = () => location.replace('/connexion/');

@@ -37,17 +37,25 @@ La même application, les données restant sur l'appareil, avec deux barrières.
 **La porte**, en ligne (`src/api/porte`) :
 
 - Aucun fichier de l'application n'est remis sans session. Seuls la page de connexion, le manifeste et les icônes sont publics (`estPublic`). Cela dépend de `run_worker_first: true` dans `wrangler.protegee.jsonc` : ne jamais le retirer.
-- Un seul compte, par clé d'accès, avec dix codes de secours. Mêmes règles que ci-dessus : code d'installation, preuve de moins de dix minutes, session de 90 jours révocable.
-- La base D1 contient le prénom, les clés publiques, des empreintes et le journal des accès. Aucune adresse ne reçoit ni ne rend une fiche.
+- Deux comptes au maximum, limite inscrite dans la base elle-même. Le compte principal se crée avec le code d'installation. Le second demande une invitation du principal : un code à usage unique, valable deux jours. Aucune autre inscription n'existe.
+- Chaque compte ne voit et ne modifie que ses clés, ses codes et ses appareils. Le principal peut retirer l'accès du second, sans voir autre chose que son prénom.
+- Connexion par clé d'accès, avec dix codes de secours par compte. Mêmes règles que ci-dessus : preuve de moins de dix minutes, session de 90 jours révocable. Supprimer une clé ferme les sessions qu'elle a ouvertes.
+- Dix échecs depuis une même provenance bloquent tout essai pendant le quart d'heure en cours, même avec un bon code. Les codes de secours et d'invitation ont environ 99 bits : ce blocage limite le bruit, il n'est pas ce qui les protège. Des essais venus de nombreuses adresses ne sont pas bloqués ensemble.
+- La base D1 contient les prénoms, les clés publiques, des empreintes et le journal des accès. Aucune adresse ne reçoit ni ne rend une fiche.
 - Un laissez-passer signé évite de relire la base pour chaque fichier. Après une déconnexion à distance, les fichiers de l'application restent donc accessibles dix minutes au plus. Ils ne contiennent aucune donnée.
+
+**Ce que prouve l'empreinte.** La clé d'accès est une authentification à distance : l'appareil signe un défi unique, et le serveur vérifie cette signature, l'adresse du site et la vérification de la personne. L'empreinte, le visage ou le code servent à l'appareil pour autoriser cette signature et ne le quittent jamais. Le verrou ci-dessous est différent : c'est une protection locale, par une phrase, que le serveur ne connaît pas.
 
 **Le verrou**, sur l'appareil (`src/web/verrou`) :
 
 - Chaque ligne de la base est chiffrée (XChaCha20-Poly1305) avec une clé tirée au hasard, elle-même chiffrée par la phrase de l'appareil (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). Une ligne ne peut être ni modifiée ni échangée avec une autre.
-- Restent lisibles : les identifiants, le type de chaque fiche et leur nombre. Le thème choisi et les pages du Coran gardées hors ligne ne sont pas chiffrés.
+- Restent lisibles : les identifiants, le type de chaque fiche, leur nombre, et le numéro aléatoire du compte. Le thème choisi et les pages du Coran gardées hors ligne ne sont pas chiffrés.
 - La phrase est demandée à chaque ouverture, même hors ligne. Siloto se verrouille après 15 minutes en arrière-plan ou 30 minutes sans geste, sauf pendant une récitation.
 - La phrase n'est enregistrée nulle part. Oubliée, elle oblige à effacer l'appareil puis à reprendre une copie.
 - Avec du réseau, un appareil déconnecté à distance revient à la page de connexion. Sans réseau, seule la phrase le protège.
+- Il n'y a pas de limite au nombre d'essais de la phrase : quelqu'un qui aurait copié la base pourrait en essayer ailleurs. La longueur de la phrase et les 600 000 tours sont la seule protection.
+- Un navigateur ne garde qu'un jeu de données. Si l'autre compte s'y connecte, Siloto le signale et exige toujours la phrase d'origine. Pour partager un ordinateur, utiliser deux profils du navigateur.
+- Retirer un compte ou un appareil n'efface pas ses données locales et n'empêche pas de les ouvrir hors ligne avec la phrase.
 - Le verrou ne protège pas un appareil déjà ouvert, ni contre un logiciel malveillant installé dessus.
 
 ## Livre de cours, dans la version sans compte

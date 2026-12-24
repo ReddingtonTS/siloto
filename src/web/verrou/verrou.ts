@@ -8,6 +8,8 @@ const ITERATIONS = 600_000;
 export class ErreurVerrou extends Error {}
 
 interface Verrou { iterations: number; sel: Uint8Array<ArrayBuffer>; iv: Uint8Array<ArrayBuffer>; cle: ArrayBuffer }
+/** Compte qui a ouvert cet appareil en dernier. Il ne protège rien : il sert à prévenir qu'on est devant les données de l'autre. */
+const LIGNE_COMPTE = 'compteAppareil';
 const cadre = new TextEncoder().encode('siloto-verrou');
 const lire = async (b: BaseLocale) => (await b.meta.get(LIGNE_VERROU))?.valeur as Verrou | undefined;
 
@@ -40,6 +42,10 @@ export async function creerVerrou(b: BaseLocale, phrase: string) {
 }
 export const ouvrirVerrou = async (b: BaseLocale, phrase: string) => donnerCle(await retrouver(b, phrase));
 export const changerPhrase = async (b: BaseLocale, ancienne: string, nouvelle: string) => enregistrer(b, nouvelle, await retrouver(b, ancienne));
+
+/** À appeler une fois l'appareil ouvert par sa phrase : c'est elle, et non le compte, qui prouve que ces données sont les siennes. */
+export const lierCompte = (b: BaseLocale, compte: string) => b.meta.put({ cle: LIGNE_COMPTE, valeur: compte });
+export const compteLie = async (b: BaseLocale) => (await b.meta.get(LIGNE_COMPTE))?.valeur as string | undefined;
 
 /** Recharger la page efface la clé et tout ce qui était affiché. */
 export const verrouiller = () => location.reload();

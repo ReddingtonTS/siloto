@@ -11,8 +11,10 @@ let cle: Uint8Array | null = null;
 export const donnerCle = (c: Uint8Array | null) => { cle = c; };
 export const estOuvert = () => cle !== null;
 
-/** Ligne qui garde la clé, elle-même chiffrée par la phrase. C'est la seule écrite telle quelle. */
+/** Ligne qui garde la clé, elle-même chiffrée par la phrase. */
 export const LIGNE_VERROU = 'verrou';
+/** Lues avant l'ouverture, donc écrites telles quelles. `compteAppareil` est un numéro tiré au hasard. */
+const LIBRES: unknown[] = [LIGNE_VERROU, 'compteAppareil'];
 
 type Ligne = Record<string, unknown>;
 interface Chiffree extends Ligne { _c: Uint8Array<ArrayBuffer>[] }
@@ -58,7 +60,7 @@ export function dechiffrerLigne(table: string, cleLigne: string, l: Ligne): Lign
 function proteger(t: DBCoreTable): DBCoreTable {
   const { primaryKey, indexes } = t.schema, id = String(primaryKey.keyPath);
   const visibles = [id, ...indexes.flatMap((i) => i.keyPath ?? [])];
-  const libre = (v: Ligne) => t.name === 'meta' && v[id] === LIGNE_VERROU;
+  const libre = (v: Ligne) => t.name === 'meta' && LIBRES.includes(v[id]);
   const chiffrer = (v: Ligne) => (libre(v) ? v : chiffrerLigne(t.name, id, visibles, v));
   const lire = (v: Ligne | undefined) => (!v || libre(v) ? v : dechiffrerLigne(t.name, id, v));
   return {

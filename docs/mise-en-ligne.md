@@ -6,7 +6,31 @@ GitHub, onglet Actions, « Publier Siloto », « Run workflow ». Les fichiers d
 
 ## Version protégée, pas encore en ligne
 
-`wrangler.protegee.jsonc` décrit l'hébergement : Cloudflare Workers pour les fichiers et la porte, D1 pour les accès. Il manque la création de la base, son identifiant, et une publication à la main depuis GitHub. Rien n'est à lancer avant l'accord de la personne propriétaire.
+`wrangler.protegee.jsonc` décrit l'hébergement : Cloudflare Workers pour les fichiers et la porte, D1 pour les accès. Rien n'est à lancer avant l'accord de la personne propriétaire.
+
+### Essai à une adresse séparée
+
+`scripts/essai-en-ligne.ts` crée `siloto-essai` (application et base d'accès), y déroule le parcours complet avec des données fictives, puis vide ses accès. Il ne part que lorsque la branche `essai-en-ligne` est envoyée. Relancer l'essai efface les comptes d'essai.
+
+| Secret GitHub | Origine |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Jeton créé avec le modèle « Edit Cloudflare Workers », plus l'autorisation « D1 : Edit » |
+| `CODE_INSTALLATION` | Phrase choisie, au moins 20 caractères |
+
+Contrôle sans compte ni envoi : `npm run build:protegee && npx tsx scripts/essai-en-ligne.ts --apercu`.
+
+### Passer de la version actuelle à la version protégée
+
+1. Sur chaque appareil, dans la version actuelle : Réglages, « Faire une copie ». Ranger le fichier hors de l'appareil.
+2. À la nouvelle adresse : se connecter, choisir la phrase de l'appareil, puis « J'ai déjà une copie ». « Vérifier sans rien changer » ouvre la copie et dit ce qu'elle contient. « Reprendre cette copie » la reprend.
+3. Comparer quelques écrans avec l'ancienne version, puis utiliser seulement la nouvelle.
+4. Garder les copies et ne pas effacer l'ancienne version : ses données restent dans le navigateur, sans changement.
+
+Retour en arrière : l'ancienne version garde ses données. Elle reprend une copie de la nouvelle seulement si celle-ci ne contient aucune saisie d'un type récent (corrections, imports bancaires, ajustements, carnet de dons, zakat) ni champ récent. Sinon elle la refuse sans rien modifier. Pour cette raison, publier d'abord la refonte de Finances sur la version sans compte rend le retour possible avec toutes les saisies.
+
+### Rendre le dépôt privé
+
+Avec un compte GitHub gratuit, GitHub Pages est retiré dès que le dépôt devient privé : l'adresse actuelle cesse de répondre. À faire seulement quand la version protégée est utilisée sur tous les appareils.
 
 Essai sur un ordinateur, sans compte : `npm run build:protegee && npm run test:e2e:protegee`.
 

@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getPlatformProxy } from 'wrangler';
-import { entretenir, type BaseAcces, type Porte } from '../src/api/porte/acces.ts';
+import { entretenir, ESSAIS_MAX, reseau, type BaseAcces, type Porte } from '../src/api/porte/acces.ts';
 import { creerPorte, estPublic } from '../src/api/porte/application.ts';
 import { empreinte, normaliserCode, nouveauCodeSecours } from '../src/api/crypto.ts';
+import { cleLogicielle, type Triche } from './cle-logicielle.ts';
 import { ORIGINE } from './outils.ts';
 
 /** La vraie base D1 de Cloudflare, sur cet ordinateur : aucun compte ni réseau. */
@@ -18,8 +19,8 @@ beforeAll(async () => {
 });
 afterAll(() => hebergeur.dispose());
 beforeEach(async () => {
-  await base.batch(['compte', 'cles', 'codes', 'sessions', 'defis', 'journal'].map((t) => base.prepare(`DELETE FROM ${t}`)));
-  await base.prepare("INSERT INTO compte VALUES (1, 'Test', 'AAAA', 0)").run();
+  await base.batch(['cles', 'codes', 'sessions', 'invitations', 'comptes', 'defis', 'tentatives', 'journal'].map((t) => base.prepare(`DELETE FROM ${t}`)));
+  await base.prepare("INSERT INTO comptes VALUES (1, 'Test', 'AAAA', 0)").run();
   heure = Date.parse('2026-12-24T08:00:00Z');
   remis = [];
   porte = { base, maintenant: () => new Date(heure), config: { origine: ORIGINE, secretSession: 'secret-de-test-de-plus-de-32-caracteres', codeInstallation: 'installation-de-test' } };
@@ -30,9 +31,11 @@ const lire = (chemin: string, entetes: Record<string, string> = {}) => app.reque
 const poster = (chemin: string, corps: unknown = {}, entetes: Record<string, string> = {}) => app.request(`${ORIGINE}/api${chemin}`, { method: 'POST', headers: { origin: ORIGINE, 'content-type': 'application/json', ...entetes }, body: JSON.stringify(corps) });
 const code = async (r: Response) => ((await r.json()) as { code: string }).code;
 const biscuit = (r: Response, nom: string) => r.headers.getSetCookie().find((x) => x.startsWith(`${nom}=`))?.split(';')[0];
-async function ouvrir(appareil = 'Essai') {
+const second = () => base.prepare("INSERT INTO comptes VALUES (2, 'Autre', 'BBBB', 0)").run();
+const uneCle = (id: string, compte = 1) => base.prepare("INSERT INTO cles VALUES (?, ?, 'x', 0, '[]', ?, 0, NULL)").bind(id, compte, `Clé ${id}`).run();
+async function ouvrir(appareil = 'Essai', compte = 1) {
   const c = nouveauCodeSecours();
-  await base.prepare('INSERT INTO codes (empreinte) VALUES (?)').bind(await empreinte(normaliserCode(c))).run();
+  await base.prepare('INSERT INTO codes (empreinte, compte) VALUES (?, ?)').bind(await empreinte(normaliserCode(c)), compte).run();
   const r = await poster('/secours', { code: c, appareil });
   expect(r.status).toBe(200);
   return { c, entete: r.headers.getSetCookie().find((x) => x.startsWith('__Host-siloto='))!, cookie: biscuit(r, '__Host-siloto')! };
@@ -78,7 +81,7 @@ describe('porte', () => {
 
 describe('accès', () => {
   it('refuse toute action sans session, ou venue d’un autre site', async () => {
-    for (const c of ['/codes', '/cles/options', '/cles', '/cles/supprimer', '/appareils/deconnecter', '/deconnexion']) expect((await poster(c)).status, c).toBe(401);
+    for (const c of ['/codes', '/cles/options', '/cles', '/cles/supprimer', '/appareils/deconnecter', '/deconnexion', '/second/inviter', '/second/annuler', '/second/retirer']) expect((await poster(c)).status, c).toBe(401);
     expect((await lire('/api/securite')).status).toBe(401);
     const { cookie } = await ouvrir();
     expect((await poster('/deconnexion', {}, { cookie, origin: 'https://ailleurs.test' })).status).toBe(403);
@@ -107,9 +110,9 @@ describe('accès', () => {
 
   it('redemande une preuve d’identité et garde toujours une clé', async () => {
     const { cookie } = await ouvrir();
-    await base.prepare("INSERT INTO cles VALUES ('k', 'x', 0, '[]', 'Clé', 0, NULL)").run();
+    await uneCle('k');
     expect(await code(await poster('/cles/supprimer', { id: 'k' }, { cookie }))).toBe('derniere_cle');
-    await base.prepare("INSERT INTO cles VALUES ('l', 'x', 0, '[]', 'Autre', 0, NULL)").run();
+    await uneCle('l');
     const r = await Promise.all(['k', 'l'].map((id) => poster('/cles/supprimer', { id }, { cookie })));
     expect(r.map((x) => x.status).sort()).toEqual([200, 409]);
     heure += 11 * 60_000;
@@ -117,9 +120,177 @@ describe('accès', () => {
   });
 
   it('interdit une seconde installation et un mauvais code', async () => {
-    expect(await code(await poster('/installation/options', { code: 'installation-de-test', nom: 'X' }))).toBe('deja_installe');
-    await base.prepare('DELETE FROM compte').run();
+    expect(await code(await poster('/installation/options', { code: 'installation-de-test', nom: 'X' }))).toBe('code_invalide');
+    await base.prepare('DELETE FROM comptes').run();
     expect(await code(await poster('/installation/options', { code: 'mauvais', nom: 'X' }))).toBe('code_invalide');
     expect((await poster('/installation/options', { code: 'installation-de-test', nom: 'X' })).status).toBe(200);
+  });
+});
+
+describe('tentatives répétées', () => {
+  const essai = (ip: string, code = 'AAAAA-AAAAA-AAAAA-AAAAA') => poster('/secours', { code, appareil: 'X' }, { 'cf-connecting-ip': ip });
+
+  it('bloque au dixième échec, même simultané et même avec le bon code, sans gêner une autre provenance', async () => {
+    const r = await Promise.all(Array.from({ length: ESSAIS_MAX + 15 }, () => essai('203.0.113.7')));
+    expect(r.filter((x) => x.status === 401)).toHaveLength(ESSAIS_MAX);
+    expect(r.filter((x) => x.status === 429)).toHaveLength(15);
+    const c = nouveauCodeSecours();
+    await base.prepare('INSERT INTO codes (empreinte, compte) VALUES (?, 1)').bind(await empreinte(normaliserCode(c))).run();
+    expect((await essai('203.0.113.7', c)).status).toBe(429);
+    for (const [chemin, corps] of [['/installation/options', { code: 'x', nom: 'X' }], ['/connexion', { appareil: 'X', reponse: { id: 'x', response: {} } }]] as const) expect((await poster(chemin, corps, { 'cf-connecting-ip': '203.0.113.7' })).status, chemin).toBe(429);
+    expect((await essai('203.0.113.8')).status).toBe(401);
+    heure += 16 * 60_000;
+    expect((await essai('203.0.113.7', c)).status).toBe(200);
+    const { results } = await base.prepare('SELECT * FROM tentatives').all();
+    expect(JSON.stringify(results)).not.toContain('203.0');
+    expect((await base.prepare("SELECT count(*) AS n FROM journal WHERE action = 'essais.bloques'").first<{ n: number }>())!.n).toBe(1);
+  });
+
+  it('un essai réussi remet à zéro, et un réseau IPv6 compte pour une seule provenance', async () => {
+    for (let i = 0; i < ESSAIS_MAX - 1; i++) await essai('2001:db8:1:2::1');
+    expect((await essai('2001:db8:1:2:ffff::9')).status).toBe(401);
+    expect((await essai('2001:db8:1:2:aaaa::3')).status).toBe(429);
+    expect((await essai('2001:db8:1:3::1')).status).toBe(401);
+    expect([reseau('2001:0db8::1'), reseau('::1'), reseau('203.0.113.7')]).toEqual(['2001:db8:0:0', '0:0:0:0', '203.0.113.7']);
+    const c = nouveauCodeSecours();
+    await base.prepare('INSERT INTO codes (empreinte, compte) VALUES (?, 1)').bind(await empreinte(normaliserCode(c))).run();
+    for (let i = 0; i < ESSAIS_MAX - 1; i++) await essai('198.51.100.1');
+    expect((await essai('198.51.100.1', c)).status).toBe(200);
+    expect((await essai('198.51.100.1')).status).toBe(401);
+  });
+});
+
+describe('deux personnes au maximum', () => {
+  it('le compte principal invite, une seule fois, pour deux jours au plus', async () => {
+    const { cookie } = await ouvrir();
+    const inviter = async () => ((await (await poster('/second/inviter', {}, { cookie })).json()) as { code: string }).code;
+    const premier = await inviter(), code2 = await inviter();
+    expect(await code(await poster('/installation/options', { code: premier, nom: 'X' }))).toBe('code_invalide');
+    expect((await poster('/installation/options', { code: code2.toLowerCase(), nom: 'X' })).status).toBe(200);
+    heure += 49 * 3_600_000;
+    expect(await code(await poster('/installation/options', { code: code2, nom: 'X' }))).toBe('code_invalide');
+    expect(await code(await poster('/second/inviter', {}, { cookie }))).toBe('preuve_requise');
+    const { cookie: frais } = await ouvrir();
+    const code3 = ((await (await poster('/second/inviter', {}, { cookie: frais })).json()) as { code: string }).code;
+    await poster('/second/annuler', {}, { cookie: frais });
+    expect(await code(await poster('/installation/options', { code: code3, nom: 'X' }))).toBe('code_invalide');
+  });
+
+  it('un troisième compte est impossible, même dans la base', async () => {
+    await second();
+    const { cookie } = await ouvrir();
+    expect(await code(await poster('/second/inviter', {}, { cookie }))).toBe('complet');
+    await expect(base.prepare("INSERT INTO comptes VALUES (3, 'X', 'C', 0)").run()).rejects.toThrow(/CHECK/);
+  });
+
+  it('chaque compte ne voit et ne touche que ses accès', async () => {
+    await second();
+    const a = await ouvrir('A', 1), b = await ouvrir('B', 2);
+    await Promise.all([uneCle('a1', 1), uneCle('a2', 1), uneCle('b1', 2), uneCle('b2', 2)]);
+    const vu = async (cookie: string) => (await (await lire('/api/securite', { cookie })).json()) as { cles: { id: string }[]; appareils: { id: string; appareil: string }[]; journal: { detail: string }[]; second?: unknown };
+    const [sa, sb] = [await vu(a.cookie), await vu(b.cookie)];
+    expect([sa.cles.map((k) => k.id).sort(), sb.cles.map((k) => k.id).sort()]).toEqual([['a1', 'a2'], ['b1', 'b2']]);
+    expect([sa.appareils.map((x) => x.appareil), sb.appareils.map((x) => x.appareil)]).toEqual([['A'], ['B']]);
+    expect([JSON.stringify(sa.journal).includes('"B"'), JSON.stringify(sb.journal).includes('"A"'), sb.second]).toEqual([false, false, undefined]);
+    expect((await poster('/cles/supprimer', { id: 'a1' }, { cookie: b.cookie })).status).toBe(404);
+    expect((await poster('/appareils/deconnecter', { id: sa.appareils[0]!.id }, { cookie: b.cookie })).status).toBe(404);
+    await poster('/codes', {}, { cookie: b.cookie });
+    expect((await base.prepare('SELECT count(*) AS n FROM codes WHERE compte = 1').first<{ n: number }>())!.n).toBe(1);
+    for (const c of ['/second/inviter', '/second/annuler', '/second/retirer']) expect(await code(await poster(c, {}, { cookie: b.cookie })), c).toBe('reserve');
+  });
+
+  it('le retrait du second compte ferme tous ses accès et laisse le premier intact', async () => {
+    await second();
+    const a = await ouvrir('A', 1), b = await ouvrir('B', 2);
+    await Promise.all([uneCle('a1', 1), uneCle('b1', 2)]);
+    expect((await poster('/second/retirer', {}, { cookie: a.cookie })).status).toBe(200);
+    expect((await lire('/', { cookie: b.cookie })).status).toBe(401);
+    expect((await lire('/', { cookie: a.cookie })).status).toBe(200);
+    expect((await base.prepare('SELECT id FROM cles').all()).results).toEqual([{ id: 'a1' }]);
+  });
+
+  it('supprimer une clé ferme les sessions qu’elle a ouvertes, sauf celle en cours', async () => {
+    const a = await ouvrir('A'), perdu = await ouvrir('Perdu');
+    await Promise.all([uneCle('a1'), uneCle('a2')]);
+    await base.prepare("UPDATE sessions SET cle = 'a1' WHERE appareil = 'Perdu'").run();
+    expect((await poster('/cles/supprimer', { id: 'a1' }, { cookie: a.cookie })).status).toBe(200);
+    expect((await lire('/', { cookie: perdu.cookie })).status).toBe(401);
+    expect((await lire('/', { cookie: a.cookie })).status).toBe(200);
+  });
+});
+
+describe('clé d’accès : la preuve est vérifiée en ligne', () => {
+  const DEFI = '__Host-siloto-defi';
+  async function defier(chemin: string, corps: unknown = {}, cookie = '') {
+    const r = await poster(chemin, corps, { cookie });
+    expect(r.status, chemin).toBe(200);
+    return { defi: ((await r.json()) as { challenge: string }).challenge, cookie: biscuit(r, DEFI)! };
+  }
+  async function installer(c: string, nom: string) {
+    const k = cleLogicielle(ORIGINE), d = await defier('/installation/options', { code: c, nom });
+    const r = await poster('/installation', { code: c, nom, appareil: nom, reponse: k.creer(d.defi) }, { cookie: d.cookie });
+    expect(r.status).toBe(200);
+    return { k, cookie: biscuit(r, '__Host-siloto')!, codes: ((await r.json()) as { codes: string[] }).codes };
+  }
+  async function prouver(k: ReturnType<typeof cleLogicielle>, triche: Triche = {}, session = '') {
+    const d = await defier('/connexion/options');
+    const corps = { appareil: 'X', reponse: k.prouver(d.defi, triche) };
+    return { r: await poster('/connexion', corps, { cookie: [d.cookie, session].filter(Boolean).join('; ') }), corps, cookie: d.cookie };
+  }
+  async function duo() {
+    await base.prepare('DELETE FROM comptes').run();
+    const un = await installer('installation-de-test', 'Un');
+    const c = ((await (await poster('/second/inviter', {}, { cookie: un.cookie })).json()) as { code: string }).code;
+    return { un, deux: await installer(c, 'Deux'), invitation: c };
+  }
+
+  it('accepte une preuve juste, une seule fois', async () => {
+    const { un } = await duo(), { r, corps, cookie } = await prouver(un.k);
+    expect(r.status).toBe(200);
+    expect(await code(await poster('/connexion', corps, { cookie }))).toBe('defi_expire');
+  });
+
+  it('refuse un autre site, une personne non vérifiée, un autre défi, une demande périmée et une clé inconnue', async () => {
+    const { un } = await duo();
+    for (const t of [{ origine: 'https://sil0to.test' }, { site: 'sil0to.test' }, { personneVerifiee: false }, { defi: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' }]) expect(await code((await prouver(un.k, t)).r), JSON.stringify(t)).toBe('cle_refusee');
+    expect(await code((await prouver(cleLogicielle(ORIGINE))).r)).toBe('cle_refusee');
+    const d = await defier('/connexion/options'), reponse = un.k.prouver(d.defi);
+    heure += 6 * 60_000;
+    expect(await code(await poster('/connexion', { appareil: 'X', reponse }, { cookie: d.cookie }))).toBe('defi_expire');
+    // Une signature abîmée, même d'un seul octet.
+    const e = await defier('/connexion/options'), p = un.k.prouver(e.defi);
+    p.response.signature = p.response.signature.slice(0, -6) + (p.response.signature.endsWith('AAAAAA') ? 'BBBBBB' : 'AAAAAA');
+    expect(await code(await poster('/connexion', { appareil: 'X', reponse: p }, { cookie: e.cookie }))).toBe('cle_refusee');
+  });
+
+  it('refuse aussi à la création une clé sans vérification de la personne, et une invitation déjà utilisée', async () => {
+    const { invitation, un } = await duo();
+    expect(await code(await poster('/installation/options', { code: invitation, nom: 'Trois' }))).toBe('code_invalide');
+    const d = await defier('/cles/options', {}, un.cookie), k = cleLogicielle(ORIGINE);
+    expect(await code(await poster('/cles', { nom: 'K', reponse: k.creer(d.defi, { personneVerifiee: false }) }, { cookie: `${un.cookie}; ${d.cookie}` }))).toBe('cle_refusee');
+    expect((await poster('/cles', { nom: 'K', reponse: k.creer(d.defi) }, { cookie: `${un.cookie}; ${d.cookie}` })).status).toBe(200);
+  });
+
+  it('deux acceptations simultanées de la même invitation ne créent qu’un compte', async () => {
+    await base.prepare('DELETE FROM comptes').run();
+    const un = await installer('installation-de-test', 'Un'), c = ((await (await poster('/second/inviter', {}, { cookie: un.cookie })).json()) as { code: string }).code;
+    const envois = await Promise.all(['A', 'B', 'C'].map(async (nom) => { const d = await defier('/installation/options', { code: c, nom }); return () => poster('/installation', { code: c, nom, appareil: nom, reponse: cleLogicielle(ORIGINE).creer(d.defi) }, { cookie: d.cookie }); }));
+    const r = await Promise.all(envois.map((f) => f()));
+    expect(r.filter((x) => x.status === 200)).toHaveLength(1);
+    expect((await base.prepare('SELECT count(*) AS n FROM comptes').first<{ n: number }>())!.n).toBe(2);
+    expect((await base.prepare('SELECT count(*) AS n FROM cles').first<{ n: number }>())!.n).toBe(2);
+  });
+
+  it('la clé de l’un ne confirme pas l’identité de l’autre, et chacun retrouve son compte', async () => {
+    const { un, deux } = await duo();
+    heure += 11 * 60_000;
+    expect(await code(await poster('/codes', {}, { cookie: un.cookie }))).toBe('preuve_requise');
+    expect(await code((await prouver(deux.k, {}, un.cookie)).r)).toBe('autre_compte');
+    expect(await code(await poster('/codes', {}, { cookie: un.cookie }))).toBe('preuve_requise');
+    expect((await prouver(un.k, {}, un.cookie)).r.status).toBe(200);
+    expect((await poster('/codes', {}, { cookie: un.cookie })).status).toBe(200);
+    const nom = async (cookie: string) => ((await (await lire('/api/etat', { cookie })).json()) as { nom: string }).nom;
+    expect(await nom(biscuit((await prouver(deux.k)).r, '__Host-siloto')!)).toBe('Deux');
+    expect(await nom(biscuit(await poster('/secours', { code: deux.codes[0], appareil: 'X' }), '__Host-siloto')!)).toBe('Deux');
   });
 });

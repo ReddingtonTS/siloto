@@ -22,7 +22,7 @@ function Connexion() {
     } catch { setPhase('indisponible'); }
   }, []);
   useEffect(() => void verifier(), [verifier]);
-  return phase === 'chargement' ? null : <Seuil phase={phase} suite={() => void verifier()} />;
+  return phase === 'chargement' ? null : <Seuil invitable phase={phase} suite={() => void verifier()} />;
 }
 
 const theme = localStorage.getItem('siloto-theme');
