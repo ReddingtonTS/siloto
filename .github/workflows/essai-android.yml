@@ -14,11 +14,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { partie: 1, affichage: -gpu swiftshader_indirect }
-          - { partie: 2, affichage: -gpu swangle_indirect }
-          - { partie: 2, affichage: -gpu swiftshader_indirect -feature -Vulkan }
+      matrix: { partie: [1, 2] }
     env:
       PORT: 8792
       PORT_HTTPS: 8793
@@ -54,7 +50,7 @@ jobs:
         timeout-minutes: 6
         run: |
           ls -l /dev/kvm; emulator -list-avds
-          nohup emulator -avd telephone -no-window -no-audio -no-boot-anim -no-snapshot ${{ matrix.affichage }} -memory 4096 -cores 4 > telephone.log 2>&1 < /dev/null &
+          nohup emulator -avd telephone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature -Vulkan -memory 4096 -cores 4 > telephone.log 2>&1 < /dev/null &
           e=$!
           for i in $(seq 150); do kill -0 $e || break; [ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null)" = 1 ] && echo "prêt après $i essais" && exit 0; sleep 2; done
           tail -50 telephone.log; exit 1

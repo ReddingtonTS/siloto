@@ -108,6 +108,15 @@ const toucherAndroid = (nom: RegExp) => jusqua(`la commande Android ${nom}`, () 
   }
   return false;
 }, 60);
+/** Tant qu'Android n'affiche pas l'adresse entière, elle est effacée et retapée : l'émulateur perd parfois des touches. */
+const saisirAdresse = () => jusqua('l’adresse saisie en entier', async () => {
+  shell('input keyevent 123; input keyevent $(for i in $(seq 40); do echo 67; done)');
+  await toucherAndroid(/^https:\/\/…$/);
+  shell(`input text https://localhost:${PORT}`);
+  await attendreMs(1500);
+  shell('uiautomator dump /data/local/tmp/ecran.xml');
+  return shell('cat /data/local/tmp/ecran.xml').includes(`text="https://localhost:${PORT}"`);
+}, 120);
 const verrouEcran = () => /(mDreamingLockscreen|isKeyguardShowing|mKeyguardShowing|showing)=true/.test(shell('dumpsys window policy; dumpsys window | grep -i keyguard'));
 async function deverrouillerEcran() {
   await jusqua('le téléphone déverrouillé', async () => {
@@ -175,8 +184,7 @@ adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
 let cle = Buffer.alloc(0);
 await situation('Première connexion, adresse et mot de passe saisis une fois', async () => {
   lancer();
-  await toucherAndroid(/^https:\/\/…$/);
-  shell(`input text https://localhost:${PORT}`);
+  await saisirAdresse();
   photo('adresse');
   shell('input keyevent 111');
   await toucherAndroid(/^Continuer$/);
@@ -280,7 +288,7 @@ await situation('Copie chiffrée enregistrée dans Téléchargements', async () 
   await saisir('La même phrase, encore une fois', 'phrase de la copie', 'Créer la copie');
   await cliquer('Créer la copie');
   await toucherAndroid(/^(Save|SAVE|Enregistrer|ENREGISTRER)$/);
-  const fichier = await jusqua('le fichier de copie', () => essai(() => shell('ls /sdcard/Download/*siloto* /sdcard/Documents/*siloto* 2>/dev/null')).split('\n')[0]);
+  const fichier = await jusqua('le fichier de copie', () => essai(() => shell('ls /sdcard/Download/*siloto* /sdcard/Documents/*siloto* 2>/dev/null || true')).split('\n')[0]);
   await attendreMs(3000);
   const copie = JSON.parse(brut('exec-out', `cat '${fichier}'`).toString()) as { format: string };
   if (copie.format !== 'siloto-copie' || JSON.stringify(copie).includes(TEMOIN)) throw new Error('Copie incorrecte.');
@@ -323,8 +331,7 @@ await situation('Désinstallation, réinstallation : nouvelle authentification, 
   adb('uninstall', PAQUET);
   adb('install', APK);
   lancer();
-  await toucherAndroid(/^https:\/\/…$/);
-  shell(`input text https://localhost:${PORT}`);
+  await saisirAdresse();
   shell('input keyevent 111');
   await toucherAndroid(/^Continuer$/);
   await brancher();

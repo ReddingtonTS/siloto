@@ -1,3 +1,4 @@
+import { dansAndroid } from '../android.ts';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { TypeFiche } from '../../partage/types-fiches.ts';
@@ -42,7 +43,9 @@ function Protection() {
   const [etat, setEtat] = useState<boolean | null>(null);
   useEffect(() => { void navigator.storage?.persisted?.().then(setEtat, () => {}); }, []);
   if (etat === null) return null;
-  return <p className="discret">{etat ? 'Votre navigateur protège les données de Siloto : il ne les effacera pas de lui-même.' : "Votre navigateur n'a pas accordé la protection des données. S'il manque de place, il pourrait les effacer. Installer Siloto sur l'écran d'accueil aide souvent, et une copie reste la sécurité la plus sûre."}</p>;
+  return <p className="discret">{etat ? 'Votre navigateur protège les données de Siloto : il ne les effacera pas de lui-même.'
+    : dansAndroid() ? 'Désinstaller Siloto, ou effacer ses données dans les paramètres du téléphone, efface tout ce qu\'il contient. Une copie rangée ailleurs reste la sécurité la plus sûre.'
+    : "Votre navigateur n'a pas accordé la protection des données. S'il manque de place, il pourrait les effacer. Installer Siloto sur l'écran d'accueil aide souvent, et une copie reste la sécurité la plus sûre."}</p>;
 }
 
 export function FaireCopie() {
