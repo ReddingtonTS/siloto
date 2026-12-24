@@ -120,6 +120,15 @@ async function deverrouillerEcran() {
 }
 const pret = () => jusqua('Android démarré', () => essai(() => shell('getprop sys.boot_completed')) === '1', 400);
 
+/** Les droits du système, pour changer l'horloge et lire le dossier de l'application. « adb » se coupe un instant à chaque fois. */
+const droits = () => jusqua('les droits du système', async () => {
+  if (essai(() => shell('id -u')) === '0') return true;
+  essai(() => adb('reconnect', 'offline'));
+  essai(() => adb('root'));
+  await attendreMs(3000);
+  return false;
+}, 120);
+
 /** Siloto doit s'ouvrir seul, avec ses données. */
 async function accesDirect(situation: string, attendu = TEMOIN) {
   await brancher();
@@ -145,7 +154,7 @@ async function situation(nom: string, f: () => Promise<void>) {
     resultats.push(`RÉUSSI  ${nom} (${Math.round((Date.now() - debut) / 1000)} s)`);
     console.log(resultats.at(-1));
   } catch (e) {
-    photo('echec');
+    essai(() => { photo('echec'); return ''; });
     console.log(`ÉCHEC   ${nom}\n${essai(() => shell(`logcat -d -t 80 | grep -iE "siloto|chromium|AndroidRuntime"`))}`);
     if (prise) console.log('Écran :', (await texte().catch(() => '')).slice(0, 800));
     throw e;
@@ -154,9 +163,7 @@ async function situation(nom: string, f: () => Promise<void>) {
 
 adb('wait-for-device');
 await pret();
-adb('root');
-await attendreMs(3000);
-adb('wait-for-device');
+await droits();
 console.log(`Android ${shell('getprop ro.build.version.release')}, WebView ${/versionName=(\S+)/.exec(shell('dumpsys package com.google.android.webview'))?.[1]}, SELinux ${shell('getenforce')}`);
 essai(() => adb('uninstall', PAQUET));
 adb('install', '-r', APK);
@@ -223,13 +230,10 @@ await situation('Verrouillage du téléphone avec un code, puis déverrouillage'
 
 await situation('Redémarrage réel du téléphone', async () => {
   const avant = shell('cat /proc/sys/kernel/random/boot_id');
-  adb('reboot');
-  await attendreMs(15_000);
-  adb('wait-for-device');
+  essai(() => adb('reboot'));
+  await jusqua('le nouveau démarrage', async () => { essai(() => adb('reconnect', 'offline')); await attendreMs(2000); const b = essai(() => shell('cat /proc/sys/kernel/random/boot_id')); return b && b !== avant; }, 240);
   await pret();
-  adb('root');
-  await attendreMs(3000);
-  adb('wait-for-device');
+  await droits();
   if (shell('cat /proc/sys/kernel/random/boot_id') === avant) throw new Error('Le téléphone n’a pas redémarré.');
   adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
   await attendreMs(10_000);
