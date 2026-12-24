@@ -9,8 +9,7 @@ import { setTimeout as attendreMs } from 'node:timers/promises';
 import { LIGNE_CONFIANCE } from '../src/web/verrou/chiffrement.ts';
 
 const CHROME = process.env.NAVIGATEUR === 'chrome', PAQUET = CHROME ? 'com.android.chrome' : 'fr.siloto.app', APK = process.env.APK!;
-/** Chrome accepte « localhost » sans certificat ; l'application exige https. */
-const PORT = CHROME ? process.env.PORT ?? '8792' : process.env.PORT_HTTPS ?? '8793', ADRESSE = `${CHROME ? 'http' : 'https'}://localhost:${PORT}`, 
+const PORT = process.env.PORT_HTTPS ?? '8793', ADRESSE = `https://localhost:${PORT}`, 
   PHOTOS = process.env.PHOTOS, LIEN = '9223', CODE = '1234';
 const MOT = 'quatre mots sans lien', TEMOIN = 'Etageres du salon', HORS_LIGNE = 'Note prise sans reseau', PRENOM = 'Camille';
 
@@ -194,8 +193,8 @@ await pret();
 await droits();
 console.log(`Android ${shell('getprop ro.build.version.release')}, ${CHROME ? 'Chrome' : 'WebView'} ${/versionName=(\S+)/.exec(shell(`dumpsys package ${CHROME ? PAQUET : 'com.google.android.webview'}`))?.[1]}, SELinux ${shell('getenforce')}`);
 if (CHROME) {
-  // Sans les écrans d'accueil de Chrome.
-  shell(`echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent ${PAQUET}; pm clear ${PAQUET}; pm grant ${PAQUET} android.permission.POST_NOTIFICATIONS || true`);
+  // Sans les écrans d'accueil de Chrome, et avec le certificat jetable de cette machine.
+  shell(`echo 'chrome --disable-fre --no-default-browser-check --no-first-run --ignore-certificate-errors' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent ${PAQUET}; pm clear ${PAQUET}; pm grant ${PAQUET} android.permission.POST_NOTIFICATIONS || true`);
 } else {
   essai(() => adb('uninstall', PAQUET));
   adb('install', '-r', APK);

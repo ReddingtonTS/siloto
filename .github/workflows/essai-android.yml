@@ -30,19 +30,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - if: matrix.version == 'application'
-        run: bash e2e/android-certificat.sh ${{ runner.temp }}/certificat
+      - run: bash e2e/android-certificat.sh ${{ runner.temp }}/certificat
       - if: matrix.version == 'application'
         run: gradle -p android --no-daemon lintDebug assembleDebug assembleRelease
       - run: npm run build:protegee
       - name: Démarrer Siloto sur cette machine
         run: |
-          chrome=${{ matrix.version == 'chrome' && 1 || '' }}
-          ORIGINE=${chrome:+http://localhost:$PORT} && ORIGINE=${ORIGINE:-https://localhost:$PORT_HTTPS}
-          certificat=; [ -n "$chrome" ] || certificat="--cacert ${{ runner.temp }}/certificat/autorite.pem"
-          ORIGINE=$ORIGINE SECRET_SESSION=secret-de-test-de-plus-de-32-caracteres CODE_INSTALLATION=installation-de-test nohup bash e2e/porte.sh > porte.log 2>&1 &
-          [ -n "$chrome" ] || nohup node --import tsx e2e/tls.ts ${{ runner.temp }}/certificat $PORT_HTTPS $PORT > tls.log 2>&1 &
-          for i in $(seq 90); do curl -fs $certificat "$ORIGINE/api/etat" && exit 0; sleep 1; done; cat porte.log; exit 1
+          ORIGINE=https://localhost:$PORT_HTTPS SECRET_SESSION=secret-de-test-de-plus-de-32-caracteres CODE_INSTALLATION=installation-de-test nohup bash e2e/porte.sh > porte.log 2>&1 &
+          nohup node --import tsx e2e/tls.ts ${{ runner.temp }}/certificat $PORT_HTTPS $PORT > tls.log 2>&1 &
+          for i in $(seq 90); do curl -fs --cacert ${{ runner.temp }}/certificat/autorite.pem "https://localhost:$PORT_HTTPS/api/etat" && exit 0; sleep 1; done; cat porte.log; exit 1
       - name: Préparer le téléphone simulé
         timeout-minutes: 8
         run: |
