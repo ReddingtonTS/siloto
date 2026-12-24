@@ -93,3 +93,16 @@ test('programme du jour : du planning à la réalisation', async ({ browser }) =
   });
   expect(problemes).toEqual([]);
 });
+
+test('accueil : les accès rapides ouvrent chacun leur rubrique', async ({ browser }) => {
+  const { page, problemes } = await commencer(browser);
+  const acces = page.getByRole('region', { name: 'Accès rapides' });
+  for (const [nom, adresse] of [['Religion', 'religion'], ['Sport', 'sport'], ['Finances', 'finances'], ['Salat', 'salat']] as const) {
+    await acces.getByRole('link', { name: nom, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`#/${adresse}$`));
+    await expect(acces).toHaveCount(0);
+    await page.goBack();
+    await expect(acces.getByRole('link')).toHaveCount(4);
+  }
+  expect(problemes).toEqual([]);
+});
