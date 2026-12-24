@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { aller } from './navigation.ts';
+import { aller, optionProjet, toutVoir } from './navigation.ts';
 
 const base = `${process.env.SERVEUR_TEST ?? 'postgres://siloto:siloto@127.0.0.1:5432'}/siloto_e2e`;
 const photo = (page: Page, nom: string) => (process.env.PHOTOS ? page.screenshot({ path: join(process.env.PHOTOS, `${nom}.png`) }) : undefined);
@@ -35,7 +35,7 @@ async function actualiser(page: Page) {
 }
 async function modifier(page: Page, texte: string, nouveau: string) {
   await aller(page, 'Projets');
-  await page.getByRole('article').filter({ hasText: texte }).getByRole('button').first().click();
+  await optionProjet(page, texte, 'Modifier le projet');
   await page.getByRole('dialog').getByLabel('Nom du projet').fill(nouveau);
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -125,9 +125,9 @@ test('du premier accès à la restauration', async ({ browser }) => {
     await pc.page.getByLabel('Rechercher partout').fill('ete');
     await expect(pc.page.getByRole('list', { name: 'Résultats' }).getByRole('listitem')).toHaveCount(1);
     await aller(pc.page, 'Projets');
-    await pc.page.getByRole('article').filter({ hasText: 'malle' }).getByRole('button').first().click();
+    await optionProjet(pc.page, 'malle', 'Supprimer');
     await photo(pc.page, '6-detail-sombre');
-    await pc.page.getByRole('button', { name: 'Supprimer' }).click();
+    await pc.page.getByRole('button', { name: 'Supprimer le projet' }).click();
     await expect(pc.page.getByRole('article')).toHaveCount(1);
     await pc.page.getByRole('button', { name: 'Annuler' }).click();
     await expect(pc.page.getByRole('article')).toHaveCount(2);
@@ -171,6 +171,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
     await aller(tel.page, 'Accueil');
     await expect(tel.page.getByText('Tout est synchronisé')).toBeVisible();
     await aller(tel.page, 'Projets');
+    await toutVoir(tel.page);
     for (const t of ['Étagères en pin', 'malle', 'Écrite pendant la panne']) await expect(tel.page.getByRole('article').filter({ hasText: t })).toBeVisible();
     await photo(tel.page, '8-accueil');
   });

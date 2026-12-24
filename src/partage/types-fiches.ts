@@ -262,8 +262,24 @@ const suivi = z.strictObject({ evenementId: z.uuid(), jour, quantite: z.number()
 const tache = z.strictObject({ titre, faite: z.boolean().optional(), jour: jourLibre, note: long, creeLe: cree });
 
 // Projets et objectifs
-const projet = z.strictObject({ nom: titre, description: long, objectif: long, statut: z.enum(['actif', 'pause', 'termine']), debut: jourLibre, fin: jourLibre, budgetCentimes: montant.nullable().optional(), lien: lienWeb.nullable().optional(), creeLe: cree });
-const etape = z.strictObject({ parentId: z.uuid(), titre, faite: z.boolean().optional(), jour: jourLibre, creeLe: cree });
+const rang = z.number().int().min(0).max(1_000_000).nullable().optional();
+const projet = z.strictObject({
+  nom: titre, description: long, objectif: long, /** `pause` : première version, conservée. */ statut: z.enum(['actif', 'avenir', 'termine', 'pause']), debut: jourLibre, fin: jourLibre, budgetCentimes: montant.nullable().optional(), lien: lienWeb.nullable().optional(),
+  categorie: z.string().max(60).nullable().optional(), priorite: z.enum(['haute', 'normale', 'basse']).nullable().optional(), note: long, archive: z.boolean().optional(),
+  /** Place choisie par la personne. Absente : après les projets placés. */
+  rang,
+  /** Photo de couverture : une fiche `photoProjet`, et ses octets dans la table `livres`. */
+  photoId: reference,
+  /** Épargne et dépenses de Finances, lues là-bas et jamais recopiées ici. */
+  coffreId: reference, mouvementIds: z.array(z.uuid()).max(2_000).nullable().optional(),
+  /** Ce que la personne compare entre plusieurs véhicules. */
+  criteres: z.array(nomCourt).max(20).nullable().optional(), creeLe: cree,
+});
+const etape = z.strictObject({ parentId: z.uuid(), titre, description: long, faite: z.boolean().optional(), jour: jourLibre, rang, sousTaches: z.array(z.strictObject({ titre, faite: z.boolean().optional() })).max(100).nullable().optional(), creeLe: cree });
+/** Une photo ne change jamais : la remplacer crée une autre fiche. */
+const photoProjet = z.strictObject({ projetId: z.uuid(), creeLe: cree });
+/** Un véhicule envisagé, un véhicule à vendre, ou un scénario qui les réunit. Des estimations, hors de Finances. */
+const optionProjet = z.strictObject({ parentId: z.uuid(), genre: z.enum(['achat', 'vente', 'scenario']), nom: titre, prixCentimes: montant.nullable().optional(), lien: lienWeb.nullable().optional(), note: long, criteres: z.record(z.string().max(100), z.string().max(500)).nullable().optional(), achatId: reference, venteIds: z.array(z.uuid()).max(20).nullable().optional(), creeLe: cree });
 const objectif = z.strictObject({
   nom: titre, horizon: z.enum(['3', '6', '12', 'libre']), debut: jour, fin: jourLibre, cible: z.number().positive().max(1e9).nullable().optional(), unite: z.string().max(30).nullable().optional(),
   statut: z.enum(['actif', 'pause', 'atteint', 'clos']), note: long, creeLe: cree,
@@ -397,7 +413,7 @@ const livre = z.strictObject({
 });
 
 export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, planEntretien, reglageSport, mouvement, correction, importBancaire, recurrent, enveloppe, ajustement, solde, coffre, don, reglageDon, calculZakat,
-  proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, rappelJeune, dhikr, dhikrJour, cours, livre, lectureOuvrage, sessionRevision, reponseRevision, questionDeCote, reponseCours, carte, document, bilan, reglageAccueil,
+  proche, echange, evenement, suivi, tache, projet, etape, photoProjet, optionProjet, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, rappelJeune, dhikr, dhikrJour, cours, livre, lectureOuvrage, sessionRevision, reponseRevision, questionDeCote, reponseCours, carte, document, bilan, reglageAccueil,
 } as const;
 
 export type TypeFiche = keyof typeof SCHEMAS;
@@ -433,6 +449,8 @@ export type Unite = (typeof UNITES)[number];
 export type Tache = z.infer<typeof tache>;
 export type Projet = z.infer<typeof projet>;
 export type Etape = z.infer<typeof etape>;
+export type PhotoProjet = z.infer<typeof photoProjet>;
+export type OptionProjet = z.infer<typeof optionProjet>;
 export type Objectif = z.infer<typeof objectif>;
 export type Avancee = z.infer<typeof avancee>;
 export type Habitude = z.infer<typeof habitude>;

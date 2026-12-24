@@ -24,10 +24,11 @@ const QUOI: Partial<Record<TypeFiche, Lecture>> = {
   echange: ['Famille', 'famille', (c, nom) => `Échange avec ${nom(c.procheId) || 'un proche'}`, ['note']],
   tache: ['Famille', 'famille', (c) => t(c.titre), ['note']],
   evenement: ['Planning', 'calendrier', (c) => t(c.titre), ['lieu', 'note']],
-  projet: ['Projets', 'projets', (c) => t(c.nom), ['description', 'objectif', 'lien']],
+  projet: ['Projets', 'projets', (c) => t(c.nom), ['description', 'objectif', 'lien', 'note', 'categorie']],
   objectif: ['Ancienne rubrique Objectifs', 'reglages', (c) => t(c.nom), ['note']],
   habitude: ['Planning', 'calendrier', (c) => t(c.nom), []],
-  etape: ['Étapes', 'projets', (c, nom) => [t(c.titre), nom(c.parentId)].filter(Boolean).join(', '), []],
+  etape: ['Étapes', 'projets', (c, nom) => [t(c.titre), nom(c.parentId)].filter(Boolean).join(', '), ['description']],
+  optionProjet: ['Projets', 'projets', (c, nom) => [t(c.nom), nom(c.parentId)].filter(Boolean).join(', '), ['note']],
   lecture: ['Religion', 'religion/coran', (c) => `Lecture, ${nomSourate(Number(c.sourate))}`, []],
   dhikr: ['Ancienne rubrique Adhkar', 'reglages', (c) => t(c.nom), ['texte', 'source']],
   cours: ['Religion', 'religion/cours', (c) => t(c.titre), ['texte', 'source']],
@@ -48,7 +49,7 @@ export function lister(toutes: Toutes, noms: Toutes = toutes, corbeille = false)
   const projets = new Set([...(noms.projet ?? []), ...(toutes.projet ?? [])].map((p) => p.id));
   return (Object.keys(QUOI) as TypeFiche[]).filter((type) => corbeille || !ARCHIVEES.includes(type)).flatMap((type) => {
     const [module, page, titre, champs] = QUOI[type]!;
-    return (toutes[type] ?? []).filter((f) => corbeille || type !== 'etape' || projets.has(String(f.champs.parentId))).map(({ id, champs: c }) => ({
+    return (toutes[type] ?? []).filter((f) => corbeille || (type !== 'etape' && type !== 'optionProjet') || projets.has(String(f.champs.parentId))).map(({ id, champs: c }) => ({
       id, type, module, page, titre: titre(c, (x) => connus.get(String(x)) ?? ''),
       texte: champs.map((k) => t(c[k])).filter(Boolean).join(' '), jour: t(c.jour) || t(c.creeLe).slice(0, 10) || t(c.debut) || null,
     }));

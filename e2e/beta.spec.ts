@@ -44,10 +44,10 @@ test('famille, projets, calendrier et recherche', async ({ browser }) => {
     await boite(page).getByLabel('Nom du projet').fill('Potager');
     await enregistrer(page);
     const potager = page.getByRole('article', { name: 'Potager' });
-    await potager.getByRole('link', { name: 'Voir le projet Potager' }).click();
+    await potager.getByRole('link', { name: 'Potager', exact: true }).click();
     for (const [titre, n] of [['Semer', 2], ['Arroser', 5]] as const) {
       await page.getByLabel('Nouvelle étape').fill(titre);
-      await page.getByLabel('Date, facultative').fill(jour(n));
+      await page.getByLabel('Échéance, facultative').fill(jour(n));
       await page.getByRole('button', { name: "Ajouter l'étape" }).click();
       await expect(page.getByLabel('Nouvelle étape')).toHaveValue('');
     }

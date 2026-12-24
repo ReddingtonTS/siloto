@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { aller } from './navigation.ts';
+import { aller, optionProjet } from './navigation.ts';
 import { ouvrir, photo } from './sans-compte.ts';
 
 const projet = (page: Page, texte: string) => page.getByRole('article').filter({ hasText: texte });
@@ -30,8 +30,8 @@ test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement
     await tel.page.reload();
     await noter(tel.page, 'Installer des étagères');
     await noter(tel.page, 'À jeter');
-    await projet(tel.page, 'À jeter').getByRole('button').first().click();
-    await tel.page.getByRole('button', { name: 'Supprimer' }).click();
+    await optionProjet(tel.page, 'À jeter', 'Supprimer');
+    await tel.page.getByRole('button', { name: 'Supprimer le projet' }).click();
     await expect(projet(tel.page, 'À jeter')).toBeHidden();
     await tel.page.reload();
     await expect(tel.page.getByRole('article')).toHaveCount(1);

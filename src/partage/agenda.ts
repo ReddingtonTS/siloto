@@ -46,9 +46,9 @@ export function agenda(t: Toutes, debut: string, fin: string): Ligne[] {
   for (let m = debut.slice(0, 7); m <= fin.slice(0, 7); m = decaler(`${m}-28`, 5).slice(0, 7)) {
     for (const e of echeances(aSuivre(de<Recurrent>(t, 'recurrent'), de<Coffre>(t, 'coffre'), de<Mouvement>(t, 'mouvement')), de<Mouvement>(t, 'mouvement'), m)) if (!e.reglee) poser('recurrent', e.recurrent.id, e.recurrent.champs.nom, e.recurrent.champs.genre === 'revenu' ? 'Versement habituel' : 'À payer', e.jour, 'finances');
   }
-  for (const x of de<Projet>(t, 'projet')) if (x.champs.statut !== 'termine') poser('projet', x.id, x.champs.nom, 'Date du projet', x.champs.fin, 'projets');
+  for (const x of de<Projet>(t, 'projet')) if (x.champs.statut !== 'termine' && !x.champs.archive) poser('projet', x.id, x.champs.nom, 'Date du projet', x.champs.fin, 'projets');
   // Les objectifs sont archivés : ni leurs dates ni leurs étapes ne paraissent ici. L'échéance d'un document reste une simple date, sans raccourci vers lui.
-  const projets = new Map(de<Projet>(t, 'projet').map((x) => [x.id, x.champs.nom]));
+  const projets = new Map(de<Projet>(t, 'projet').filter((x) => !x.champs.archive).map((x) => [x.id, x.champs.nom]));
   for (const x of de<Etape>(t, 'etape')) if (!x.champs.faite && projets.has(x.champs.parentId)) poser('etape', x.id, x.champs.titre, projets.get(x.champs.parentId)!, x.champs.jour, 'projets');
   for (const x of de<Tache>(t, 'tache')) if (!x.champs.faite) poser('tache', x.id, x.champs.titre, 'Foyer', x.champs.jour, 'famille');
   for (const x of de<DocumentFiche>(t, 'document')) poser('document', x.id, x.champs.nom, 'Échéance du document', x.champs.echeance, 'calendrier');

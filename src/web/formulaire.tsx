@@ -11,6 +11,8 @@ export interface Champ {
   requis?: boolean;
   choix?: readonly (readonly [string, string])[];
   aide?: string;
+  /** Propositions d'un texte libre. */
+  suggestions?: readonly string[];
   /** La valeur enregistrée est un entier : montant saisi multiplié par l'échelle (100 pour des centimes). */
   echelle?: number;
   /** Bornes d'un nombre, telles que saisies, ou longueur maximale d'un texte. */
@@ -59,7 +61,8 @@ export function Saisie({ c, valeur }: { c: Champ; valeur: unknown }) {
       <label>{c.nom}
         {c.genre === 'long' ? <textarea {...commun} rows={3} maxLength={c.max ?? 20000} />
           : c.genre === 'choix' ? <select {...commun}>{!c.requis && <option value="">Non renseigné</option>}{c.choix!.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
-          : <input {...commun} type={c.genre === 'date' ? 'date' : c.genre === 'heure' ? 'time' : 'text'} inputMode={c.genre === 'nombre' ? 'decimal' : c.genre === 'lien' ? 'url' : undefined} maxLength={c.genre === 'lien' ? 2000 : 200} autoComplete="off" />}
+          : <input {...commun} type={c.genre === 'date' ? 'date' : c.genre === 'heure' ? 'time' : 'text'} inputMode={c.genre === 'nombre' ? 'decimal' : c.genre === 'lien' ? 'url' : undefined} maxLength={c.genre === 'lien' ? 2000 : c.max ?? 200} autoComplete="off" list={c.suggestions && `liste-${c.cle}`} />}
+        {c.suggestions && <datalist id={`liste-${c.cle}`}>{c.suggestions.map((x) => <option key={x} value={x} />)}</datalist>}
       </label>
       {c.aide && <p className="discret">{c.aide}</p>}
     </>

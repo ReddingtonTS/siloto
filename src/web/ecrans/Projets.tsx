@@ -1,116 +1,103 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { avancement, etapesDe, prochaine, ranger } from '../../partage/projets.ts';
-import { dateDe } from '../../partage/salat.ts';
-import type { Etape, Projet } from '../../partage/types-fiches.ts';
-import { euros, visibles, type F } from '../composants.tsx';
-import { style, Vide } from '../decor.tsx';
-import { changer, saisir, useFiches } from '../etat.ts';
-import { jourLong, useEditeur, type Champ, type Edition } from '../formulaire.tsx';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { deplacer, enOrdre, etapesDe, groupe, parPriorite, STATUTS, themeDe } from '../../partage/projets.ts';
+import type { Coffre, Etape, Mouvement, OptionProjet, Projet } from '../../partage/types-fiches.ts';
+import { visibles, type F } from '../composants.tsx';
+import { Vide } from '../decor.tsx';
+import { saisir, useFiches } from '../etat.ts';
+import { useEditeur } from '../formulaire.tsx';
 import { Icone, type NomIcone } from '../icones.tsx';
+import { Carte, useEtroit } from './projets/Carte.tsx';
+import { BoiteOptions, champsProjet, Confirmer, court, ICONES, nouveau, ranger, SaisieEtape, type Ouvert, type Tout } from './projets/commun.tsx';
+import { SaisieCriteres, SaisieOption } from './projets/Comparer.tsx';
 import { PaysageProjets } from './projets/decor.tsx';
-import { useBarreDuBas } from './sport/commun.tsx';
+import { Fiche, RelierDepenses } from './projets/Fiche.tsx';
+import { Propositions } from './projets/Propositions.tsx';
+import { useBarreDuBas, useEffacer } from './sport/commun.tsx';
 
-const STATUTS = [['actif', 'En cours'], ['pause', 'En pause'], ['termine', 'Terminé']] as const;
-const CHAMPS_PROJET: Champ[] = [
-  { cle: 'nom', nom: 'Nom du projet', genre: 'texte', requis: true }, { cle: 'description', nom: 'Description', genre: 'long' }, { cle: 'objectif', nom: 'But recherché', genre: 'long' },
-  { cle: 'statut', nom: 'Situation', genre: 'choix', choix: STATUTS, requis: true }, { cle: 'debut', nom: 'Début', genre: 'date' }, { cle: 'fin', nom: 'Date importante ou fin', genre: 'date' },
-  { cle: 'budgetCentimes', nom: 'Budget en euros', genre: 'nombre', echelle: 100 }, { cle: 'lien', nom: 'Lien', genre: 'lien' },
-];
-const CHAMPS_ETAPE: Edition['champs'] = [{ cle: 'titre', nom: 'Étape', genre: 'texte', requis: true }, { cle: 'jour', nom: 'Date', genre: 'date' }];
+type Groupe = 'actif' | 'avenir' | 'termine';
+const ICONES_FILTRE: Record<Groupe, NomIcone> = { actif: 'lire', avenir: 'calendrier', termine: 'valide' };
 
-type Ouvrir = (e: Edition) => void;
-const court = (j: string) => { const t = dateDe(j).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', ...(j.slice(0, 4) !== String(new Date().getFullYear()) && { year: 'numeric' }) }); return t[0]!.toUpperCase() + t.slice(1); };
-const cocher = (id: string) => void changer('etape', id, (a) => ({ faite: !a.faite }));
-const modifier = (p: F<Projet>): Edition => ({ type: 'projet', titre: p.champs.nom, champs: CHAMPS_PROJET, fiche: p });
-const situer = (id: string, statut: Projet['statut']) => void saisir('projet', id, 'modifier', { statut });
+function Liste({ tout }: { tout: Tout }) {
+  const [filtre, setFiltre] = useState<Groupe>('actif'), [tri, setTri] = useState<'moi' | 'priorite'>('moi'), [rangement, setRangement] = useState(false), [toutes, setToutes] = useState(false), [glisse, setGlisse] = useState<{ id: string; ordre: string[] } | null>(null);
+  const etroit = useEtroit(), dernier = useRef(glisse), ordonnes = enOrdre(tout.projets.filter((p) => !p.champs.archive)), de = (g: Groupe) => ordonnes.filter((p) => groupe(p.champs) === g);
+  dernier.current = glisse;
+  const base = de(filtre), montres = tri === 'priorite' ? parPriorite(base) : glisse ? glisse.ordre.flatMap((id) => base.find((p) => p.id === id) ?? []) : base, avenir = de('avenir'), archives = enOrdre(tout.projets.filter((p) => p.champs.archive));
+  const ecrire = (ids: string[]) => ranger('projet', ids.flatMap((id) => ordonnes.find((p) => p.id === id) ?? []));
+  const placer = (id: string, cible: string | undefined) => { if (cible) void ecrire(deplacer(ordonnes.map((p) => p.id), base.map((p) => p.id), id, cible)); };
+  const libre = tri === 'moi' && base.length > 1;
 
-const Titre = ({ icone, nom, nombre }: { icone: NomIcone; nom: string; nombre?: number }) => <div className="titre-s"><Icone nom={icone} taille={28} /><h2>{nom}{nombre ? <span className="nombre-p2">{nombre}</span> : null}</h2></div>;
+  // Le glisser suit le doigt ou la souris. L'ordre n'est enregistré qu'au relâchement.
+  const ecrireRef = useRef(ecrire); ecrireRef.current = ecrire;
+  const saisie = (id: string) => (e: PointerEvent<HTMLButtonElement>) => { if (e.button) return; e.preventDefault(); e.currentTarget.focus(); setToutes(true); setGlisse({ id, ordre: ordonnes.map((p) => p.id) }); };
+  const enCours = glisse?.id;
+  useEffect(() => {
+    if (!enCours) return;
+    const groupes = base.map((p) => p.id);
+    let y = 0, x = 0, image = 0, dernierVu: string | undefined;
+    // Une carte déjà échangée ne l'est pas de nouveau tant que le doigt est dessus : deux cartes de tailles différentes se croiseraient sans fin.
+    const viser = () => { const c = document.elementsFromPoint(x, y).map((n) => n.closest<HTMLElement>('[data-projet]')).find(Boolean)?.dataset.projet; if (c !== dernierVu && c && c !== enCours) setGlisse((g) => g && { ...g, ordre: deplacer(g.ordre, g.ordre.filter((i) => groupes.includes(i)), g.id, c) }); dernierVu = c; };
+    // Près d'un bord, la page défile toute seule.
+    const defiler = () => { const v = y < 110 ? -9 : y > innerHeight - 130 ? 9 : 0; if (v && y) scrollBy(0, v); image = requestAnimationFrame(defiler); };
+    const bouger = (e: globalThis.PointerEvent) => { x = e.clientX; y = e.clientY; viser(); }, fin = (garder: boolean) => () => { const g = dernier.current; setGlisse(null); if (garder && g) void ecrireRef.current(g.ordre); }, lacher = fin(true), annuler = fin(false), touche = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') annuler(); };
+    addEventListener('pointermove', bouger); addEventListener('pointerup', lacher); addEventListener('pointercancel', annuler); addEventListener('keydown', touche); image = requestAnimationFrame(defiler);
+    return () => { removeEventListener('pointermove', bouger); removeEventListener('pointerup', lacher); removeEventListener('pointercancel', annuler); removeEventListener('keydown', touche); cancelAnimationFrame(image); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enCours]);
+  const clavier = (id: string, i: number) => (e: KeyboardEvent) => { const v = /^Arrow(Up|Left)$/.test(e.key) ? -1 : /^Arrow(Down|Right)$/.test(e.key) ? 1 : 0; if (v) { e.preventDefault(); placer(id, base[i + v]?.id); } };
 
-function Avancement({ etapes }: { etapes: F<Etape>[] }) {
-  const a = avancement(etapes);
-  if (!a) return <p className="avancee-p2">Aucune étape notée</p>;
-  return <div className="avancee-p2"><span>{a.faites} sur {a.total} étape{a.total > 1 ? 's' : ''}</span><b>{a.part} %</b><i style={style({ '--part': `${a.part}%` })} /></div>;
-}
+  // Un projet qui vient d'arriver se voit tout de suite, même à la suite des autres.
+  const nombre = useRef(base.length);
+  useEffect(() => { if (base.length > nombre.current) setToutes(true); nombre.current = base.length; }, [base.length]);
 
-function CarteProjet({ p, etapes, ouvrir }: { p: F<Projet>; etapes: F<Etape>[]; ouvrir: Ouvrir }) {
-  const c = p.champs, siennes = etapesDe(p.id, etapes), suite = c.statut === 'termine' ? undefined : prochaine(siennes);
-  return (
-    <article className={`projet-p2 ${c.statut}`} aria-label={c.nom}>
-      <div className="haut-p2"><a href={`#/projets/${p.id}`}>{c.nom}</a><button type="button" className="rond nu" aria-label={`Modifier ${c.nom}`} onClick={() => ouvrir(modifier(p))}><Icone nom="modifier" taille={18} /></button></div>
-      {c.description && <p className="resume-p2">{c.description}</p>}
-      <Avancement etapes={siennes} />
-      {suite && <label className="suite-p2"><input type="checkbox" aria-label={suite.champs.titre} checked={false} onChange={() => cocher(suite.id)} /><span><small>Prochaine étape</small><strong>{suite.champs.titre}</strong>{suite.champs.jour && <small>{court(suite.champs.jour)}</small>}</span></label>}
-      {(c.fin || c.budgetCentimes != null) && <div className="reperes-p2">{c.fin && <span><Icone nom="calendrier" taille={17} />{court(c.fin)}</span>}{c.budgetCentimes != null && <span><Icone nom="pieces" taille={17} />Budget : {euros(c.budgetCentimes)}</span>}</div>}
-      <a className="voir-p2" href={`#/projets/${p.id}`} aria-label={`Voir le projet ${c.nom}`}>Voir le projet<Icone nom="apres" taille={18} /></a>
-    </article>
-  );
-}
-
-/** Plusieurs étapes s'écrivent à la suite : le champ se vide et garde le curseur. */
-function AjoutEtape({ parentId }: { parentId: string }) {
-  const champ = useRef<HTMLInputElement>(null), [erreur, setErreur] = useState('');
-  const envoi = async (x: FormEvent<HTMLFormElement>) => {
-    x.preventDefault();
-    const f = x.currentTarget, d = new FormData(f), titre = String(d.get('titre')).trim();
-    if (!titre) return champ.current?.focus();
-    try { await saisir('etape', crypto.randomUUID(), 'modifier', { parentId, titre, jour: String(d.get('jour')) || null, creeLe: new Date().toISOString() }); setErreur(''); f.reset(); champ.current?.focus(); } catch (e) { setErreur(e instanceof Error ? e.message : 'L’étape n’a pas pu être enregistrée.'); }
-  };
-  return <form className="ajout-p2" onSubmit={(x) => void envoi(x)}><label>Nouvelle étape<input ref={champ} name="titre" maxLength={200} autoComplete="off" /></label><label>Date, facultative<input type="date" name="jour" /></label><button className="bouton"><Icone nom="plus" taille={18} />Ajouter l'étape</button>{erreur && <p role="alert">{erreur}</p>}</form>;
-}
-
-const LigneEtape = ({ e, ouvrir }: { e: F<Etape>; ouvrir: Ouvrir }) => (
-  <li className="etape-p2"><label><input type="checkbox" aria-label={e.champs.titre} checked={!!e.champs.faite} onChange={() => cocher(e.id)} /><span><strong className={e.champs.faite ? 'fini' : undefined}>{e.champs.titre}</strong>{e.champs.jour && <small>{court(e.champs.jour)}</small>}</span></label>
-    <button type="button" className="rond nu" aria-label={`Modifier l'étape ${e.champs.titre}`} onClick={() => ouvrir({ type: 'etape', titre: 'Étape', champs: CHAMPS_ETAPE, fiche: e })}><Icone nom="modifier" taille={18} /></button></li>
-);
-
-function PageProjet({ p, etapes, ouvrir }: { p: F<Projet>; etapes: F<Etape>[]; ouvrir: Ouvrir }) {
-  const c = p.champs, siennes = etapesDe(p.id, etapes), afaire = siennes.filter((e) => !e.champs.faite), faites = siennes.filter((e) => e.champs.faite);
-  const infos: [string, string | null | undefined][] = [['Situation', STATUTS.find(([s]) => s === c.statut)![1]], ['Début', c.debut && jourLong(c.debut)], ['Date importante ou fin', c.fin && jourLong(c.fin)], ['Budget prévu', c.budgetCentimes == null ? null : euros(c.budgetCentimes)]];
+  // Sur téléphone, les deux premières cartes, puis les autres à la demande.
+  const limite = etroit && !toutes && !rangement ? 2 : Infinity, reste = montres.length - limite;
   return (
     <>
-      <header className="entete-h"><a href="#/projets" aria-label="Revenir aux projets"><Icone nom="avant" taille={26} /></a><h1>{c.nom}</h1></header>
-      <div className="deux-p2">
-        <section className="panneau" aria-label="Étapes">
-          <Titre icone="liste" nom="Étapes" />
-          <Avancement etapes={siennes} />
-          {afaire.length > 0 && <ul>{afaire.map((e) => <LigneEtape key={e.id} e={e} ouvrir={ouvrir} />)}</ul>}
-          <AjoutEtape parentId={p.id} />
-          {faites.length > 0 && <details><summary>Étapes faites ({faites.length})</summary><ul>{faites.map((e) => <LigneEtape key={e.id} e={e} ouvrir={ouvrir} />)}</ul></details>}
-        </section>
-        <section className="panneau" aria-label="Le projet">
-          <Titre icone="couches" nom="Le projet" />
-          {c.description && <p className="note-fa">{c.description}</p>}
-          {c.objectif && <div><small>But recherché</small><p className="note-fa">{c.objectif}</p></div>}
-          <dl className="infos-p2">{infos.map(([nom, v]) => v && <div key={nom}><dt>{nom}</dt><dd>{v}</dd></div>)}</dl>
-          {c.lien && <a className="bouton" href={c.lien} target="_blank" rel="noopener noreferrer">Ouvrir le lien</a>}
-          <div className="actions">
-            {c.statut === 'termine' ? <button type="button" className="bouton principal" onClick={() => situer(p.id, 'actif')}>Rouvrir le projet</button> : <button type="button" className="bouton principal" onClick={() => situer(p.id, 'termine')}><Icone nom="coche" />Marquer comme terminé</button>}
-            {c.statut === 'actif' && <button type="button" className="bouton" onClick={() => situer(p.id, 'pause')}>Mettre en pause</button>}
-            {c.statut === 'pause' && <button type="button" className="bouton" onClick={() => situer(p.id, 'actif')}>Reprendre</button>}
-            <button type="button" className="bouton" onClick={() => ouvrir(modifier(p))}><Icone nom="modifier" />Modifier ou supprimer</button>
-          </div>
-        </section>
+      <header className="entete-fa"><PaysageProjets /><span className="rond-s"><Icone nom="couches" taille={30} /></span><h1>Mes projets</h1><p>Les grands chantiers de ma vie, étape par étape.</p><button type="button" className="bouton principal" onClick={() => tout.ouvrir({ quoi: 'nouveau' })}><Icone nom="plus" />Nouveau projet</button></header>
+      <div className="outils-pr">
+        <div role="group" aria-label="Filtrer les projets">{STATUTS.map(([s, nom]) => <button type="button" key={s} className="bouton" aria-pressed={filtre === s} onClick={() => { setFiltre(s); setToutes(false); nombre.current = de(s).length; }}><Icone nom={ICONES_FILTRE[s]} taille={18} />{s === 'termine' ? 'Terminés' : nom} ({de(s).length})</button>)}</div>
+        {base.length > 1 && <div><button type="button" className="bouton" aria-pressed={rangement} disabled={tri !== 'moi'} onClick={() => setRangement(!rangement)}><Icone nom="ordre" taille={18} />{rangement ? 'Terminer' : 'Réorganiser'}</button><div className="tri-pr"><select aria-label="Affichage" value={tri} onChange={(e) => { setTri(e.target.value as 'moi'); setRangement(false); }}><option value="moi">Mon ordre</option><option value="priorite">Par priorité</option></select></div></div>}
       </div>
+      {montres.length ? <section aria-label={filtre === 'termine' ? 'Projets terminés' : `Projets ${STATUTS.find(([s]) => s === filtre)![1].toLowerCase()}`} className={`grille-pr${glisse ? ' glisse' : ''}${rangement ? ' resserree' : ''}`}>{montres.slice(0, limite).map((p, i) => {
+        const monter = libre && i > 0 ? () => placer(p.id, base[i - 1]!.id) : undefined, descendre = libre && i < base.length - 1 ? () => placer(p.id, base[i + 1]!.id) : undefined;
+        return <Carte key={p.id} p={p} tout={tout} enMain={glisse?.id === p.id} ranger={rangement} prise={libre ? { saisir: saisie(p.id), clavier: clavier(p.id, i) } : null} monter={monter} descendre={descendre} />;
+      })}</section> : <section className="panneau"><Vide>{!tout.projets.length ? 'Donnez un nom à votre projet. Tout le reste est facultatif.' : filtre === 'actif' ? 'Aucun projet en cours pour le moment.' : filtre === 'avenir' ? 'Aucun projet à venir pour le moment.' : 'Aucun projet terminé pour le moment.'}</Vide></section>}
+      {reste > 0 && <button type="button" className="bouton autres-pr" onClick={() => setToutes(true)}>{reste > 1 ? `Voir les ${reste} autres projets` : 'Voir l’autre projet'}<Icone nom="bas" taille={18} /></button>}
+      {filtre === 'actif' && avenir.length > 0 && <section className="prochains-pr" aria-label="Mes prochains projets"><div className="titre-s"><Icone nom="objectif" taille={28} /><h2>Mes prochains projets</h2></div><ul>{avenir.map((p) => <li key={p.id}><a href={`#/projets/${p.id}`}><span className="tuile-pr"><Icone nom={ICONES[themeDe(p.champs)]} taille={24} /></span><strong>{p.champs.nom}</strong>{(p.champs.debut || p.champs.fin) && <small>{p.champs.debut ? `Début : ${court(p.champs.debut)}` : `Échéance : ${court(p.champs.fin!)}`}</small>}<Icone nom="apres" taille={20} /></a></li>)}</ul></section>}
+      {archives.length > 0 && <details className="panneau archives-pr"><summary>Projets archivés ({archives.length})</summary><ul>{archives.map((p) => <li key={p.id}><a href={`#/projets/${p.id}`}>{p.champs.nom}</a><button type="button" className="bouton" aria-label={`Sortir ${p.champs.nom} des archives`} onClick={() => void saisir('projet', p.id, 'modifier', { archive: false })}>Reprendre</button></li>)}</ul></details>}
     </>
   );
 }
 
 export function Projets({ adresse }: { adresse: string }) {
-  const fiches = useFiches('projet'), lesEtapes = useFiches('etape'), { rendu, ouvrir } = useEditeur();
+  const f = { projet: useFiches('projet'), etape: useFiches('etape'), coffre: useFiches('coffre'), mouvement: useFiches('mouvement'), optionProjet: useFiches('optionProjet') };
+  const editeur = useEditeur(), effacement = useEffacer(), [o, setO] = useState<Ouvert | null>(null), [, page = '', code = ''] = adresse.split('/');
   useBarreDuBas();
-  if (!fiches || !lesEtapes) return null;
-  const projets = visibles<Projet>(fiches), etapes = visibles<Etape>(lesEtapes), choisi = projets.find((p) => p.id === adresse.split('/')[1]);
-  const [actifs, pause, termines] = STATUTS.map(([s]) => ranger(projets.filter((p) => p.champs.statut === s), etapes)) as [F<Projet>[], F<Projet>[], F<Projet>[]];
-  const cartes = (l: F<Projet>[]) => <div className="grille-p2">{l.map((p) => <CarteProjet key={p.id} p={p} etapes={etapes} ouvrir={ouvrir} />)}</div>;
+  if (Object.values(f).some((x) => !x)) return null;
+  const coffres = visibles<Coffre>(f.coffre);
+  const tout: Tout = { projets: visibles<Projet>(f.projet), etapes: visibles<Etape>(f.etape), coffres, mouvements: visibles<Mouvement>(f.mouvement), options: visibles<OptionProjet>(f.optionProjet), modifier: (p) => editeur.ouvrir({ type: 'projet', titre: 'Modifier le projet', champs: champsProjet(coffres, p.champs), fiche: p, sansSuppression: true }), ouvrir: (x) => (x.quoi === 'nouveau' ? editeur.ouvrir(nouveau(coffres)) : setO(x)) };
+  const fermer = () => setO(null), choisi = tout.projets.find((p) => p.id === page);
+  const retirer = (type: 'projet' | 'etape' | 'optionProjet', id: string, mot: string) => { fermer(); void effacement.retirer(id, mot, () => saisir(type, id, 'supprimer'), () => saisir(type, id, 'restaurer')); };
+  const boite = () => {
+    // La fiche relue à chaque rendu : la boîte montre toujours l'état enregistré.
+    const p = o?.p && tout.projets.find((x) => x.id === o.p.id);
+    if (!o || !p) return null;
+    const siens = enOrdre(tout.projets.filter((x) => !x.champs.archive && groupe(x.champs) === groupe(p.champs))), i = siens.findIndex((x) => x.id === p.id), tous = enOrdre(tout.projets.filter((x) => !x.champs.archive));
+    const vers = (cible: F<Projet> | undefined) => cible && i >= 0 ? () => void ranger('projet', deplacer(tous.map((x) => x.id), siens.map((x) => x.id), p.id, cible.id).flatMap((id) => tous.find((x) => x.id === id) ?? [])) : undefined;
+    switch (o.quoi) {
+      case 'options': return <BoiteOptions key="options" p={p} tout={tout} fermer={fermer} monter={vers(siens[i - 1])} descendre={vers(siens[i + 1])} fait={(mot, annuler) => void effacement.retirer(p.id, mot, async () => {}, annuler)} />;
+      case 'archiver': return <Confirmer key="archiver" titre={`Archiver ${p.champs.nom} ?`} texte="Il quittera la page, le Planning et l’accueil. Vous le retrouverez en bas de Mes projets, avec tout son contenu." oui="Archiver le projet" fermer={fermer} faire={() => { fermer(); void effacement.retirer(p.id, 'Projet archivé', () => saisir('projet', p.id, 'modifier', { archive: true }), () => saisir('projet', p.id, 'modifier', { archive: false })); if (page) location.hash = '#/projets'; }} />;
+      case 'supprimer': return <Confirmer key="supprimer" titre={`Supprimer ${p.champs.nom} ?`} texte="Il restera 30 jours dans la corbeille, dans Recherche, avec ses étapes et sa photo. Les dépenses et l’épargne de Finances ne changent pas." oui="Supprimer le projet" fermer={fermer} faire={() => { retirer('projet', p.id, 'Projet supprimé'); if (page) location.hash = '#/projets'; }} />;
+      case 'etape': return <SaisieEtape key="etape" p={p} siennes={etapesDe(p.id, tout.etapes)} fiche={o.fiche} fermer={fermer} supprimer={() => retirer('etape', o.fiche!.id, 'Étape supprimée')} />;
+      case 'depenses': return <RelierDepenses key="depenses" p={p} tout={tout} fermer={fermer} />;
+      case 'option': return <SaisieOption key="option" p={p} genre={o.genre} fiche={o.fiche} tout={tout} fermer={fermer} supprimer={() => retirer('optionProjet', o.fiche!.id, 'Élément supprimé')} />;
+      case 'criteres': return <SaisieCriteres key="criteres" p={p} fermer={fermer} />;
+    }
+  };
   return (
     <main className="page page-sport page-projets">
-      {choisi ? <PageProjet key={choisi.id} p={choisi} etapes={etapes} ouvrir={ouvrir} /> : <>
-        <header className="entete-fa"><PaysageProjets /><span className="rond-s"><Icone nom="couches" taille={30} /></span><h1>Projets</h1><p>Avancer à votre rythme, une étape après l’autre.</p><button type="button" className="bouton principal" onClick={() => ouvrir({ type: 'projet', titre: 'Nouveau projet', champs: CHAMPS_PROJET })}><Icone nom="plus" />Nouveau projet</button></header>
-        <section className="panneau" aria-label="En cours"><Titre icone="couches" nom="En cours" nombre={actifs.length} />{actifs.length ? cartes(actifs) : <Vide>{projets.length ? 'Aucun projet en cours pour le moment.' : 'Donnez un nom à votre projet. Tout le reste est facultatif.'}</Vide>}</section>
-        {pause.length > 0 && <section className="panneau" aria-label="En pause"><Titre icone="pause" nom="En pause" nombre={pause.length} />{cartes(pause)}</section>}
-        {termines.length > 0 && <section className="panneau" aria-label="Terminés"><details><summary>Terminés ({termines.length})</summary>{cartes(termines)}</details></section>}
-      </>}
-      {rendu}
+      {page === 'propositions' ? <Propositions code={code} projets={tout.projets} /> : choisi ? <Fiche key={choisi.id} p={choisi} tout={tout} /> : <Liste tout={tout} />}
+      {editeur.rendu}{boite()}{effacement.message}
     </main>
   );
 }

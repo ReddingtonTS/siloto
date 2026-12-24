@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { ecrirePropositions } from '../src/partage/projets.ts';
 import { aller } from './navigation.ts';
 import { ouvrir, photo } from './sans-compte.ts';
 
@@ -10,8 +11,9 @@ const projet = (n: number, nom: string, plus: object = {}): Semee => [id(n), 'pr
 const etape = (n: number, p: number, titre: string, plus: object = {}): Semee => [id(n), 'etape', { parentId: id(p), titre, creeLe, ...plus }];
 /** Données fictives. */
 const FICHES: Semee[] = [
-  projet(1, 'Aménager le balcon avec des plantes et une petite table', { description: 'Un coin au calme.', objectif: 'Y manger au printemps.', debut: '2026-12-01', fin: '2027-03-20', budgetCentimes: 25_000, lien: 'https://example.org/' }), projet(2, 'Reliure'), projet(3, 'Trier les photos', { fin: '2027-01-31' }), projet(4, 'Commode', { statut: 'pause', budgetCentimes: 8_000 }), projet(5, 'Couloir', { statut: 'termine' }),
-  etape(10, 1, 'Mesurer', { faite: true, jour: '2026-12-05' }), etape(11, 1, 'Commander les jardinières', { jour: '2026-12-29' }), etape(12, 1, 'Installer une guirlande'), etape(13, 3, 'Supprimer les doubles'), etape(14, 5, 'Première couche', { faite: true }),
+  projet(1, 'Aménager le balcon avec des plantes et une petite table', { categorie: 'Maison', priorite: 'basse', description: 'Un coin au calme.', debut: '2026-12-01', fin: '2027-03-20', budgetCentimes: 25_000, lien: 'https://example.org/', coffreId: id(30) }), projet(2, 'Reliure', { creeLe: '2026-12-02T08:00:00.000Z', priorite: 'haute' }), projet(3, 'Trier les photos', { creeLe: '2026-12-03T08:00:00.000Z', fin: '2027-01-31' }), projet(4, 'Commode', { creeLe: '2026-12-04T08:00:00.000Z', statut: 'pause' }), projet(5, 'Couloir', { statut: 'termine' }), projet(6, 'Lac', { statut: 'avenir', categorie: 'Voyage' }),
+  etape(10, 1, 'Mesurer', { rang: 0, faite: true, jour: '2026-12-05' }), etape(11, 1, 'Commander les jardinières', { rang: 1, jour: '2026-12-29' }), ...['Poncer', 'Peindre', 'Planter', 'Arroser', 'Installer une guirlande', 'Inviter'].map((t, i) => etape(12 + i, 1, t, { rang: 10 + i })), etape(20, 3, 'Supprimer les doubles'), etape(21, 5, 'Première couche', { faite: true }),
+  [id(30), 'coffre', { nom: 'Balcon', genre: 'epargne', objectifCentimes: 40_000, departCentimes: 5_000, creeLe }], [id(31), 'mouvement', { libelle: 'Jardinières', montantCentimes: 6_450, sens: 'depense', jour: '2026-12-10', creeLe }], [id(32), 'mouvement', { libelle: 'Terreau', montantCentimes: 1_200, sens: 'depense', jour: '2026-12-11', creeLe }],
 ];
 
 const boite = (page: Page) => page.getByRole('dialog');
@@ -33,90 +35,222 @@ async function preparer(semees: Semee[], ...a: Parameters<typeof ouvrir>) {
   }), semees);
   await page.goto('./#/projets');
   await page.reload();
-  await page.getByRole('heading', { name: 'Projets', level: 1 }).waitFor();
+  await page.getByRole('heading', { name: 'Mes projets', level: 1 }).waitFor();
   return r;
 }
 
-test('projets, étapes, planning et sauvegarde', async ({ browser }, info) => {
-  const { contexte, page, problemes } = await preparer(FICHES, browser, 820, 1180), carte = (nom: string) => page.getByRole('article', { name: nom });
+const TITRES = (page: Page) => page.locator('.grille-pr h3');
+const options = async (page: Page, nom: string, action: string) => { await page.getByRole('button', { name: `Options, ${nom}` }).click(); await bouton(page, action).click(); };
+/** Une vraie image, dessinée par le navigateur. */
+const image = async (page: Page, couleur: string, type: 'image/png' | 'image/jpeg' = 'image/png') => Buffer.from(await page.evaluate(([c, t]) => { const x = document.createElement('canvas'); x.width = 2400; x.height = 1200; const d = x.getContext('2d')!; d.fillStyle = c!; d.fillRect(0, 0, 2400, 1200); return x.toDataURL(t).split(',')[1]!; }, [couleur, type]), 'base64');
+/** La couleur au centre de la photo montrée. */
+const centre = (page: Page, nom: string) => page.getByRole('article', { name: nom }).locator('img').evaluate(async (i: HTMLImageElement) => { await i.decode(); const x = document.createElement('canvas'); x.width = x.height = 1; x.getContext('2d')!.drawImage(i, 0, 0, 1, 1); return { l: i.naturalWidth, c: [...x.getContext('2d')!.getImageData(0, 0, 1, 1).data].slice(0, 3).map((n) => Math.round(n / 85)) }; });
 
-  await test.step('la liste dit où en est chaque projet, sans rien inventer', async () => {
-    await expect(region(page, 'En cours').getByRole('article')).toHaveText([/Aménager.*1 sur 3 étapes.*33 %.*Prochaine étape.*Commander les jardinières.*Mar\. 29 déc\..*Sam\. 20 mars 2027.*250,00\s€/, /Trier les photos.*0 sur 1 étape.*0 %/, /Reliure.*Aucune étape notée/]);
-    await expect(carte('Reliure')).not.toContainText('%');
-    await expect(region(page, 'En pause')).toContainText('Commode');
-    await expect(carte('Couloir')).toHaveCount(0);
-    await region(page, 'Terminés').getByText('Terminés (1)').click();
-    await expect(carte('Couloir')).toContainText('100 %');
+test('projets : cartes, étapes, ordre, photos, Finances, Planning, hors ligne et sauvegarde', async ({ browser }, info) => {
+  test.setTimeout(120_000);
+  const { contexte, page, problemes } = await preparer(FICHES, browser, 1440, 900), carte = (nom: string | RegExp) => page.getByRole('article', { name: nom }), balcon = carte(/^Aménager/), etapes = region(page, 'Étapes');
+
+  await test.step('tout se lit sur les cartes, sans rien inventer', async () => {
+    await expect(TITRES(page)).toHaveText([/^Aménager/, 'Reliure', 'Trier les photos', 'Commode']);
+    await expect(balcon).toContainText(/En cours.*Un coin au calme.*1 sur 8 étapes.*12 %/);
+    await expect(balcon).toContainText(/Épargne : Balcon50\s€ \/ 400\s€.*Budget cible250\s€/);
+    await expect(balcon.getByRole('listitem')).toHaveCount(6);
+    await balcon.getByRole('button', { name: 'Voir toutes les étapes (8)' }).click();
+    await expect(balcon.getByRole('listitem')).toHaveCount(8);
+    await expect(carte('Reliure')).not.toContainText(/%|€/);
+    await expect(carte('Commode')).toContainText('En pause');
+    await expect(region(page, 'Mes prochains projets')).toContainText('Lac');
+    // Trois cartes par ligne, de même hauteur ; la quatrième passe à la ligne.
+    const b = await page.locator('.carte-pr').evaluateAll((l) => l.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
+    expect([b[0], b[1]]).toEqual([b[1], b[2]]);
+    expect(b[3]![0]).toBeGreaterThan(b[0]![0]!);
+    await page.getByRole('button', { name: 'Terminés (1)' }).click();
+    await expect(TITRES(page)).toHaveText(['Couloir']);
+    await page.getByRole('button', { name: 'À venir (1)' }).click();
+    await expect(TITRES(page)).toHaveText(['Lac']);
+    await page.getByRole('button', { name: 'En cours (4)' }).click();
   });
 
-  await test.step('cocher la prochaine étape fait avancer, ici et dans le Planning', async () => {
-    const balcon = page.getByRole('article', { name: /^Aménager/ });
+  await test.step('cocher sur la carte fait avancer aussitôt, ici et dans le Planning', async () => {
     await aller(page, 'Planning');
     await expect(region(page, 'À venir')).toContainText('Commander les jardinières');
     await page.goto('./#/projets');
     await balcon.getByRole('checkbox', { name: 'Commander les jardinières' }).click();
-    await expect(balcon).toContainText('66 %');
-    await expect(balcon).toContainText('Installer une guirlande');
+    await expect(balcon).toContainText('25 %');
     await aller(page, 'Planning');
     await expect(region(page, 'À venir')).not.toContainText('Commander les jardinières');
     await page.goto('./#/projets');
+    await balcon.getByRole('checkbox', { name: 'Commander les jardinières' }).click();
+    await expect(balcon).toContainText('12 %');
   });
 
-  const etapes = region(page, 'Étapes'), fiche = region(page, 'Le projet');
-  await test.step('créer avec le seul nom, puis écrire ses étapes à la suite', async () => {
-    const avant = (await fiches(page)).length;
+  await test.step('l’ordre : glisser, boutons, clavier, vue par priorité', async () => {
+    const prise = (await page.getByRole('button', { name: 'Déplacer Trier les photos', exact: true }).boundingBox())!, cible = (await carte('Reliure').boundingBox())!;
+    await page.mouse.move(prise.x + 20, prise.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(cible.x + 60, cible.y + 150, { steps: 8 });
+    await expect(TITRES(page)).toHaveText([/^Aménager/, 'Trier les photos', 'Reliure', 'Commode']);
+    await page.mouse.up();
+    await expect(async () => expect((await fiches(page)).filter((f) => f.type === 'projet' && f.champs.rang != null).length).toBe(6)).toPass();
+    await options(page, 'Commode', 'Déplacer vers le haut');
+    await expect(TITRES(page)).toHaveText([/^Aménager/, 'Trier les photos', 'Commode', 'Reliure']);
+    await page.getByRole('button', { name: 'Fermer' }).click();
+    await page.getByRole('button', { name: 'Déplacer Reliure', exact: true }).press('ArrowUp');
+    await expect(TITRES(page)).toHaveText([/^Aménager/, 'Trier les photos', 'Reliure', 'Commode']);
+    await page.getByRole('button', { name: 'Réorganiser' }).click();
+    await page.getByRole('button', { name: 'Déplacer Reliure vers le haut' }).click();
+    await expect(TITRES(page)).toHaveText([/^Aménager/, 'Reliure', 'Trier les photos', 'Commode']);
+    await page.getByRole('button', { name: 'Terminer', exact: true }).click();
+    await page.getByLabel('Affichage').selectOption('priorite');
+    await expect(TITRES(page)).toHaveText(['Reliure', /^Aménager/, 'Trier les photos', 'Commode']);
+    await page.getByLabel('Affichage').selectOption('moi');
+    await options(page, 'Commode', 'Déplacer vers le haut');
+    await page.getByRole('button', { name: 'Fermer' }).click();
+    await page.reload();
+    await expect(TITRES(page)).toHaveText([/^Aménager/, 'Reliure', 'Commode', 'Trier les photos']);
+  });
+
+  await test.step('créer avec le seul nom, puis gérer ses étapes', async () => {
     await page.getByRole('button', { name: 'Nouveau projet' }).click();
     await boite(page).getByLabel('Nom du projet').fill('Potager');
     await enregistrer(page);
-    await carte('Potager').getByRole('link', { name: 'Voir le projet Potager' }).click();
-    const champ = etapes.getByLabel('Nouvelle étape');
-    await champ.fill('   ');
-    await champ.press('Enter');
-    await champ.fill('Semer');
-    await champ.press('Enter');
-    await expect(champ).toHaveValue('');
+    await expect(TITRES(page).last()).toHaveText('Potager');
+    await carte('Potager').getByRole('link', { name: 'Potager', exact: true }).click();
+    const champ = etapes.getByLabel('Nouvelle étape'), noms = etapes.locator('ol > li strong');
+    for (const t of ['   ', 'Semer', 'Bêcher']) { await champ.fill(t); await champ.press('Enter'); if (t.trim()) await expect(champ).toHaveValue(''); }
     await expect(champ).toBeFocused();
-    await champ.fill('Bêcher');
-    await etapes.getByLabel('Date, facultative').fill('2026-12-26');
-    await etapes.getByRole('button', { name: "Ajouter l'étape" }).click();
-    // L'étape datée passe devant.
-    await expect(etapes.getByRole('listitem')).toHaveText([/Bêcher.*Sam\. 26 déc\./, /Semer/]);
-    expect((await fiches(page)).length).toBe(avant + 3);
-  });
-
-  await test.step('modifier, faire, défaire et supprimer une étape', async () => {
+    await expect(noms).toHaveText(['Semer', 'Bêcher']);
+    await etapes.getByRole('button', { name: "Monter l'étape Bêcher" }).click();
+    await expect(noms).toHaveText(['Bêcher', 'Semer']);
     await etapes.getByRole('button', { name: "Modifier l'étape Semer" }).click();
-    await boite(page).getByLabel('Étape').fill('Semer les radis');
+    await boite(page).getByLabel('Étape', { exact: true }).fill('Semer les radis');
+    await boite(page).getByLabel('Description, facultative').fill('En ligne.');
+    await boite(page).getByLabel('Échéance, facultative').fill('2026-12-26');
+    await boite(page).getByLabel('Sous-tâches, une par ligne').fill('Graines\nArrosoir');
     await enregistrer(page);
-    await etapes.getByRole('checkbox', { name: 'Semer les radis' }).click();
-    await etapes.getByText('Étapes faites (1)').click();
-    await etapes.getByRole('checkbox', { name: 'Semer les radis' }).click();
+    await expect(etapes).toContainText('En ligne.');
+    await expect(etapes).toContainText('Sam. 26 déc.');
+    await etapes.getByRole('checkbox', { name: 'Graines' }).click();
+    // Une sous-tâche ne termine pas l'étape.
     await expect(etapes).toContainText('0 sur 2 étapes');
-    await etapes.getByRole('button', { name: "Modifier l'étape Semer les radis" }).click();
+    await etapes.getByRole('checkbox', { name: 'Semer les radis' }).click();
+    await expect(etapes).toContainText('50 %');
+    await etapes.getByRole('checkbox', { name: 'Semer les radis' }).click();
+    await expect(etapes).toContainText('0 %');
+    await etapes.getByRole('button', { name: "Modifier l'étape Bêcher" }).click();
     await bouton(page, 'Supprimer').click();
     await expect(etapes).toContainText('0 sur 1 étape');
     await page.getByRole('button', { name: 'Annuler' }).click();
-    await expect(etapes).toContainText('0 sur 2 étapes');
-  });
-
-  await test.step('mettre en pause, reprendre, terminer, rouvrir', async () => {
-    for (const [action, etat] of [['Mettre en pause', 'En pause'], ['Reprendre', 'En cours'], ['Marquer comme terminé', 'Terminé'], ['Rouvrir le projet', 'En cours']] as const) {
-      await fiche.getByRole('button', { name: action }).click();
-      await expect(fiche.getByRole('definition').first()).toHaveText(etat);
-    }
+    await expect(noms).toHaveText(['Bêcher', 'Semer les radis']);
+    await page.getByRole('button', { name: 'Modifier le projet' }).click();
+    await boite(page).getByLabel('Statut').selectOption('avenir');
+    await boite(page).getByLabel('Priorité').selectOption('haute');
+    await boite(page).getByLabel('Notes').fill('Au printemps.');
+    await enregistrer(page);
+    await expect(region(page, 'Le projet')).toContainText(/Au printemps\..*Haute/);
+    for (const action of ['Commencer', 'Marquer comme terminé', 'Rouvrir']) await page.getByRole('button', { name: action }).click();
     // Terminer un projet ne coche pas ses étapes à la place de la personne.
     await expect(etapes).toContainText('0 sur 2 étapes');
+    await page.getByRole('link', { name: 'Revenir aux projets' }).click();
+    await expect(carte('Potager')).toContainText('1 sur 2 sous-tâches');
   });
 
-  await test.step('supprimer le projet, puis revenir en arrière', async () => {
-    await fiche.getByRole('button', { name: 'Modifier ou supprimer' }).click();
-    await bouton(page, 'Supprimer').click();
-    await expect(page.getByRole('heading', { name: 'Projets', level: 1 })).toBeVisible();
-    await expect(carte('Potager')).toHaveCount(0);
+  await test.step('photo : importer, remplacer, annuler, retirer', async () => {
+    const choisir = async (couleur: string) => { await page.getByRole('button', { name: 'Options, Potager' }).click(); await boite(page).locator('input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: await image(page, couleur) }); await ferme(page); };
+    await expect(carte('Potager').locator('img')).toHaveCount(0);
+    await choisir('#ff0000');
+    await expect.poll(() => centre(page, 'Potager')).toEqual({ l: 1600, c: [3, 0, 0] });
+    await choisir('#0000ff');
+    await expect.poll(() => centre(page, 'Potager')).toEqual({ l: 1600, c: [0, 0, 3] });
     await page.getByRole('button', { name: 'Annuler' }).click();
-    await expect(etapes).toContainText('Bêcher');
+    await expect.poll(() => centre(page, 'Potager')).toEqual({ l: 1600, c: [3, 0, 0] });
+    await options(page, 'Potager', 'Retirer la photo');
+    await expect(carte('Potager').locator('img')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Annuler' }).click();
+    await expect(carte('Potager').locator('img')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Options, Potager' }).click();
+    await boite(page).locator('input[type=file]').setInputFiles({ name: 'photo.heic', mimeType: 'image/heic', buffer: Buffer.from('illisible') });
+    await expect(boite(page).getByRole('alert')).toContainText('ne peut pas être lue ici');
+    await page.getByRole('button', { name: 'Fermer' }).click();
+    await page.reload();
+    await expect.poll(() => centre(page, 'Potager')).toEqual({ l: 1600, c: [3, 0, 0] });
+  });
+
+  await test.step('Finances reste la source : les dépenses sont reliées, jamais copiées', async () => {
+    const avant = (await fiches(page)).filter((f) => ['mouvement', 'coffre'].includes(f.type));
+    await page.goto('./#/projets/' + id(1));
+    const budget = region(page, 'Budget et épargne');
+    await budget.getByRole('button', { name: 'Relier des dépenses de Finances' }).click();
+    await boite(page).getByRole('checkbox', { name: /Jardinières/ }).click();
+    await enregistrer(page);
+    await expect(budget).toContainText(/Dépenses reliées64,50\s€/);
+    expect((await fiches(page)).filter((f) => ['mouvement', 'coffre'].includes(f.type))).toEqual(avant);
+    await budget.getByRole('link', { name: /Épargne/ }).click();
+    await expect(page.getByRole('main')).toContainText('Balcon');
+    await page.goto('./#/projets');
+  });
+
+  await test.step('véhicules et scénarios, sans décision imposée', async () => {
+    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await boite(page).getByLabel('Nom du projet').fill('Changer de voiture');
+    await page.clock.setFixedTime(new Date(+MAINTENANT + 60_000));
+    await boite(page).getByLabel('Catégorie').fill('Automobile');
+    await enregistrer(page);
+    await carte('Changer de voiture').getByRole('link', { name: 'Changer de voiture', exact: true }).click();
+    const r = region(page, 'Véhicules et scénarios');
+    await r.getByRole('button', { name: 'Choisir mes critères' }).click();
+    await boite(page).getByLabel('Critères, un par ligne').fill('Places\nCoffre');
+    await enregistrer(page);
+    for (const [ajouter, nom, prix] of [['Ajouter un véhicule envisagé', 'Modèle A', '15 000'], ['Ajouter un véhicule à vendre', 'Actuelle', '']] as const) {
+      await r.getByRole('button', { name: ajouter }).click();
+      await boite(page).getByLabel('Nom', { exact: true }).fill(nom);
+      await boite(page).getByLabel(/^Prix/).fill(prix);
+      if (prix) await boite(page).getByLabel('Places').fill('7');
+      await enregistrer(page);
+    }
+    await expect(r).toContainText(/Modèle A15\s000,00\s€Places 7/);
+    await r.getByRole('button', { name: 'Ajouter un scénario' }).click();
+    await boite(page).getByLabel('Nom', { exact: true }).fill('Échanger');
+    await boite(page).getByLabel('Acheter').selectOption({ label: 'Modèle A' });
+    await boite(page).getByLabel('Actuelle').click();
+    await enregistrer(page);
+    await expect(r).toContainText('Reste à financer : prix manquant');
+    await r.getByRole('button', { name: 'Modifier Actuelle' }).click();
+    await boite(page).getByLabel(/^Prix/).fill('4000');
+    await enregistrer(page);
+    await expect(r).toContainText(/Reste à financer : 11\s000,00\s€/);
     await page.getByRole('link', { name: 'Revenir aux projets' }).click();
-    expect((await fiches(page)).filter((f) => f.type === 'mouvement')).toEqual([]);
+  });
+
+  await test.step('archiver et supprimer demandent confirmation, et s’annulent', async () => {
+    await options(page, 'Reliure', 'Supprimer');
+    await bouton(page, 'Garder').click();
+    await expect(carte('Reliure')).toBeVisible();
+    await options(page, 'Reliure', 'Supprimer');
+    await bouton(page, 'Supprimer le projet').click();
+    await expect(carte('Reliure')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Annuler' }).click();
+    await expect(carte('Reliure')).toBeVisible();
+    await options(page, 'Trier les photos', 'Archiver');
+    await bouton(page, 'Archiver le projet').click();
+    await expect(carte('Trier les photos')).toHaveCount(0);
+    await page.getByText('Projets archivés (1)').click();
+    await page.getByRole('button', { name: 'Sortir Trier les photos des archives' }).click();
+    await expect(carte('Trier les photos')).toBeVisible();
+  });
+
+  await test.step('projets proposés par un lien : rien avant l’accord, jamais de doublon', async () => {
+    const n = (await fiches(page)).length, code = ecrirePropositions([{ nom: 'Potager', etapes: ['Rien'] }, { nom: 'Cabane', categorie: 'Maison', etapes: ['Dessiner', 'Bâtir'] }, { nom: 'Kayak' }]);
+    await page.goto(`./#/projets/propositions/${code}`);
+    await expect(region(page, 'Potager')).toContainText('déjà un projet de ce nom');
+    await page.getByRole('checkbox', { name: 'Bâtir' }).click();
+    expect((await fiches(page)).length).toBe(n);
+    await page.getByRole('button', { name: 'Ajouter ces 2 projets' }).click();
+    await expect(TITRES(page)).toHaveText(['Cabane', 'Kayak', /^Aménager/, 'Reliure', 'Commode', 'Trier les photos', 'Potager', 'Changer de voiture']);
+    await expect(carte('Cabane')).toContainText('0 sur 1 étape');
+    await page.goto('./#/projets/propositions/abime');
+    await expect(page.getByRole('main')).toContainText('Rien n’a été ajouté');
+    await page.goto('./#/projets');
   });
 
   await test.step('hors ligne, puis sauvegarde et restauration ailleurs', async () => {
@@ -144,8 +278,14 @@ test('projets, étapes, planning et sauvegarde', async ({ browser }, info) => {
     await p.getByRole('button', { name: 'Reprendre cette copie' }).click();
     await p.getByRole('heading', { name: /Camille/ }).waitFor();
     expect(await simple(p)).toEqual(await simple(page));
-    await p.goto('./#/projets/' + id(1));
-    await expect(region(p, 'Étapes')).toContainText('Commander les jardinières');
+    await page.goto('./#/projets');
+    await expect(carte('Noté hors ligne')).toBeVisible();
+    await p.goto('./#/projets');
+    // Sur téléphone : deux cartes, puis les autres, dans le même ordre, avec la photo.
+    await expect(TITRES(p)).toHaveText(['Cabane', 'Kayak']);
+    await p.getByRole('button', { name: /^Voir les \d+ autres projets$/ }).click();
+    expect(await TITRES(p).allTextContents()).toEqual(await TITRES(page).allTextContents());
+    await expect.poll(() => centre(p, 'Potager')).toEqual({ l: 1600, c: [3, 0, 0] });
     expect(autre.problemes).toEqual([]);
     await autre.contexte.close();
   });
@@ -161,10 +301,10 @@ for (const [nom, width, height] of [['telephone-320', 320, 568], ['telephone-360
     await page.reload();
     for (const a of ['projets', `projets/${id(1)}`]) {
       await page.goto(`./#/${a}`);
-      await expect(page.locator('main.page-projets .panneau').first()).toBeVisible();
+      await expect(page.locator('main.page-projets :is(.panneau, article)').first()).toBeVisible();
       await page.waitForTimeout(120);
       expect(await page.evaluate(() => {
-        const main = document.querySelector('main.page-projets')!, vus = [...main.querySelectorAll<HTMLElement>('button, a, summary')].filter((e) => e.getClientRects().length && e.checkVisibility()), nomDe = (e: Element) => `${e.textContent || e.getAttribute('aria-label')} ${Math.round(e.getBoundingClientRect().width)}×${Math.round(e.getBoundingClientRect().height)}`;
+        const main = document.querySelector('main.page-projets')!, vus = [...main.querySelectorAll<HTMLElement>('button, a:not([aria-hidden]), summary')].filter((e) => e.getClientRects().length && e.checkVisibility()), nomDe = (e: Element) => `${e.textContent || e.getAttribute('aria-label')} ${Math.round(e.getBoundingClientRect().width)}×${Math.round(e.getBoundingClientRect().height)}`;
         const barre = document.querySelector('nav.barre')!.getBoundingClientRect(), limite = barre.height ? barre.top : innerHeight, caches: string[] = [], rects = (e: Element) => { const r = [...e.getClientRects()]; return r.length ? r : [...e.children].flatMap((x) => [...x.getClientRects()]); };
         for (const e of vus) { e.scrollIntoView({ block: 'nearest' }); const r = rects(e)[0]!, la = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4); if (r.bottom > limite + 1 || !e.contains(la)) caches.push(nomDe(e)); }
         scrollTo(0, document.documentElement.scrollHeight);
@@ -176,12 +316,30 @@ for (const [nom, width, height] of [['telephone-320', 320, 568], ['telephone-360
         };
       }), `${a} ${nom}`).toEqual({ deborde: false, finVisible: true, caches: [], petits: [], coupes: [] });
     }
-    // Une boîte s'ouvre sur place, tient à l'écran et son dernier bouton s'atteint. « Annuler » reste au-dessus de la barre.
+    // Le menu d'une carte et sa confirmation tiennent à l'écran. « Annuler » reste au-dessus de la barre.
     await page.goto('./#/projets');
-    const reliure = page.getByRole('button', { name: 'Modifier Reliure' });
-    await reliure.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    if (width < 620) { await expect(page.getByRole('article')).toHaveCount(2); await page.getByRole('button', { name: 'Voir les 2 autres projets' }).click(); }
+    await expect(page.getByRole('article')).toHaveCount(4);
+    const lignes = await page.locator('.carte-pr').evaluateAll((l) => new Set(l.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+    expect(lignes).toBe(width < 620 ? 4 : 2);
+    if (nom === 'telephone-390') {
+      // Au doigt : la poignée déplace la carte, la page ne défile pas à sa place.
+      await page.getByRole('button', { name: 'Réorganiser' }).click();
+      const cdp = await contexte.newCDPSession(page), prise = page.getByRole('button', { name: 'Déplacer Trier les photos', exact: true });
+      await prise.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      const d = (await prise.boundingBox())!, x = d.x + 20, y = d.y + 20, h = (await page.getByRole('article', { name: 'Trier les photos' }).boundingBox())!.height, doigt = (type: 'touchStart' | 'touchMove' | 'touchEnd', v = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y - v }] });
+      await doigt('touchStart');
+      for (let i = 1; i <= 10; i++) await doigt('touchMove', (h * 0.9 * i) / 10);
+      await doigt('touchEnd');
+      await expect(TITRES(page)).toHaveText([/^Aménager/, 'Trier les photos', 'Reliure', 'Commode']);
+      await photo(page, 'pr-ranger-telephone-390');
+      await page.getByRole('button', { name: 'Terminer', exact: true }).click();
+      await expect.poll(async () => (await fiches(page)).find((f) => f.id === id(3))?.champs.rang).toBeLessThan((await fiches(page)).find((f) => f.id === id(2))!.champs.rang as number);
+    }
+    const menu = page.getByRole('button', { name: 'Options, Reliure' });
+    await menu.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     const avant = await page.evaluate(() => scrollY);
-    await reliure.click();
+    await menu.click();
     expect(await page.evaluate(() => scrollY)).toBe(avant);
     await boite(page).evaluate((d) => { d.scrollTop = d.scrollHeight; });
     const cadre = (await boite(page).boundingBox())!, dernier = (await bouton(page, 'Supprimer').boundingBox())!;
@@ -189,11 +347,12 @@ for (const [nom, width, height] of [['telephone-320', 320, 568], ['telephone-360
     expect(dernier.y + dernier.height).toBeLessThanOrEqual(height - (mobile ? 34 : 0) + 1);
     await photo(page, `pr-boite-${nom}`);
     await bouton(page, 'Supprimer').click();
+    await bouton(page, 'Supprimer le projet').click();
     const annuler = page.getByRole('button', { name: 'Annuler' }), a = (await annuler.boundingBox())!, barre = await page.locator('nav.barre').boundingBox();
     expect(a.y + a.height).toBeLessThanOrEqual(barre?.y ?? height);
     await photo(page, `pr-annuler-${nom}`);
     await annuler.click();
-    await expect(reliure).toBeVisible();
+    await expect(menu).toBeVisible();
     expect(problemes).toEqual([]);
     await contexte.close();
   });

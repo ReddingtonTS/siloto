@@ -2,7 +2,7 @@ import { chromium, devices, expect, test, type Browser, type Page } from '@playw
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { aller } from './navigation.ts';
+import { aller, optionProjet, toutVoir } from './navigation.ts';
 import { photo } from './sans-compte.ts';
 
 const MOT = 'quatre mots sans lien', NOUVEAU = 'cinq autres mots sans lien', INSTALLATION = process.env.CODE_INSTALLATION ?? 'installation-de-test';
@@ -48,9 +48,10 @@ async function commencer(page: Page, nom = 'Camille') {
 /** Revenir dans Siloto suffit à le mettre à jour. */
 const revenir = (page: Page) => page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
 const synchronise = async (page: Page) => { await page.evaluate(() => { location.hash = '#/'; }); await expect(page.getByText('Tout est synchronisé')).toBeVisible(); };
+const photoVue = (p: Page) => expect.poll(() => p.getByRole('article').filter({ hasText: 'étagères' }).locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth).catch(() => 0)).toBe(64);
 async function renommer(page: Page, ancien: string, nouveau: string) {
   await aller(page, 'Projets');
-  await page.getByRole('article').filter({ hasText: ancien }).getByRole('button', { name: ancien }).click();
+  await optionProjet(page, ancien, 'Modifier le projet');
   await page.getByRole('dialog').getByLabel('Nom du projet').fill(nouveau);
   await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await fiche(page, nouveau);
@@ -79,7 +80,7 @@ const fouiller = (page: Page) => page.evaluate(async () => {
 
 /** Chrome sur Android, sans l'application. */
 const { defaultBrowserType: _, viewport: __, ...ANDROID } = devices['Pixel 7'];
-const fiche = (p: Page, texte: string) => expect(p.getByRole('article').filter({ hasText: texte })).toBeVisible();
+const fiche = async (p: Page, texte: string) => { await toutVoir(p); await expect(p.getByRole('article').filter({ hasText: texte })).toBeVisible(); };
 
 test('version protégée : un mot de passe, puis un accès direct', async ({ browser, baseURL }, info) => {
   const pc = await appareil(browser, 1440, 900, true), tel = await appareil(browser, 390, 844, false, ANDROID);
@@ -241,6 +242,18 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await fiche(pc.page, 'Noté sur le téléphone');
   });
 
+  await test.step('la photo d’un projet arrive sur l’autre appareil', async () => {
+    const octets = Buffer.from(await tel.page.evaluate(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 32; c.getContext('2d')!.fillRect(0, 0, 64, 32); return c.toDataURL('image/png').split(',')[1]!; }), 'base64');
+    await aller(tel.page, 'Projets');
+    await tel.page.getByRole('article').filter({ hasText: 'étagères' }).getByRole('button', { name: /^Options/ }).click();
+    await tel.page.getByRole('dialog').locator('input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: octets });
+    await photoVue(tel.page);
+    await synchronise(tel.page);
+    await aller(pc.page, 'Projets');
+    await revenir(pc.page);
+    await photoVue(pc.page);
+  });
+
   await test.step('la même information changée des deux côtés hors ligne : les deux versions sont montrées', async () => {
     await tel.contexte.setOffline(true);
     await renommer(tel.page, 'Noté sur le téléphone', 'Version du téléphone');
@@ -329,6 +342,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await verrouille(tel.page);
     await deverrouiller(tel.page, NOUVEAU);
     await aller(tel.page, 'Projets');
+    await toutVoir(tel.page);
     await expect(tel.page.getByRole('article')).toHaveCount(5);
     await fiche(tel.page, 'Pas encore parti');
   });
@@ -422,6 +436,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await verrouille(page);
     await deverrouiller(page, 'troisieme mot de passe');
     await aller(page, 'Projets');
+    await toutVoir(page);
     await expect(page.getByRole('article')).toHaveCount(6);
   });
 
@@ -437,7 +452,10 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await page.getByRole('button', { name: 'Continuer' }).click();
     await expect(page.getByRole('heading', { name: /^Bon(jour|soir) Camille$/ })).toBeVisible();
     await noter(page, 'Après effacement');
+    await toutVoir(page);
     await expect(page.getByRole('article')).toHaveCount(7);
+    // La photo revient du compte avec le reste.
+    await photoVue(page);
     // L'ordinateur, resté ouvert, continue de recevoir après le changement de mot de passe.
     await aller(pc.page, 'Projets');
     await synchronise(page);

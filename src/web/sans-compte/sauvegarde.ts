@@ -123,13 +123,13 @@ async function lireCopie(texte: string, phrase: string) {
 
 /** Relit une copie comme si elle allait être reprise, puis la compare à l'appareil. Rien n'est écrit. */
 export async function verifierCopie(b: BaseLocale, texte: string, phrase: string) {
-  const c = await lireCopie(texte, phrase), copie = new Map(c.fiches.map((f) => [f.id, f.modifieLe])), livres = new Set((c.livres ?? []).map((l) => l.id)), sorties = new Set(c.fiches.filter((f) => f.type === 'activite').map((f) => f.id)), ouvrages = new Set((c.ouvrages ?? []).map((o) => o.cle)), fichiers = new Set((c.fichiers ?? []).map((f) => f.id));
+  const c = await lireCopie(texte, phrase), copie = new Map(c.fiches.map((f) => [f.id, f.modifieLe])), livres = new Set((c.livres ?? []).map((l) => l.id)), sorties = new Set(c.fiches.filter((f) => f.type === 'activite').map((f) => f.id)), photos = new Set(c.fiches.filter((f) => f.type === 'photoProjet').map((f) => f.id)), ouvrages = new Set((c.ouvrages ?? []).map((o) => o.cle)), fichiers = new Set((c.fichiers ?? []).map((f) => f.id));
   for (const l of [...(c.ouvrages ?? []), ...(c.livres ?? [])]) if ((await empreinte(depuisBase64(l.donnees))) !== l.empreinte) throw new ErreurCopie("Un livre de cette copie n'est pas identique à son original. Rien n'a été modifié.");
   const parType: Partial<Record<TypeFiche, number>> = {};
   for (const f of c.fiches) if (!f.supprimeLe) parType[f.type] = (parType[f.type] ?? 0) + 1;
   const absents = async (t: { toCollection(): { primaryKeys(): PromiseLike<string[]> } }, la: Set<string>) => (await t.toCollection().primaryKeys()).filter((k) => !la.has(k)).length;
   return {
-    creeLe: c.creeLe, parType, corbeille: c.fiches.filter((f) => f.supprimeLe).length, livres: [...livres].filter((id) => !sorties.has(id)).length + ouvrages.size, /** Fichiers GPX et FIT d'origine. */ sorties: [...livres].filter((id) => sorties.has(id)).length, documents: fichiers.size,
+    creeLe: c.creeLe, parType, corbeille: c.fiches.filter((f) => f.supprimeLe).length, livres: [...livres].filter((id) => !sorties.has(id) && !photos.has(id)).length + ouvrages.size, photos: [...livres].filter((id) => photos.has(id)).length, /** Fichiers GPX et FIT d'origine. */ sorties: [...livres].filter((id) => sorties.has(id)).length, documents: fichiers.size,
     /** Ce que l'appareil a de plus, ou de plus récent, que la copie. */
     manquants: (await b.fiches.filter((f) => { const m = copie.get(f.id); return m === undefined || m < (f.modifieLe ?? ''); }).count()) + (await absents(b.livres, livres)) + (await absents(b.ouvrages, ouvrages)) + (await absents(b.fichiers, fichiers)),
   };
