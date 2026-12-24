@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { joursEntre } from '../../../partage/agenda.ts';
 import { dateDe } from '../../../partage/salat.ts';
 import type { Echeance } from '../../../partage/sport.ts';
@@ -25,9 +25,23 @@ export interface Donnees { activites: F<Activite>[]; velos: F<Velo>[]; entretien
 
 export type Ouvrir = (o: Ouvert) => void;
 export type Ouvert =
-  | { quoi: 'activite'; fiche?: F<Activite> } | { quoi: 'import'; fichiers: File[] }
+  | { quoi: 'activite'; fiche?: F<Activite> } | { quoi: 'effacer'; fiche: F<Activite> } | { quoi: 'import'; fichiers: File[] }
   | { quoi: 'velo'; fiche?: F<Velo> } | { quoi: 'entretien'; velo: F<Velo>; fiche?: F<Entretien>; planId?: string } | { quoi: 'plan'; velo: F<Velo>; fiche?: F<PlanEntretien> }
   | { quoi: 'pesee'; fiche?: F<Mesure> } | { quoi: 'objectif' };
+
+/** Mesure la place que prend la barre du bas, marge et zone de sécurité comprises. Le contenu de Sport s'arrête au-dessus, même si la barre grandit avec la taille du texte. */
+export function useBarreDuBas() {
+  useLayoutEffect(() => {
+    const barre = document.querySelector<HTMLElement>('nav.barre'), racine = document.documentElement;
+    if (!barre) return;
+    const mesurer = () => { const r = barre.getBoundingClientRect(); racine.style.setProperty('--barre-s', `${r.height ? Math.ceil(r.height + parseFloat(getComputedStyle(barre).bottom)) : 0}px`); };
+    const o = new ResizeObserver(mesurer);
+    o.observe(barre);
+    addEventListener('resize', mesurer);
+    mesurer();
+    return () => { o.disconnect(); removeEventListener('resize', mesurer); racine.style.removeProperty('--barre-s'); };
+  }, []);
+}
 
 type Effacable = 'activite' | 'velo' | 'entretien' | 'planEntretien' | 'mesure';
 /** Suppression par la corbeille, avec un retour possible tout de suite. */

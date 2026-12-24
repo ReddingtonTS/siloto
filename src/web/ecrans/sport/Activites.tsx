@@ -22,7 +22,8 @@ function Actions({ nom, modifier, supprimer }: { nom: string; modifier: () => vo
     const echap = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOuvert(false); bouton.current?.focus(); } };
     document.addEventListener('pointerdown', ailleurs);
     document.addEventListener('keydown', echap);
-    boite.current?.querySelector<HTMLButtonElement>('.menu-s button')?.focus();
+    boite.current?.querySelector<HTMLButtonElement>('.menu-s button')?.focus({ preventScroll: true });
+    boite.current?.querySelector('.menu-s')?.scrollIntoView({ block: 'nearest' });
     return () => { document.removeEventListener('pointerdown', ailleurs); document.removeEventListener('keydown', echap); };
   }, [ouvert]);
   const faire = (f: () => void) => () => { setOuvert(false); f(); };
@@ -34,16 +35,17 @@ function Actions({ nom, modifier, supprimer }: { nom: string; modifier: () => vo
   );
 }
 
+const nomLigne = (c: Activite) => c.titre || (c.sport === 'vtt' ? 'Sortie VTT' : c.sport === 'veloRoute' ? 'Sortie route' : NOMS_SPORT[c.sport]);
 /** `supprimer` ajoute le menu de l'activité au bout de la ligne. */
-export function LigneActivite({ a, ouvrir, supprimer }: { a: F<Activite>; ouvrir: Ouvrir; supprimer?: ((id: string) => void) | undefined }) {
-  const c = a.champs, nom = c.titre || (c.sport === 'vtt' ? 'Sortie VTT' : c.sport === 'veloRoute' ? 'Sortie route' : NOMS_SPORT[c.sport]), modifier = () => ouvrir({ quoi: 'activite', fiche: a });
+export function LigneActivite({ a, ouvrir, supprimer }: { a: F<Activite>; ouvrir: Ouvrir; supprimer?: ((a: F<Activite>) => void) | undefined }) {
+  const c = a.champs, nom = nomLigne(c), modifier = () => ouvrir({ quoi: 'activite', fiche: a });
   return (
     <li className="activite-s"><button type="button" className="ligne-s" onClick={modifier}>
       <span className="pastille-s"><Icone nom={estVelo(c.sport) ? 'sport' : ICONES_SPORT[c.sport]} taille={24} /></span>
       <span className="corps-s"><strong>{nom}</strong><small>{quand(c.jour)}{c.titre && c.sport !== 'autre' ? `, ${NOMS_SPORT[c.sport]}` : ''}</small></span>
       <span className="mesure-s">{c.distanceM != null && <strong>{km(c.distanceM)}</strong>}{c.dureeS != null && (c.distanceM != null ? <small>{duree(c.dureeS)}</small> : <strong>{duree(c.dureeS)}</strong>)}{c.distanceM == null && c.dureeS == null && <small>Non renseigné</small>}</span>
       {!supprimer && <Icone nom="apres" taille={20} />}
-    </button>{supprimer && <Actions nom={nom} modifier={modifier} supprimer={() => supprimer(a.id)} />}</li>
+    </button>{supprimer && <Actions nom={nom} modifier={modifier} supprimer={() => supprimer(a)} />}</li>
   );
 }
 
@@ -52,7 +54,7 @@ const familleDe = (s: Discipline) => (estVelo(s) ? 'velo' : s === 'renforcement'
 const nomMois = (m: string) => dateDe(`${m}-01`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }).replace(/^./, (x) => x.toUpperCase());
 
 /** Toutes les activités, saisies ou importées. Les filtres ne changent que l'affichage. */
-export function Historique({ d, ouvrir, supprimer }: { d: Donnees; ouvrir: Ouvrir; supprimer: (id: string) => void }) {
+export function Historique({ d, ouvrir, supprimer }: { d: Donnees; ouvrir: Ouvrir; supprimer: (a: F<Activite>) => void }) {
   const [combien, setCombien] = useState(40), [famille, setFamille] = useState(''), [periode, setPeriode] = useState('');
   const connus = [...new Set(d.activites.map((a) => a.champs.jour.slice(0, 7)))].sort().reverse(), annees = [...new Set(connus.map((m) => m.slice(0, 4)))];
   const l = d.activites.filter((a) => (!famille || familleDe(a.champs.sport) === famille) && a.champs.jour.startsWith(periode)), mois = new Map<string, F<Activite>[]>();
@@ -78,6 +80,21 @@ export function Historique({ d, ouvrir, supprimer }: { d: Donnees; ouvrir: Ouvri
   );
 }
 
+/** Rien n'est supprimé sans cette confirmation. */
+export function EffacerActivite({ a, d, fermer, confirmer }: { a: F<Activite>; d: Donnees; fermer: () => void; confirmer: () => void }) {
+  const c = a.champs, velo = estVelo(c.sport) && c.distanceM != null ? d.velos.find((v) => v.id === c.veloId) : undefined;
+  return (
+    <Boite titre="Supprimer cette activité ?" fermer={fermer}>
+      <div className="section">
+        <p><strong>{nomLigne(c)}</strong>, {quand(c.jour)}{c.distanceM != null ? `, ${km(c.distanceM)}` : ''}{c.dureeS != null ? `, ${duree(c.dureeS)}` : ''}</p>
+        {velo && <p>Le kilométrage de {velo.champs.nom} et ses échéances seront recalculés sans cette sortie.</p>}
+        <p className="discret">Elle restera 30 jours dans la corbeille, dans Recherche, d’où vous pourrez la remettre.</p>
+        <div className="actions"><button type="button" className="bouton principal" onClick={confirmer}><Icone nom="corbeille" />Supprimer l’activité</button><button type="button" className="bouton" onClick={fermer}>La garder</button></div>
+      </div>
+    </Boite>
+  );
+}
+
 export const AUCUN = 'aucun';
 /** Le choix de départ : le vélo certain, « aucun » s'il n'y en a pas à proposer, sinon rien, et la personne choisit. */
 export const veloDepart = (velos: F<Velo>[], sport: Discipline | '') => veloCertain(velos, sport) ?? (estVelo(sport) && !velosPour(velos, sport).length ? AUCUN : '');
@@ -93,7 +110,7 @@ export function ChoixVelo({ sport, velos, valeur, changer, nom = 'Vélo' }: { sp
   );
 }
 
-export function SaisieActivite({ fiche, d, fermer, importer, supprimer }: { fiche?: F<Activite> | undefined; d: Donnees; fermer: () => void; importer: () => void; supprimer: (id: string) => void }) {
+export function SaisieActivite({ fiche, d, fermer, importer, supprimer }: { fiche?: F<Activite> | undefined; d: Donnees; fermer: () => void; importer: () => void; supprimer: (a: F<Activite>) => void }) {
   const a = fiche?.champs, aujourdhui = jourDe(new Date());
   const [sport, setSport] = useState<Discipline | ''>(a?.sport ?? ''), [confirme, setConfirme] = useState(''), [absent, setAbsent] = useState(false);
   // Un vélo supprimé reste lié à ses anciennes sorties : il est montré comme « aucun », et n'est retiré que si la personne enregistre un autre choix.
@@ -149,7 +166,7 @@ export function SaisieActivite({ fiche, d, fermer, importer, supprimer }: { fich
           <label>Commentaire, facultatif<textarea name="note" rows={2} maxLength={20000} defaultValue={a?.note ?? ''} /></label>
           {a?.fichierNom && <p className="discret">Importé depuis {a.fichierNom}. {a.fichierOctets != null && <button type="button" className="petit" onClick={rendre}>Récupérer ce fichier</button>}{absent && <span role="status">Le fichier n’est pas encore sur cet appareil.</span>}</p>}
           {erreur}
-          <div className="actions"><button className="bouton principal">{confirme ? 'Enregistrer quand même' : 'Enregistrer'}</button>{fiche && <button type="button" className="bouton" onClick={() => supprimer(fiche.id)}><Icone nom="corbeille" />Supprimer</button>}</div>
+          <div className="actions"><button className="bouton principal">{confirme ? 'Enregistrer quand même' : 'Enregistrer'}</button>{fiche && <button type="button" className="bouton" onClick={() => supprimer(fiche)}><Icone nom="corbeille" />Supprimer</button>}</div>
         </>}
       </form>
     </Boite>

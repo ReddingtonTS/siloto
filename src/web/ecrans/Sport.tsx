@@ -2,14 +2,14 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { jourDe } from '../../partage/salat.ts';
 import { ID_REGLAGE_SPORT, pesees, statistiques } from '../../partage/sport.ts';
 import type { Activite, Entretien, Mesure, PlanEntretien, ReglageSport, Velo } from '../../partage/types-fiches.ts';
-import { useMaintenant, visibles } from '../composants.tsx';
+import { useMaintenant, visibles, type F } from '../composants.tsx';
 import { momentDe, Paysage, Vide } from '../decor.tsx';
 import { useFiches, useToutes } from '../etat.ts';
 import { Icone, type NomIcone } from '../icones.tsx';
 import { Notifications } from './Notifications.tsx';
 import { useReglagePriere } from './Salat.tsx';
-import { Historique, LigneActivite, SaisieActivite } from './sport/Activites.tsx';
-import { duree, km, pluriel, recentes, useEffacer, type Donnees, type Ouvert, type Ouvrir } from './sport/commun.tsx';
+import { EffacerActivite, Historique, LigneActivite, SaisieActivite } from './sport/Activites.tsx';
+import { duree, km, pluriel, recentes, useBarreDuBas, useEffacer, type Donnees, type Ouvert, type Ouvrir } from './sport/commun.tsx';
 import { Import } from './sport/Import.tsx';
 import { CartePoids, EvolutionPoids, PagePoids, retirerPesee, SaisieObjectif, SaisiePesee } from './sport/Poids.tsx';
 import { MoisSport, PageStatistiques } from './sport/Statistiques.tsx';
@@ -42,7 +42,7 @@ function Ajouts({ ouvrir, importer }: { ouvrir: Ouvrir; importer: () => void }) 
 }
 
 /** L'accueil de Sport, d'après la maquette validée : ces blocs, dans cet ordre. L'ensemble des activités est sur sa propre page. */
-function VueEnsemble({ d, ouvrir, importer, supprimer }: { d: Donnees; ouvrir: Ouvrir; importer: () => void; supprimer: (id: string) => void }) {
+function VueEnsemble({ d, ouvrir, importer, supprimer }: { d: Donnees; ouvrir: Ouvrir; importer: () => void; supprimer: (a: F<Activite>) => void }) {
   const mois = jourDe(new Date()).slice(0, 7), { velo, renforcement } = statistiques(d.activites, `${mois}-01`, `${mois}-31`);
   return (
     <>
@@ -72,7 +72,8 @@ export function Sport({ adresse }: { adresse: string }) {
   const ouvrir = (o: Ouvert) => { setMessage(''); setOuvert(o); };
   const supprimer = (type: 'activite' | 'velo' | 'entretien' | 'planEntretien', texte: string) => (id: string) => { fermer(); void effacement.effacer(type, id, texte); };
   const choisirFichiers = () => fichier.current?.click();
-  const page = partie === 'ajouter' ? '' : partie, supprimerActivite = supprimer('activite', 'Activité supprimée');
+  const page = partie === 'ajouter' ? '' : partie, supprimerActivite = (a: F<Activite>) => ouvrir({ quoi: 'effacer', fiche: a });
+  useBarreDuBas();
   return (
     <main className="page page-sport">
       {page === 'activites' ? <header className="entete-h"><a href="#/sport" aria-label="Revenir à Sport"><Icone nom="avant" taille={26} /></a><h1>Historique des activités</h1></header> : <><header className="entete-s">
@@ -88,6 +89,7 @@ export function Sport({ adresse }: { adresse: string }) {
       {page === 'activites' ? <Historique d={d} ouvrir={ouvrir} supprimer={supprimerActivite} /> : page === 'velos' ? (detail ? <FicheVelo key={detail} id={detail} d={d} ouvrir={ouvrir} /> : <ListeVelos d={d} ouvrir={ouvrir} />) : page === 'poids' ? <PagePoids d={d} ouvrir={ouvrir} /> : page === 'statistiques' ? <PageStatistiques d={d} /> : <VueEnsemble d={d} ouvrir={ouvrir} importer={choisirFichiers} supprimer={supprimerActivite} />}
 
       {ouvert?.quoi === 'activite' && (ouvert.fiche || d.pret) && <SaisieActivite fiche={ouvert.fiche} d={d} fermer={fermer} importer={choisirFichiers} supprimer={supprimerActivite} />}
+      {ouvert?.quoi === 'effacer' && <EffacerActivite key="effacer" a={ouvert.fiche} d={d} fermer={fermer} confirmer={() => supprimer('activite', 'Activité supprimée')(ouvert.fiche.id)} />}
       {ouvert?.quoi === 'import' && <Import fichiers={ouvert.fichiers} d={d} fermer={fermer} fini={(m) => { fermer(); setMessage(m); }} />}
       {ouvert?.quoi === 'velo' && <SaisieVelo fiche={ouvert.fiche} fermer={fermer} supprimer={supprimer('velo', 'Vélo supprimé')} />}
       {ouvert?.quoi === 'plan' && <SaisiePlan velo={ouvert.velo} fiche={ouvert.fiche} d={d} fermer={fermer} supprimer={supprimer('planEntretien', 'Entretien retiré du suivi')} />}

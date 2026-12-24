@@ -249,6 +249,7 @@ test('salat et sport, hors ligne', async ({ browser }) => {
     await expect(foot).toContainText('Non renseigné');
     await foot.getByRole('button', { name: /^Football/ }).click();
     await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
+    await page.getByRole('button', { name: 'Supprimer l’activité' }).click();
     await expect(foot).toHaveCount(0);
     await page.getByRole('button', { name: 'Annuler' }).click();
     await expect(foot).toHaveCount(1);

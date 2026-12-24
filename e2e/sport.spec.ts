@@ -149,6 +149,7 @@ test('vélos, sorties, import, entretiens, sauvegarde et hors ligne', async ({ b
     await ligne.click();
     await expect(boite(page).getByLabel('Date')).toHaveValue('2025-05-10');
     await bouton(page, 'Supprimer').click();
+    await bouton(page, 'Supprimer l’activité').click();
     await expect(ligne).toHaveCount(0);
     await page.goto('./#/sport/velos');
     await expect(velo(page, 'Vélo bleu')).toContainText('1 040 km');
@@ -368,6 +369,12 @@ test('accueil Sport et historique séparé : trois activités, filtres, correcti
     await recentes.getByRole('link', { name: 'Voir tout' }).click();
     await liste.first().getByRole('button', { name: 'Actions pour Sortie VTT' }).click();
     await bouton(page, 'Supprimer').click();
+    await expect(boite(page)).toContainText('Le kilométrage de VTT et ses échéances seront recalculés');
+    await bouton(page, 'La garder').click();
+    await expect(liste).toHaveCount(6);
+    await liste.first().getByRole('button', { name: 'Actions pour Sortie VTT' }).click();
+    await bouton(page, 'Supprimer').click();
+    await bouton(page, 'Supprimer l’activité').click();
     await expect(liste).toHaveCount(5);
     await page.getByRole('link', { name: 'Revenir à Sport' }).click();
     await expect(velo(page, 'VTT')).toContainText('240 km');
@@ -377,9 +384,53 @@ test('accueil Sport et historique séparé : trois activités, filtres, correcti
     await expect(recentes.getByRole('listitem')).toHaveCount(3);
     await recentes.getByRole('button', { name: 'Actions pour Renforcement' }).click();
     await bouton(page, 'Supprimer').click();
+    await bouton(page, 'Supprimer l’activité').click();
     await expect(recentes).not.toContainText('Renforcement');
     await bouton(page, 'Annuler').click();
     await expect(recentes).toContainText('Renforcement');
+  });
+  await test.step('la corbeille remet une sortie, et son vélo retrouve ses kilomètres', async () => {
+    await page.goto('./#/recherche');
+    await bouton(page, 'Corbeille').click();
+    await page.getByRole('list', { name: 'Résultats' }).getByRole('listitem').getByRole('button').click();
+    await page.goto('./#/sport');
+    await expect(velo(page, 'VTT')).toContainText('256,4 km');
+    await expect(velo(page, 'VTT')).toContainText('Entretien dans 43,6 km');
+    await expect(velo(page, 'Route')).toContainText('488,6 km');
+  });
+  await test.step('chaque information d’une sortie se corrige, type et vélo compris', async () => {
+    await page.goto('./#/sport/activites');
+    await liste.first().getByRole('button', { name: /^Sortie VTT/ }).click();
+    const champ = (n: string) => boite(page).getByLabel(n);
+    for (const [n, v] of [['Date', '2026-12-21'], ['Heure, facultative', '08:15'], ['Distance (km)', '20'], ['Heures', '2'], ['Minutes', '5'], ['Dénivelé (m)', '340'], ['Commentaire', 'Vent de face']] as const) await champ(n).fill(v);
+    await champ('Type d’activité').selectOption('veloRoute');
+    await expect(boite(page).locator('select[name=velo]')).toHaveValue(id(2));
+    await enregistrer(page);
+    expect((await lire(page, 'activite')).find((x) => x.id === id(10))!.champs).toMatchObject({ sport: 'veloRoute', veloId: id(2), jour: '2026-12-21', heure: '08:15', distanceM: 20_000, dureeS: 7_500, deniveleM: 340, note: 'Vent de face', fichierNom: 'sortie.gpx', empreinte: 'ab'.repeat(32) });
+    await page.goto('./#/sport');
+    await expect(velo(page, 'VTT')).toContainText('240 km');
+    await expect(velo(page, 'Route')).toContainText('508,6 km');
+  });
+  await test.step('les activités manuelles se modifient et se suppriment, sans toucher aux vélos', async () => {
+    await page.goto('./#/sport/activites');
+    for (const [nom, n] of [['Football', 12], ['Renforcement', 11], ['Natation', 15]] as const) {
+      const ligne = liste.filter({ hasText: nom });
+      await ligne.getByRole('button', { name: `Actions pour ${nom}` }).click();
+      await bouton(page, 'Modifier').click();
+      await boite(page).getByLabel('Minutes').fill('55');
+      await boite(page).getByLabel('Commentaire').fill('Corrigé');
+      await enregistrer(page);
+      expect((await lire(page, 'activite')).find((x) => x.id === id(n))!.champs).toMatchObject({ note: 'Corrigé', distanceM: null, veloId: null });
+      await ligne.getByRole('button', { name: `Actions pour ${nom}` }).click();
+      await bouton(page, 'Supprimer').click();
+      await bouton(page, 'Supprimer l’activité').click();
+      await expect(ligne).toHaveCount(0);
+      await bouton(page, 'Annuler').click();
+      await expect(ligne).toHaveCount(1);
+    }
+    await page.goto('./#/sport');
+    await expect(velo(page, 'VTT')).toContainText('240 km');
+    await expect(velo(page, 'Route')).toContainText('508,6 km');
   });
   expect(problemes).toEqual([]);
 });
@@ -390,9 +441,11 @@ const FICHES: [string, string, object][] = [
   ...['vtt', 'veloRoute', 'renforcement', 'football', 'autre', 'marche'].map((sport, i): [string, string, object] => [id(10 + i), 'activite', { sport, jour: `2026-12-${10 + i}`, titre: sport === 'autre' ? 'Randonnée en montagne avec des proches' : null, distanceM: i < 2 ? 16_400 : null, dureeS: 3_960, veloId: i < 2 ? id(1 + i) : null, creeLe }]),
   [id(20), 'mesure', { jour: '2026-12-01', poidsG: 117_000 }], [id(21), 'mesure', { jour: '2026-12-22', poidsG: 110_000 }],
 ];
-for (const [nom, width, height] of [['telephone-320', 320, 640], ['telephone-390', 390, 844], ['telephone-430', 430, 932], ['tablette-portrait', 820, 1180], ['tablette-paysage', 1180, 820], ['tablette-1024', 1024, 768], ['portable', 1366, 768], ['grand-ecran', 1920, 1080]] as const) {
+for (const [nom, width, height] of [['telephone-320', 320, 640], ['telephone-390', 390, 844], ['telephone-430', 430, 932], ['telephone-paysage', 844, 390], ['tablette-portrait', 820, 1180], ['tablette-paysage', 1180, 820], ['tablette-1024', 1024, 768], ['portable', 1366, 768], ['grand-ecran', 1920, 1080]] as const) {
   test(`essai 22 : Sport, écran simulé ${nom}`, async ({ browser }) => {
     const { contexte, page, problemes } = await ouvrir(browser, width, height, true);
+    // La zone de sécurité d'un téléphone sans bouton : la barre monte d'autant.
+    if (nom === 'telephone-390' || nom === 'telephone-paysage') await (await contexte.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34 } });
     await page.getByLabel('Votre prénom').fill('Camille');
     await page.getByRole('button', { name: 'Commencer' }).click();
     await page.getByRole('main').getByRole('heading', { name: /Camille/ }).waitFor();
@@ -403,6 +456,8 @@ for (const [nom, width, height] of [['telephone-320', 320, 640], ['telephone-390
       await expect(page.getByRole('heading', { name: a === 'sport/activites' ? 'Historique des activités' : 'Sport', level: 1 })).toBeVisible();
       if (a === 'sport/ajouter') await boite(page).getByLabel('Type d’activité').selectOption('vtt');
       if (a === 'sport') await expect(region(page, 'Mon poids')).toContainText('7 kg perdus');
+      await expect(page.locator('main.page-sport :is(.panneau, dialog)').first()).toBeVisible();
+      await page.waitForTimeout(120);
       const souci = await page.evaluate(() => {
         const vus = [...document.querySelectorAll<HTMLElement>('.page-sport button, .page-sport a, .page-sport select, .page-sport input:not([type=checkbox])')].filter((e) => e.getClientRects().length);
         return {
@@ -413,6 +468,21 @@ for (const [nom, width, height] of [['telephone-320', 320, 640], ['telephone-390
         };
       });
       expect(souci, `${a} ${nom}`).toEqual({ deborde: false, brises: [], coupes: [], petits: [] });
+      if (a !== 'sport/ajouter') expect(await page.evaluate(async () => {
+        const main = document.querySelector('main.page-sport')!, barre = document.querySelector('nav.barre')!.getBoundingClientRect(), limite = barre.height ? barre.top : innerHeight;
+        scrollTo(0, document.documentElement.scrollHeight);
+        await new Promise(requestAnimationFrame);
+        const bouts = [...main.querySelectorAll('*')].filter((e) => e.getClientRects().length && !e.closest('.paysage') && !e.closest('.menu-s')).map((e) => ({ y: e.getBoundingClientRect().bottom, e })).sort((a, b) => b.y - a.y), bas = bouts[0]!.y, caches: string[] = [];
+        if (bas > limite) caches.push(`fin : ${bouts[0]!.e.outerHTML.slice(0, 120)} ${Math.round(bas)}/${Math.round(limite)}`);
+        for (const e of main.querySelectorAll<HTMLElement>('button, a, select, input:not([hidden])')) {
+          if (!e.getClientRects().length) continue;
+          e.scrollIntoView({ block: 'nearest' });
+          const r = e.getBoundingClientRect(), la = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
+          if (r.bottom > limite + 1 || !(e.contains(la) || la?.closest('label')?.contains(e))) caches.push(`${e.textContent} ${Math.round(r.bottom)}/${Math.round(limite)} ${la?.className}`);
+        }
+        scrollTo(0, 0);
+        return { finVisible: bas <= limite, ecart: Math.round(limite - bas) >= 12, caches };
+      }), `défilement ${a} ${nom}`).toEqual({ finVisible: true, ecart: true, caches: [] });
       await photo(page, `${a.replaceAll('/', '-').slice(0, 22)}-${nom}`);
     }
     expect(problemes).toEqual([]);
