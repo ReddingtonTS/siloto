@@ -44,14 +44,17 @@ test('famille, projets, calendrier et recherche', async ({ browser }) => {
     await boite(page).getByLabel('Nom du projet').fill('Potager');
     await enregistrer(page);
     const potager = page.getByRole('article', { name: 'Potager' });
+    await potager.getByRole('link', { name: 'Voir le projet Potager' }).click();
     for (const [titre, n] of [['Semer', 2], ['Arroser', 5]] as const) {
-      await potager.getByRole('button', { name: 'Ajouter une étape' }).click();
-      await boite(page).getByLabel('Étape').fill(titre);
-      await boite(page).getByLabel('Date').fill(jour(n));
-      await enregistrer(page);
+      await page.getByLabel('Nouvelle étape').fill(titre);
+      await page.getByLabel('Date, facultative').fill(jour(n));
+      await page.getByRole('button', { name: "Ajouter l'étape" }).click();
+      await expect(page.getByLabel('Nouvelle étape')).toHaveValue('');
     }
+    await page.getByRole('link', { name: 'Revenir aux projets' }).click();
     await potager.getByRole('checkbox', { name: 'Semer' }).click();
     await expect(potager).toContainText('1 sur 2 étapes');
+    await expect(potager.getByRole('checkbox', { name: 'Arroser' })).toBeVisible();
     await photo(page, 'b2-projets');
   });
 

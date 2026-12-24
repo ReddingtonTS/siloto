@@ -69,7 +69,7 @@ La couleur dit où l'on est. L'attribut `data-m` la pose sur une page, une carte
 | Finances | `#46651c` | `#b9d480` | Tout sur ivoire, d'après la maquette du 24 décembre 2026 : revenus, dépenses et solde du mois, tous les budgets, répartition, épargne, prêts, puis le solde disponible. Échéances et opérations ont leurs propres pages. Dans la page, vert pour les revenus, rouge doux pour les dépenses, or pour l'épargne, bleu pétrole pour les prêts (jetons `--f-*`) |
 | Sport | `#ac430f` | `#ffa473` | Sapin et or dans les deux thèmes (`style/sport.css`) : total des vélos en vert, échéance d'entretien en or, sans barre |
 | Famille | `#8a3f6b` | `#e3a3c6` | Vieux rose sur prune sombre dans les deux thèmes (`style/famille.css`), or discret, d'après la maquette du 24 décembre 2026 |
-| Projets | `#14607a` | `#83c6dd` | Un tableau en colonnes |
+| Projets | `#14607a` | `#83c6dd` | Bleu de nuit et or discret dans les deux thèmes (`style/projets.css`) : une carte par projet, avec sa prochaine étape, puis une page par projet |
 | Calendrier | `#83482d` | `#e0ae8d` | Le mois et le jour, côte à côte |
 | Bilans | `#3e4c93` | `#b1bcf5` | Une page de magazine, sans cartes |
 

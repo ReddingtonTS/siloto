@@ -23,6 +23,7 @@ import './style/finances.css';
 import './style/sport.css';
 import './style/planning.css';
 import './style/famille.css';
+import './style/projets.css';
 
 /** Une mise à jour recharge la page, mais jamais pendant une saisie. */
 const recharger = () => {

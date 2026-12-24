@@ -30,8 +30,6 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 .fetes { display: flex; flex-wrap: wrap; gap: 10px; } .fetes li { flex: 1 1 230px; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 17px; background: rgb(255 255 255 / .12); } .fetes svg { color: var(--m-eclat); flex: none; } .fetes strong, .fetes .discret { display: block; line-height: 1.35; }
 
 /* Projets */
-.kanban { display: grid; gap: 28px 18px; grid-template-columns: minmax(0, 1fr); align-items: start; } .kanban h2 .discret { font: 560 16px var(--texte); margin-left: 4px; } .kanban h2 { min-height: 30px; } .kanban .carte { border-top: 4px solid var(--m); } .colonne-pause .carte { border-top-color: var(--trait-fort); background: color-mix(in srgb, var(--carte) 70%, var(--fond-2)); } .colonne-termine .carte { border-top-color: var(--m); background: var(--m-doux); } .etiquettes { display: flex; flex-wrap: wrap; gap: 6px; } .kanban .fiche strong { font: 670 19px/1.25 var(--titre); }
-.etapes { display: grid; gap: 0; } .etapes li { min-height: 46px; } .etapes .case { font-size: 15.5px; } .lien-suite { padding: 0; justify-self: start; }
 
 /* Habitudes, dans le planning */
 .cases { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; } .cases button { display: grid; justify-items: center; gap: 6px; padding: 8px 0; border-radius: 14px; font-size: 13px; font-weight: 580; color: var(--discret); text-transform: capitalize; } .cases button:hover { background: var(--m-doux); } .cases i { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: var(--creux); box-shadow: inset 0 0 0 1.5px var(--trait); transition: background .16s, transform .2s var(--elan); } .cases [aria-pressed='true'] { color: var(--m); } .cases [aria-pressed='true'] i { background: var(--m); color: var(--carte); box-shadow: none; transform: scale(1.05); }
@@ -52,4 +50,3 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
   .lutrin { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); padding: 34px 38px; gap: 34px; }
    .onglets { gap: 9px; } .apercu-theme { height: 116px; }
 }
-@media (min-width: 1100px) { .kanban { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); } }

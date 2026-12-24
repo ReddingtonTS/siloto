@@ -172,7 +172,7 @@ function Ouverte({ nom, deconnecte, relier, efface }: { nom: string; deconnecte:
   useEffect(() => {
     // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.
     scrollTo(0, 0);
-  }, [page, seance, (page === 'finances' || page === 'sport' || page === 'calendrier' || page === 'famille') && adresse, revision?.id]);
+  }, [page, seance, (page === 'finances' || page === 'sport' || page === 'calendrier' || page === 'famille' || page === 'projets') && adresse, revision?.id]);
   const ecran = () => {
     switch (page) {
       case 'salat': return <Salat />;
@@ -181,7 +181,7 @@ function Ouverte({ nom, deconnecte, relier, efface }: { nom: string; deconnecte:
       case 'calendrier': return <Calendrier partie={detail} />;
       case 'religion': return <Religion partie={detail} />;
       case 'famille': return <Famille adresse={adresse} />;
-      case 'projets': return <Projets />;
+      case 'projets': return <Projets adresse={adresse} />;
       case 'bilans': return <Bilans />;
       case 'recherche': return <Recherche />;
       case 'plus': return <Plus />;
