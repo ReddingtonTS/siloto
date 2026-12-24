@@ -11,7 +11,10 @@ concurrency:
 jobs:
   essai:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { partie: [1, 2] }
     env:
       PORT: 8792
       PORT_HTTPS: 8793
@@ -52,7 +55,7 @@ jobs:
           for i in $(seq 150); do kill -0 $e || break; [ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null)" = 1 ] && echo "prêt après $i essais" && exit 0; sleep 2; done
           tail -50 telephone.log; exit 1
       - run: node --import tsx e2e/android.ts
-        env: { PHOTOS: photos, CODE_INSTALLATION: installation-de-test }
+        env: { PARTIE: "${{ matrix.partie }}", PHOTOS: photos, CODE_INSTALLATION: installation-de-test }
       - if: failure()
         run: for f in porte.log tls.log telephone.log; do echo "== $f"; tail -n 50 $f || true; done
       - if: always()

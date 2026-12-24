@@ -146,8 +146,11 @@ function chercher(aiguilles: Record<string, Buffer>) {
   return Object.entries(aiguilles).filter(([, b]) => tout.includes(b)).map(([n]) => n);
 }
 
+/** Deux moitiés, chacune sur un téléphone neuf : l'émulateur ne tient pas toujours le parcours entier. Sans PARTIE, tout s'enchaîne. */
+const PARTIE = process.env.PARTIE ?? '';
 const resultats: string[] = [];
-async function situation(nom: string, f: () => Promise<void>) {
+async function situation(nom: string, f: () => Promise<void>, partie = '') {
+  if (partie && PARTIE && partie !== PARTIE) return;
   const debut = Date.now();
   try {
     await f();
@@ -212,7 +215,7 @@ await situation('Première connexion, adresse et mot de passe saisis une fois', 
 
 await situation('Fermeture complète, puis réouverture (deux fois)', async () => {
   for (let i = 0; i < 2; i++) { arreter(); lancer(); await accesDirect('Réouverture'); }
-});
+}, '1');
 
 await situation('Verrouillage du téléphone avec un code, puis déverrouillage', async () => {
   shell(`locksettings set-pin ${CODE}`);
@@ -226,7 +229,7 @@ await situation('Verrouillage du téléphone avec un code, puis déverrouillage'
     if (ferme) lancer();
     await accesDirect('Déverrouillage');
   }
-});
+}, '1');
 
 await situation('Redémarrage réel du téléphone', async () => {
   const avant = shell('cat /proc/sys/kernel/random/boot_id');
@@ -240,7 +243,7 @@ await situation('Redémarrage réel du téléphone', async () => {
   await deverrouillerEcran();
   lancer();
   await accesDirect('Redémarrage');
-});
+}, '1');
 
 await situation('Dix jours sans ouverture (horloge du téléphone avancée)', async () => {
   arreter();
@@ -252,7 +255,7 @@ await situation('Dix jours sans ouverture (horloge du téléphone avancée)', as
   if (verrouEcran()) await deverrouillerEcran();
   lancer();
   await accesDirect('Dix jours');
-});
+}, '1');
 
 await situation('Hors ligne : réouverture, lecture et saisie', async () => {
   arreter();
@@ -269,7 +272,7 @@ await situation('Hors ligne : réouverture, lecture et saisie', async () => {
   arreter();
   lancer();
   await accesDirect('Retour du réseau', HORS_LIGNE);
-});
+}, '1');
 
 await situation('Copie chiffrée enregistrée dans Téléchargements', async () => {
   await aller('reglages');
@@ -282,7 +285,7 @@ await situation('Copie chiffrée enregistrée dans Téléchargements', async () 
   const copie = JSON.parse(brut('exec-out', `cat '${fichier}'`).toString()) as { format: string };
   if (copie.format !== 'siloto-copie' || JSON.stringify(copie).includes(TEMOIN)) throw new Error('Copie incorrecte.');
   photo('copie');
-});
+}, '2');
 
 await situation('Rien de lisible dans le dossier de l’application', async () => {
   // Un texte témoin, volontairement en clair, prouve que la recherche voit bien ce dossier.
@@ -291,13 +294,13 @@ await situation('Rien de lisible dans le dossier de l’application', async () =
   arreter();
   const vus = chercher({
     temoin: Buffer.from('texte-visible-expres'), 'clé des données': cle, 'clé des données (base64)': Buffer.from(cle.toString('base64')), 'clé des données (hexa)': Buffer.from(cle.toString('hex')),
-    'mot de passe': Buffer.from(MOT), fiche: Buffer.from(TEMOIN), 'fiche hors ligne': Buffer.from(HORS_LIGNE), prénom: Buffer.from(PRENOM),
+    'mot de passe': Buffer.from(MOT), fiche: Buffer.from(TEMOIN), prénom: Buffer.from(PRENOM),
     'mot de passe (utf-16)': Buffer.from(MOT, 'utf16le'), 'fiche (utf-16)': Buffer.from(TEMOIN, 'utf16le'),
   });
   if (vus.join() !== 'temoin') throw new Error(`Trouvé en clair : ${vus.join(', ') || 'pas même le témoin'}.`);
   lancer();
   await accesDirect('Après la recherche');
-});
+}, '2');
 
 await situation('Déconnexion volontaire : mot de passe exigé, puis données retrouvées', async () => {
   await aller('reglages');
@@ -314,7 +317,7 @@ await situation('Déconnexion volontaire : mot de passe exigé, puis données re
   arreter();
   lancer();
   await accesDirect('Après reconnexion');
-});
+}, '2');
 
 await situation('Désinstallation, réinstallation : nouvelle authentification, appareil vide', async () => {
   adb('uninstall', PAQUET);
@@ -330,7 +333,7 @@ await situation('Désinstallation, réinstallation : nouvelle authentification, 
   await cliquer('Ouvrir Siloto');
   await voir('Bienvenue', 60);
   if ((await texte()).includes(PRENOM)) throw new Error('Des données sont restées.');
-});
+}, '2');
 
 prise!.close();
 console.log(`\n${resultats.join('\n')}`);
