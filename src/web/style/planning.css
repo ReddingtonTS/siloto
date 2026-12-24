@@ -4,6 +4,9 @@
 .haut-p, .bas-p { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 .haut-p > .panneau { grid-template-rows: auto 1fr; }
 
+/* Fenêtres et message « Annuler » : fixés à l'écran, au-dessus de la barre du bas, quel que soit le défilement. */
+.page-sport.page-planning > dialog, .page-sport.page-planning > .message { position: fixed; }
+
 /* Le mois */
 .pas-p { display: flex; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--liseret); } .pas-p button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 99px; color: var(--or); }
 .page-planning .titre-s > .bouton { border-radius: 99px; padding: 0 16px; }

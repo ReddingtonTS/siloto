@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { aller } from './navigation.ts';
 import { ouvrir, photo } from './sans-compte.ts';
@@ -209,6 +209,44 @@ for (const [nom, width, height] of [['telephone-320', 320, 640], ['telephone-390
       }), `${a} ${nom}`).toEqual({ deborde: false, finVisible: true, caches: [], petits: [], coupes: [] });
       await photo(page, `pl-${a.replace('/', '-')}-${nom}`);
     }
+    expect(problemes).toEqual([]);
+    await contexte.close();
+  });
+}
+
+for (const [width, height] of [[320, 480], [320, 568], [360, 640], [375, 667], [390, 844], [412, 915], [844, 390]] as const) {
+  test(`barre du bas du Planning, téléphone simulé ${width} × ${height}`, async ({ browser }) => {
+    const { contexte, page, problemes } = await preparer(browser, width, height, true);
+    await (await contexte.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34 } });
+    await page.goto('./#/calendrier');
+    const venir = region(page, 'À venir'), barre = async () => (await page.locator('nav.barre').boundingBox())!.y;
+    /** Le bas de l'élément est à l'écran, au-dessus de la limite, et c'est bien lui qui reçoit le toucher. */
+    const libre = async (l: Locator, limite: number) => { const { bas, touche } = await l.evaluate((e) => { const r = e.getBoundingClientRect(), la = document.elementFromPoint(r.left + r.width / 2, r.bottom - 3); return { bas: r.bottom, touche: e.contains(la) }; }); expect(touche).toBe(true); expect(bas).toBeLessThanOrEqual(limite); };
+    for (const l of [venir.getByRole('heading'), venir.getByRole('button', { name: 'Finances', exact: true }), venir.getByRole('listitem').last().getByRole('button'), venir.getByRole('link'), region(page, 'Jour choisi').getByRole('listitem').last().getByRole('button'), region(page, 'Mes habitudes').getByRole('link')]) {
+      await l.evaluate((e) => e.scrollIntoView({ block: 'end' }));
+      await libre(l, await barre());
+    }
+    // Les fenêtres s'ouvrent sur place, sans ramener la page en haut, et leur dernier bouton s'atteint.
+    for (const [ligne, dernier] of [[/Échéances mensuelles/, 'Ouvrir dans Finances'], [/Repas du dimanche/, 'Supprimer']] as const) {
+      const b = venir.getByRole('button', { name: ligne });
+      await b.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      const avant = await page.evaluate(() => scrollY);
+      expect(avant).toBeGreaterThan(0);
+      await b.click();
+      await expect(boite(page)).toBeVisible();
+      expect(await page.evaluate(() => scrollY)).toBe(avant);
+      await boite(page).evaluate((d) => { d.scrollTop = d.scrollHeight; });
+      const cadre = (await boite(page).boundingBox())!;
+      expect(cadre.y).toBeGreaterThanOrEqual(0);
+      expect(cadre.y + cadre.height).toBeLessThanOrEqual(height + 1);
+      const action = boite(page).getByText(dernier, { exact: true });
+      await libre(action, height - 34);
+      if (dernier === 'Supprimer') await action.click(); else await boite(page).getByRole('button', { name: 'Fermer' }).click();
+    }
+    await libre(page.getByRole('button', { name: 'Annuler' }), await barre());
+    await photo(page, `pl-annuler-${width}-${height}`);
+    await page.getByRole('button', { name: 'Annuler' }).click();
+    await expect(venir).toContainText('Repas du dimanche');
     expect(problemes).toEqual([]);
     await contexte.close();
   });
