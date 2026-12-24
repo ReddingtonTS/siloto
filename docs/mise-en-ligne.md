@@ -6,11 +6,11 @@ GitHub, onglet Actions, « Publier Siloto », « Run workflow ». Les fichiers d
 
 ## Version protégée, pas encore en ligne
 
-`wrangler.protegee.jsonc` décrit l'hébergement : Cloudflare Workers pour les fichiers et la porte, D1 pour les accès. Rien n'est à lancer avant l'accord de la personne propriétaire.
+`wrangler.protegee.jsonc` décrit l'hébergement : Cloudflare Workers pour les fichiers et la porte, D1 pour les accès et les données chiffrées. Rien n'est à lancer avant l'accord de la personne propriétaire.
 
 ### Essai à une adresse séparée
 
-`scripts/essai-en-ligne.ts` crée `siloto-essai` (application et base d'accès), y déroule le parcours complet avec des données fictives, puis vide ses accès. Il ne part que lorsque la branche `essai-en-ligne` est envoyée. Si un compte d'essai existe déjà, il met seulement l'application à jour et garde les comptes, les clés et les codes.
+`scripts/essai-en-ligne.ts` crée `siloto-essai` (application et base d'accès), y déroule le parcours complet avec des données fictives, puis vide ses accès. Il ne part que lorsque la branche `essai-en-ligne` est envoyée. Si un compte d'essai existe déjà, il met seulement l'application à jour et garde les comptes, les clés, les codes et les données chiffrées. Les nouvelles tables (`porte/0003_compte_synchronise.sql`) s'ajoutent sans toucher aux anciennes.
 
 | Secret GitHub | Origine |
 | --- | --- |
@@ -22,7 +22,7 @@ Contrôle sans compte ni envoi : `npm run build:protegee && npx tsx scripts/essa
 ### Passer de la version actuelle à la version protégée
 
 1. Sur chaque appareil, dans la version actuelle : Réglages, « Faire une copie ». Ranger le fichier hors de l'appareil.
-2. À la nouvelle adresse : se connecter avec le mot de passe, puis « J'ai déjà une copie ». « Vérifier sans rien changer » ouvre la copie et dit ce qu'elle contient. « Reprendre cette copie » la reprend.
+2. À la nouvelle adresse, sur le premier appareil : créer le compte, puis « J'ai déjà une copie ». Sur les suivants : se connecter, puis Réglages, « Reprendre une copie ». Chaque copie s'ajoute au même compte. « Vérifier sans rien changer » ouvre la copie et dit ce qu'elle contient. « Reprendre cette copie » la reprend.
 3. Comparer quelques écrans avec l'ancienne version, puis utiliser seulement la nouvelle.
 4. Garder les copies et ne pas effacer l'ancienne version : ses données restent dans le navigateur, sans changement.
 

@@ -12,7 +12,7 @@
 | Construction | Données | Accès |
 | --- | --- | --- |
 | `build:sans-compte`, publiée | Sur l'appareil | Libre |
-| `build:protegee` | Sur l'appareil, chiffrées | Mot de passe, une fois par appareil |
+| `build:protegee` | Sur l'appareil, chiffrées, et synchronisées par un compte qui ne peut pas les lire | Mot de passe, une fois par appareil |
 | `build`, en réserve | Sur un serveur, synchronisées | Connexion |
 
 `src/web/mode.ts` dit laquelle est construite. La version protégée reprend les écrans de la version sans compte. Le chiffrement se place sous Dexie (`verrou/chiffrement.ts`) : les modules lisent et écrivent sans le savoir. Il est fait en JavaScript, car une transaction IndexedDB se referme pendant l'attente du chiffrement du navigateur.
@@ -25,7 +25,7 @@ Toutes les données personnelles sont des fiches : un type, des champs en JSON, 
 
 Contrepartie : PostgreSQL ne vérifie pas lui-même le contenu des champs. Un module qui aura besoin de calculs lourds ou de contraintes fortes, comme les finances, pourra recevoir des index ou une table dédiée.
 
-## Synchronisation
+## Synchronisation de la version avec comptes
 
 1. Une saisie est d'abord écrite dans une file sur l'appareil, puis envoyée. L'écran affiche la dernière version connue du serveur, plus la file.
 2. Chaque saisie porte un identifiant unique. Renvoyée après une coupure, elle n'est appliquée qu'une fois.
@@ -35,6 +35,24 @@ Contrepartie : PostgreSQL ne vérifie pas lui-même le contenu des champs. Un mo
 6. Après une restauration, l'« époque » du serveur change. Les appareils relisent alors tout, sans perdre leurs saisies en attente.
 
 Le compteur `etat_synchro.rev` sert de verrou : les écritures passent une par une. C'est volontaire, l'application n'a qu'une seule personne.
+
+## Synchronisation de la version protégée
+
+`src/web/compte` sur l'appareil, `src/api/porte/coffre.ts` en ligne. Le serveur ne peut rien lire : c'est donc l'appareil qui réunit les versions.
+
+1. Une saisie est écrite dans la base de l'appareil, et `marquer` la note dans la table `synchro` dans la même transaction. Tout code qui écrit une fiche, un livre ou un document doit appeler `marquer`. Sans réseau, la note attend.
+2. `synchroniserCompte` passe à l'ouverture, au retour dans Siloto, au retour du réseau, après chaque saisie et toutes les vingt secondes tant que Siloto est affiché. Un seul passage à la fois, même avec plusieurs onglets.
+3. Chaque élément part chiffré, avec le numéro de la version dont il vient. Le serveur le refuse si une autre version est arrivée entre-temps : l'appareil la reçoit, réunit les deux, puis renvoie.
+4. `reunir` compare trois versions, champ par champ : celle d'ici, celle de l'autre appareil et la dernière commune (`base`). Un champ changé d'un seul côté est repris. Changé des deux côtés, le plus récent s'affiche et les deux valeurs restent dans « À vérifier », sur l'appareil qui a constaté la différence, jusqu'au choix de la personne. Pour un réglage ou une position de lecture, la plus récente suffit.
+5. Une fiche modifiée d'un côté et mise à la corbeille de l'autre est gardée. Une fiche effacée laisse une trace vide, qui prévient les autres appareils.
+6. Un appareil déjà rempli avant d'être relié envoie tout ce qu'il a. Rien n'est remplacé : les fiches des deux appareils se retrouvent ensemble. Deux saisies de la même chose, faites à part, donnent donc deux fiches, sauf quand l'identifiant vient de la date, de l'échéance ou du fichier.
+7. Les livres et documents voyagent en morceaux de 750 000 octets, après les fiches. L'annonce part une fois tous les morceaux arrivés.
+8. Si la base en ligne revient en arrière, les appareils s'en aperçoivent et renvoient tout.
+9. Un appareil qui reçoit une fiche d'une version plus récente de Siloto s'arrête et demande la mise à jour, sans rien effacer.
+
+Limites, liées à l'offre gratuite : 200 Mo par compte (`coffre.ts`), refusés avec un message clair sans arrêter les fiches. La base entière est limitée par Cloudflare à 500 Mo, 5 millions de lignes lues et 100 000 écrites par jour (source : [limites de D1](https://developers.cloudflare.com/d1/platform/pricing/)). Au-delà, les demandes échouent jusqu'au lendemain et les saisies attendent sur l'appareil ; rien n'est facturé.
+
+Essais : `tests/compte.test.ts` utilise la vraie porte et une base D1 locale, avec plusieurs appareils. `e2e/protegee.spec.ts` le fait dans de vrais navigateurs.
 
 ## Règles de contenu
 
@@ -189,7 +207,7 @@ Version sans compte seulement. Des ouvrages PDF choisis par la personne, à lire
 - La progression est une position consultée, jamais une page apprise.
 - La recherche lit le texte du PDF. Un livre numérisé n'en a pas : l'écran le dit, sans reconnaissance de caractères.
 - `pdfjs/` contient les décodeurs JBIG2 et JPEG 2000 de pdf.js, en JavaScript, pour les livres numérisés (`vite.config.ts`). Le reste du lecteur est celui de Mes cours.
-- Pas de synchronisation automatique : un livre passe d'un appareil à l'autre par une copie.
+- Dans la version sans compte, un livre passe d'un appareil à l'autre par une copie. Dans la version protégée, il suit le compte.
 - Une nouvelle catégorie s'ajoute dans `CATEGORIES_LIVRE` et `CATEGORIES`.
 
 Essais : `tests/bibliotheque.test.ts` et `e2e/bibliotheque.spec.ts` utilisent des livres inventés. `BIBLIO_PDF=chemin` lance en plus `e2e/bibliotheque-reel.spec.ts`. Un vrai ouvrage ne doit jamais entrer dans le dépôt.
@@ -221,7 +239,8 @@ Les schémas n'ont reçu que des champs facultatifs et de nouveaux types : aucun
 
 ## Principes validés le 24 décembre 2026
 
-- Les données restent sur chaque appareil. Aucun serveur ne les stocke, aucune synchronisation automatique.
+- Version publiée : les données restent sur chaque appareil. Aucun serveur ne les stocke, aucune synchronisation automatique.
+- Version protégée : un seul compte synchronisé entre le téléphone, la tablette et l'ordinateur, demandé le même jour. Il remplace la première règle, « pas de synchronisation ». Les données partent chiffrées et restent illisibles pour le serveur.
 - Les sauvegardes sont des fichiers chiffrés, faits à la main, à garder en plusieurs exemplaires. Elles contiennent toutes les fiches, les livres, les documents, le prénom et le thème. Elles ne contiennent ni les comptes, ni les pages du Coran, qui se retéléchargent.
 - `tests/copies.test.ts` reprend une copie de tous les types de fiches (`tests/exemples.ts` les fabrique à partir des schémas) et une vraie copie de la version publiée le 23 décembre 2026. Ne jamais remplacer ce fichier : en ajouter un à chaque changement de format.
 - L'hébergement distribue l'application et ses mises à jour, pour deux comptes au maximum.

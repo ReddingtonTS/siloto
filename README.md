@@ -4,12 +4,12 @@ Application personnelle, à un seul compte, installable sur téléphone, tablett
 
 Siloto est en version bêta. Il réunit : salat, sport (GPX, FIT et suivi du poids), finances (avec dons et zakat), religion (lecture du Coran, mémorisation, jeûnes, mes cours, révisions, ma bibliothèque), famille et foyer, projets, planning, recherche et bilans.
 
-Ce que la bêta ne fait pas : envoyer une notification quand elle est fermée (un événement peut être ajouté à l'agenda du téléphone, qui s'en charge), et synchroniser plusieurs appareils sans passer par une copie.
+Ce que la bêta ne fait pas : envoyer une notification quand elle est fermée (un événement peut être ajouté à l'agenda du téléphone, qui s'en charge), et, dans la version publiée, synchroniser plusieurs appareils sans passer par une copie.
 
 Trois versions existent, avec les mêmes écrans :
 
 - **Sans compte**, celle qui est publiée : tout reste sur l'appareil, avec des copies chiffrées dans un fichier. `npm run build:sans-compte`.
-- **Protégée**, pas encore en ligne : la même, derrière un mot de passe saisi une fois par appareil, avec les données chiffrées sur l'appareil. `android/` est son application Android. `npm run build:protegee`.
+- **Protégée**, pas encore en ligne : la même, avec un compte. Un seul mot de passe, saisi une fois par appareil, donne les mêmes données partout. Elles sont chiffrées sur l'appareil avant de partir : le serveur ne peut pas les lire. `android/` est son application Android. `npm run build:protegee`.
 - **Avec comptes**, en réserve : un serveur synchronise les appareils. `npm run build`.
 
 ## Essayer la version avec comptes sur un ordinateur

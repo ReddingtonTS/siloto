@@ -32,20 +32,31 @@
 
 ## Version protégée
 
-La même application, les données restant sur l'appareil, avec deux barrières. Elle n'est pas encore en ligne.
+La même application, avec un compte qui synchronise les appareils sans pouvoir lire les données. Elle n'est pas encore en ligne.
 
 **La porte**, en ligne (`src/api/porte`) :
 
 - Aucun fichier de l'application n'est remis sans session. Seuls la page de connexion, le manifeste et les icônes sont publics (`estPublic`). Cela dépend de `run_worker_first: true` dans `wrangler.protegee.jsonc` : ne jamais le retirer.
 - Deux comptes au maximum, limite inscrite dans la base elle-même. Le compte principal se crée avec le code d'installation. Le second demande une invitation du principal : un code à usage unique, valable deux jours. Aucune autre inscription n'existe.
 - Chaque compte ne voit et ne modifie que ses clés, ses codes et ses appareils. Le principal peut retirer l'accès du second, sans rien voir de lui, sauf que son compte existe.
-- Connexion par mot de passe, avec dix codes de secours par compte. Une clé d'accès peut s'y ajouter, sans être nécessaire. Le mot de passe ne part jamais : le navigateur en calcule une preuve (PBKDF2-SHA-256, 600 000 tours, sel propre à l'installation), et la base ne garde que l'empreinte de cette preuve. Un même mot de passe ne peut pas servir aux deux comptes.
+- Connexion par mot de passe, avec dix codes de secours par compte. Les clés d'accès ne sont plus proposées : elles n'ouvrent pas les données. Celles d'avant peuvent être supprimées. Le mot de passe ne part jamais : le navigateur en calcule une preuve (PBKDF2-SHA-256, 600 000 tours, sel propre à l'installation), et la base ne garde que l'empreinte de cette preuve. Un même mot de passe ne peut pas servir aux deux comptes.
 - Mêmes règles que ci-dessus : preuve de moins de dix minutes pour les actions sensibles, session de 90 jours révocable. Chaque ouverture avec du réseau fait repartir ces 90 jours. Supprimer une clé d'accès ferme les sessions qu'elle a ouvertes.
 - Dix échecs depuis une même provenance bloquent tout essai pendant le quart d'heure en cours, même avec un bon code. Les codes de secours et d'invitation ont environ 99 bits : ce blocage limite le bruit, il n'est pas ce qui les protège. Des essais venus de nombreuses adresses ne sont pas bloqués ensemble.
-- L'hébergement sert seulement à distribuer l'application, après avoir reconnu la personne. La base D1 ne contient aucune fiche, aucune sauvegarde et aucun prénom : un numéro de compte tiré au hasard, l'empreinte de la preuve du mot de passe et son sel, les clés publiques, des empreintes de codes et de cookies, le type des appareils (« Chrome sur Android ») et les dates de connexion. Le journal est effacé après 90 jours. `tests/porte.test.ts` fige la liste des colonnes.
-- Aucune adresse ne reçoit ni ne rend une fiche. `e2e/protegee.spec.ts` contrôle chaque demande du navigateur, adresse comprise.
+- Pour reconnaître la personne, la base D1 garde un numéro de compte tiré au hasard, l'empreinte de la preuve du mot de passe et son sel, les clés publiques, des empreintes de codes et de cookies, le type des appareils (« Chrome sur Android ») et les dates de connexion. Le journal est effacé après 90 jours. `tests/porte.test.ts` fige la liste des colonnes.
+- `/synchro`, `/trousseau` et `/morceaux` ne reçoivent que du texte chiffré, d'un appareil connecté, et chaque compte n'atteint que ses lignes. `e2e/protegee.spec.ts` contrôle chaque demande du navigateur, adresse comprise, et y cherche les textes saisis.
 - Comme tout hébergeur, Cloudflare voit l'adresse IP, le navigateur et les fichiers demandés. Une page du Coran pas encore gardée se demande par son numéro : « Tout garder », dans les Réglages, évite aussi cela.
 - Un laissez-passer signé évite de relire la base pour chaque fichier. Après une déconnexion à distance, les fichiers de l'application restent donc accessibles dix minutes au plus. Ils ne contiennent aucune donnée.
+
+**Le compte synchronisé** (`src/web/compte`) :
+
+- Une clé du compte, tirée au hasard sur le premier appareil, chiffre tout avant l'envoi (XChaCha20-Poly1305). Le serveur ne la reçoit que chiffrée par le mot de passe (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256), avec un sel différent de la preuve de connexion, et par chacun des dix codes de secours.
+- Le serveur ne peut lire ni le contenu, ni le type d'un élément, ni son nom : ce nom est un code tiré de la clé (HMAC). Il voit le nombre d'éléments, leur taille arrondie, le moment des envois et l'appareil qui envoie. La taille d'un livre se devine donc.
+- Un élément ne peut pas être modifié ni échangé avec un autre sans être refusé. Un serveur malveillant pourrait en revanche cacher un changement récent, ou remettre une ancienne version.
+- Comme pour toute application web, l'hébergeur distribue aussi le code. Une personne qui prendrait le contrôle du compte Cloudflare ou du dépôt pourrait distribuer un code modifié. Protéger ces deux comptes par une double authentification.
+- Un vol de la base permettrait d'essayer des mots de passe hors ligne. Sa longueur, 15 caractères au moins, et les 600 000 tours sont alors la seule protection.
+- Changer le mot de passe remplace l'enveloppe de la clé, pas les données. Les autres appareils restent ouverts. Un appareil volé se déconnecte à distance, mais garde ce qu'il avait déjà reçu.
+- Mot de passe oublié : un code de secours rend la clé et permet d'en choisir un nouveau, sans rien perdre. Un code créé avant le compte synchronisé n'ouvre que la connexion : Siloto le dit et repart alors des données des appareils, après confirmation. Sans mot de passe, sans code et sans appareil ouvert, seules les copies permettent de retrouver les données. Personne ne peut le faire à la place de la personne.
+- Retirer le second compte efface ses données en ligne.
 
 **Ce que prouve l'empreinte.** La clé d'accès, facultative, est une authentification à distance : l'appareil signe un défi unique, et le serveur vérifie cette signature, l'adresse du site et la vérification de la personne. L'empreinte, le visage ou le code servent à l'appareil pour autoriser cette signature et ne le quittent jamais. Le verrou ci-dessous est différent : c'est une protection locale. L'application Android ne demande aucune empreinte : la clé rangée dans le téléphone n'est pas une authentification à distance.
 
@@ -53,7 +64,7 @@ La même application, les données restant sur l'appareil, avec deux barrières.
 
 - Chaque ligne de la base est chiffrée (XChaCha20-Poly1305) avec une clé tirée au hasard, elle-même chiffrée par le mot de passe (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). Une ligne ne peut être ni modifiée ni échangée avec une autre.
 - Restent lisibles : les identifiants, le type de chaque fiche, leur nombre, et le numéro aléatoire du compte. Le thème choisi et les pages du Coran gardées hors ligne ne sont pas chiffrés.
-- Le mot de passe est saisi une fois par appareil, à la connexion. Il ouvre aussi les données, avec un calcul et un sel différents de la preuve envoyée. Il n'est enregistré nulle part. Changer le mot de passe ne change ni la clé ni les données. Oublié, il oblige à entrer avec un code de secours, à effacer l'appareil, puis à reprendre une copie.
+- Le mot de passe est saisi une fois par appareil, à la connexion. Il ouvre aussi les données, avec un calcul et un sel différents de la preuve envoyée. Il n'est enregistré nulle part. Changer le mot de passe ne change ni la clé ni les données. Changé sur un autre appareil, le nouveau ouvre aussi celui-ci dès qu'il y a du réseau : la clé de l'appareil est gardée chiffrée par celle du compte.
 - Ensuite, l'appareil « reste ouvert » : il garde la clé des données, toujours chiffrée par un secret que son système protège (voir le tableau). « Verrouiller maintenant », « Se déconnecter », une déconnexion à distance vue avec du réseau et l'effacement oublient cette clé. Un réglage permet de saisir le mot de passe à chaque ouverture ; Siloto se verrouille alors après 15 minutes en arrière-plan ou 30 minutes sans geste, sauf pendant une récitation.
 - Quand rien n'est gardé, un simple rafraîchissement ne redemande rien : la clé passe par la mémoire du service worker, jamais par le disque. Elle est rendue une seule fois, au même onglet, et oubliée après quinze secondes.
 
@@ -78,7 +89,7 @@ La même application, les données restant sur l'appareil, avec deux barrières.
 **L'application Android** (`android/`) :
 
 - Elle affiche Siloto à une seule adresse, en https, et n'ajoute que trois choses : la clé dans Android Keystore, l'enregistrement d'un fichier et la position approximative, demandée seulement pour les horaires de prière. Le lien entre la page et le téléphone n'existe qu'à cette adresse. Les autres liens s'ouvrent dans le navigateur.
-- La clé sert sans empreinte ni code, pour ne rien redemander. Aucune sauvegarde ni transfert par Google : un nouveau téléphone redemande le mot de passe et reprend une copie.
+- La clé sert sans empreinte ni code, pour ne rien redemander. Aucune sauvegarde ni transfert par Google : un nouveau téléphone redemande le mot de passe et retrouve les données du compte.
 - L'adresse n'est pas dans le dépôt : l'application la demande une fois.
 - `e2e/android.ts` la met à l'essai sur un téléphone simulé et cherche dans son dossier le mot de passe, les fiches et la clé en clair.
 
