@@ -14,6 +14,12 @@ const metres = (x: number | null) => (x === null ? null : Math.round(x * 1000));
 
 const Photo = ({ v }: { v: Velo }) => (v.photo ? <img className="photo-s" src={v.photo} alt="" /> : <span className="photo-s sans"><Icone nom="sport" taille={34} /></span>);
 
+/** Pour un vélo d'avant, dont le type manque. La personne le dit elle-même ; rien d'autre ne change sur sa fiche ni sur ses sorties. */
+function ChoixGenre({ v }: { v: F<Velo> }) {
+  if (v.champs.genre) return null;
+  return <div className="genre-s" role="group" aria-label={`Type de ${v.champs.nom}`}><span>Quel type de vélo ?</span>{(['vtt', 'veloRoute'] as const).map((g) => <button key={g} type="button" className="bouton" onClick={() => void saisir('velo', v.id, 'modifier', { genre: g })}><Icone nom={g} taille={20} />{NOMS_SPORT[g]}</button>)}</div>;
+}
+
 export function LigneVelo({ v, d }: { v: F<Velo>; d: Donnees }) {
   const k = kilometrage(v, d.activites);
   return (
@@ -22,7 +28,7 @@ export function LigneVelo({ v, d }: { v: F<Velo>; d: Donnees }) {
       <span className="corps-s"><strong>{v.champs.nom}</strong><span className="jauges">
         <span className="total-s">{k.totalM === null ? 'Non renseigné' : km(k.totalM)}</span><Reste e={echeances(v, d.plans, d.entretiens, k.totalM)[0]} /></span></span>
       <Icone nom="apres" taille={20} />
-    </a></li>
+    </a><ChoixGenre v={v} /></li>
   );
 }
 
@@ -53,6 +59,7 @@ export function FicheVelo({ id, d, ouvrir }: { id: string; d: Donnees; ouvrir: O
           <p className="total-s grand">{k.totalM === null ? 'Kilométrage non renseigné' : km(k.totalM)}</p>
           <p className="discret">{pluriel(k.sorties, 'sortie')}{k.sansDistance ? `, dont ${k.sansDistance} sans distance` : ''}</p>
           <p><Reste e={l[0]} /></p>
+          <ChoixGenre v={v} />
         </div>
         <dl className="infos-s">{infos.map(([n, x]) => <div key={n}><dt>{n}</dt><dd className={x ? undefined : 'discret'}>{x || 'Non renseigné'}</dd></div>)}</dl>
       </section>

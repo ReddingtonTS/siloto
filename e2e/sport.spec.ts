@@ -43,6 +43,12 @@ test('vélos, sorties, import, entretiens, sauvegarde et hors ligne', async ({ b
 
   await test.step('les vélos existants restent, leur type se complète', async () => {
     await expect(velo(page, 'Vélo vert')).toContainText('380 km');
+    // D'un appui, sans rien changer d'autre à la fiche.
+    const choix = page.getByRole('group', { name: 'Type de Vélo vert' });
+    await choix.getByRole('button', { name: 'VTT' }).click();
+    await expect(choix).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Type de Vélo bleu' })).toBeVisible();
+    expect((await lire(page, 'velo')).map((v) => v.champs)).toEqual([{ nom: 'Vélo vert', departM: 380_000, creeLe, genre: 'vtt' }, { nom: 'Vélo bleu', departM: 1_000_000, creeLe: '2026-12-02T08:00:00.000Z' }]);
     for (const [nom, genre] of [['Vélo vert', 'vtt'], ['Vélo bleu', 'veloRoute']] as const) {
       await velo(page, nom).getByRole('link').click();
       await expect(region(page, nom)).toContainText('Non renseigné');
@@ -304,7 +310,7 @@ test('poids : chaque pesée compte, aucune n’est additionnée', async ({ brows
 });
 
 const FICHES: [string, string, object][] = [
-  [id(1), 'velo', { nom: 'Vélo vert au nom plutôt long', genre: 'vtt', departM: 12_345_600, creeLe }], [id(2), 'velo', { nom: 'Vélo bleu', genre: 'veloRoute', creeLe }],
+  [id(1), 'velo', { nom: 'Vélo vert au nom plutôt long', genre: 'vtt', departM: 12_345_600, creeLe }], [id(2), 'velo', { nom: 'Vélo bleu', creeLe }],
   [id(4), 'planEntretien', { veloId: id(1), nom: 'Révision générale', intervalleM: 500_000, creeLe }],
   ...['vtt', 'veloRoute', 'renforcement', 'football', 'autre', 'marche'].map((sport, i): [string, string, object] => [id(10 + i), 'activite', { sport, jour: `2026-12-${10 + i}`, titre: sport === 'autre' ? 'Randonnée en montagne avec des proches' : null, distanceM: i < 2 ? 16_400 : null, dureeS: 3_960, veloId: i < 2 ? id(1 + i) : null, creeLe }]),
   [id(20), 'mesure', { jour: '2026-12-01', poidsG: 117_000 }], [id(21), 'mesure', { jour: '2026-12-22', poidsG: 110_000 }],
