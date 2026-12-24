@@ -33,6 +33,9 @@ const decodeurs = (base: string): Plugin => {
   };
 };
 
+/** Relais de la clé pendant un rafraîchissement : seulement dans la version protégée. */
+const relais = (): Plugin => ({ name: 'relais-verrou', generateBundle() { this.emitFile({ type: 'asset', fileName: 'verrou-sw.js', source: readFileSync('src/web/verrou/relais-sw.js', 'utf8') }); } });
+
 export default defineConfig(({ mode }): UserConfig => {
   // Page de connexion de la version protégée, construite à part : c'est la seule que voit une personne non connectée.
   if (mode === 'connexion') return { root: 'src/web/connexion', base: '/connexion/', publicDir: false, build: { outDir: '../../../dist-protegee/connexion', emptyOutDir: true }, plugins: [react()] };
@@ -43,7 +46,7 @@ export default defineConfig(({ mode }): UserConfig => {
     build: { outDir: protegee ? 'dist-protegee' : pages ? 'dist-local' : 'dist' },
     plugins: [
       react(),
-      ...(pages ? [politique()] : []), ...(local ? [decodeurs(base)] : []),
+      ...(pages ? [politique()] : []), ...(local ? [decodeurs(base)] : []), ...(protegee ? [relais()] : []),
       VitePWA({
         registerType: 'autoUpdate',
         injectRegister: false,
@@ -57,7 +60,7 @@ export default defineConfig(({ mode }): UserConfig => {
           ],
         },
         // L'API n'est jamais mise en cache : les données hors ligne vivent dans la base de l'appareil.
-        workbox: { globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'], navigateFallback: `${base}index.html`, navigateFallbackDenylist: [/^\/(api|connexion)\//], cleanupOutdatedCaches: true, importScripts: ['rappels-sw.js'] },
+        workbox: { globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'], navigateFallback: `${base}index.html`, navigateFallbackDenylist: [/^\/(api|connexion)\//], cleanupOutdatedCaches: true, importScripts: ['rappels-sw.js', ...(protegee ? ['verrou-sw.js'] : [])] },
       }),
     ],
     server: { port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8787' } },

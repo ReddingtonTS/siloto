@@ -7,8 +7,9 @@ import { Theme } from '../ecrans/Apparence.tsx';
 import { CodesSecours } from '../ecrans/Seuil.tsx';
 import { Entete } from '../decor.tsx';
 import { PROTEGEE } from '../mode.ts';
+import { donnerCle } from '../verrou/chiffrement.ts';
 import { allerConnexion } from '../verrou/session.ts';
-import { verrouiller as verrouillerSiloto } from '../verrou/verrou.ts';
+import { verrouiller as verrouillerSiloto } from '../verrou/rafraichir.ts';
 import { ChangerPhrase } from '../verrou/Verrou.tsx';
 import { verrouiller } from './coffre.ts';
 import { HorsLigne } from '../coran/HorsLigne.tsx';
@@ -26,7 +27,7 @@ function Protection({ surCodes }: { surCodes: (codes: string[]) => void }) {
   return (
     <>
       <section className="section"><h2>Verrou de cet appareil</h2><div className="carte">
-        <p>Siloto se verrouille à la fermeture, après 15 minutes en arrière-plan ou 30 minutes sans geste.</p>
+        <p>Siloto se verrouille à la fermeture, mais pas quand vous rafraîchissez la page. Il se verrouille aussi après 15 minutes en arrière-plan ou 30 minutes sans geste.</p>
         <div className="actions"><button type="button" className="bouton" onClick={verrouillerSiloto}>Verrouiller maintenant</button></div>
         <details><summary>Changer la phrase</summary><ChangerPhrase /></details>
       </div></section>
@@ -71,7 +72,7 @@ export function ReglagesSansCompte({ efface }: { efface: () => void }) {
           : <p>Vos données restent dans le navigateur de cet appareil. Une personne qui déverrouille l'appareil peut les lire, sauf le contenu des documents conservés, qui reste chiffré. Effacer les données du navigateur efface aussi Siloto.</p>}
         {confirmer && <p className="alerte">Tout sera effacé de cet appareil, définitivement. Seule une copie permettra de retrouver vos données.</p>}
         <div className="actions">
-          <button type="button" className="bouton" onClick={() => (confirmer ? void viderAppareil(local, true).then(() => { verrouiller(); location.hash = '#/'; efface(); }) : setConfirmer(true))}>{confirmer ? 'Confirmer et tout effacer' : 'Effacer Siloto de cet appareil'}</button>
+          <button type="button" className="bouton" onClick={() => (confirmer ? void viderAppareil(local, true).then(() => { verrouiller(); donnerCle(null); location.hash = '#/'; efface(); }) : setConfirmer(true))}>{confirmer ? 'Confirmer et tout effacer' : 'Effacer Siloto de cet appareil'}</button>
           {confirmer && <button type="button" className="bouton" onClick={() => setConfirmer(false)}>Annuler</button>}
         </div>
       </div></section>

@@ -89,25 +89,46 @@ test('version protégée : de la première connexion à la déconnexion à dista
     await tel.page.getByRole('button', { name: 'Protéger et continuer' }).click();
     await expect(tel.page.getByRole('alert')).toContainText('différentes');
     await proteger(tel.page);
+    await expect(tel.page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible();
+    await tel.page.evaluate(() => navigator.serviceWorker.ready);
+    await tel.page.reload();
+    await expect(tel.page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible();
     await tel.page.getByLabel('Votre prénom').fill('Camille');
     await tel.page.getByRole('button', { name: 'Commencer' }).click();
     await noter(tel.page, 'Installer des étagères');
     expect(await fouiller(tel.page)).not.toMatch(/étagères|Camille/);
   });
 
-  await test.step('hors ligne : la phrase est demandée, puis tout fonctionne', async () => {
+  await test.step('un rafraîchissement ne redemande rien, avec ou sans réseau', async () => {
     await tel.page.evaluate(() => navigator.serviceWorker.ready);
-    await tel.page.reload();
-    await verrouille(tel.page);
-    await photo(tel.page, 'protegee-verrou');
+    const ouvert = () => expect(tel.page.getByRole('article').filter({ hasText: 'étagères' })).toBeVisible();
+    for (let i = 0; i < 3; i++) { await tel.page.reload(); await ouvert(); }
     await tel.contexte.setOffline(true);
     await tel.page.reload();
-    await verrouille(tel.page);
-    await expect(tel.page.getByText('étagères')).toHaveCount(0);
-    await deverrouiller(tel.page, 'une mauvaise phrase');
-    await expect(tel.page.getByRole('alert')).toContainText('pas la bonne');
-    await deverrouiller(tel.page);
-    await expect(tel.page.getByRole('article').filter({ hasText: 'étagères' })).toBeVisible();
+    await ouvert();
+    // La clé ne reste ni dans l'onglet ni dans la base : le billet, seul, n'ouvre rien.
+    expect(await tel.page.evaluate(() => [sessionStorage.length, Object.keys(localStorage).filter((k) => /verrou|cle/i.test(k)).length])).toEqual([0, 0]);
+  });
+
+  await test.step('un autre onglet, hors ligne : la phrase est demandée, puis tout fonctionne', async () => {
+    const onglet = await tel.contexte.newPage();
+    await onglet.goto('/#/projets');
+    await verrouille(onglet);
+    await photo(onglet, 'protegee-verrou');
+    // Rafraîchir une page verrouillée ne l'ouvre pas.
+    await onglet.reload();
+    await verrouille(onglet);
+    await expect(onglet.getByText('étagères')).toHaveCount(0);
+    await deverrouiller(onglet, 'une mauvaise phrase');
+    await expect(onglet.getByRole('alert')).toContainText('pas la bonne');
+    await deverrouiller(onglet);
+    await expect(onglet.getByRole('article').filter({ hasText: 'étagères' })).toBeVisible();
+    // Fermé puis rouvert, il est de nouveau verrouillé.
+    await onglet.close();
+    const rouvert = await tel.contexte.newPage();
+    await rouvert.goto('/#/projets');
+    await verrouille(rouvert);
+    await rouvert.close();
     await noter(tel.page, 'Écrit hors ligne');
     await tel.contexte.setOffline(false);
   });
@@ -280,6 +301,11 @@ test('version protégée : de la première connexion à la déconnexion à dista
     await verrouille(tel.page);
   });
 
+  await test.step('après un verrouillage, rafraîchir n’ouvre rien', async () => {
+    await tel.page.reload();
+    await verrouille(tel.page);
+  });
+
   await test.step('phrase oubliée : effacement, puis nouveau départ', async () => {
     await tel.page.getByRole('button', { name: "J'ai oublié ma phrase" }).click();
     await tel.page.getByRole('button', { name: 'Tout effacer de cet appareil' }).click();
@@ -287,12 +313,26 @@ test('version protégée : de la première connexion à la déconnexion à dista
     await expect(tel.page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible();
   });
 
+  await test.step('effacement depuis les Réglages : une phrase neuve est exigée avant toute saisie', async () => {
+    await tel.page.getByLabel('Votre prénom').fill('Camille');
+    await tel.page.getByRole('button', { name: 'Commencer' }).click();
+    await aller(tel.page, 'Réglages');
+    await tel.page.getByRole('button', { name: 'Effacer Siloto de cet appareil' }).click();
+    await tel.page.getByRole('button', { name: 'Confirmer et tout effacer' }).click();
+    await proteger(tel.page);
+    await tel.page.getByLabel('Votre prénom').fill('Camille');
+    await tel.page.getByRole('button', { name: 'Commencer' }).click();
+    await noter(tel.page, 'Après effacement');
+    await tel.page.reload();
+    await expect(tel.page.getByRole('article').filter({ hasText: 'Après effacement' })).toBeVisible();
+  });
+
   await test.step('aucune donnée n’est jamais partie', async () => {
     const tout = [...tel.envois, ...pc.envois, ...autre.envois];
     expect(tout.every((e) => /^\/api\/(installation|connexion|secours|cles|appareils|deconnexion|second)/.test(e)), tout.join('\n').slice(0, 2000)).toBe(true);
     expect(tout.join()).not.toMatch(/Camille|Sacha|étagères|hors ligne|quatre mots|cinq autres|phrase de la copie/);
     // Une simple lecture pourrait aussi porter une donnée : chaque adresse demandée est celle d'un fichier de Siloto ou de la connexion.
-    const lues = [...tel.adresses, ...pc.adresses, ...autre.adresses], fichier = /^\/($|index\.html$|assets\/|connexion\/|coran\/|pdfjs\/|api\/|workbox-[\w-]+\.js$|(sw|theme|rappels-sw|registerSW)\.js$|manifest\.webmanifest$|icone)/;
+    const lues = [...tel.adresses, ...pc.adresses, ...autre.adresses], fichier = /^\/($|index\.html$|assets\/|connexion\/|coran\/|pdfjs\/|api\/|workbox-[\w-]+\.js$|(sw|theme|rappels-sw|verrou-sw|registerSW)\.js$|manifest\.webmanifest$|icone)/;
     expect(lues.filter((a) => { const u = new URL(a); return u.origin !== new URL(baseURL!).origin || !fichier.test(u.pathname) || /[^\w=&.-]/.test(u.search.slice(1)); })).toEqual([]);
     expect([...tel.problemes, ...pc.problemes, ...autre.problemes]).toEqual([]);
   });

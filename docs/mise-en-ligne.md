@@ -10,7 +10,7 @@ GitHub, onglet Actions, « Publier Siloto », « Run workflow ». Les fichiers d
 
 ### Essai à une adresse séparée
 
-`scripts/essai-en-ligne.ts` crée `siloto-essai` (application et base d'accès), y déroule le parcours complet avec des données fictives, puis vide ses accès. Il ne part que lorsque la branche `essai-en-ligne` est envoyée. Relancer l'essai efface les comptes d'essai.
+`scripts/essai-en-ligne.ts` crée `siloto-essai` (application et base d'accès), y déroule le parcours complet avec des données fictives, puis vide ses accès. Il ne part que lorsque la branche `essai-en-ligne` est envoyée. Si un compte d'essai existe déjà, il met seulement l'application à jour et garde les comptes, les clés et les codes.
 
 | Secret GitHub | Origine |
 | --- | --- |

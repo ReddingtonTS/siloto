@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /**
- * Met la version protégée à une adresse d'essai, y déroule tout le parcours avec des données fictives, puis vide ses accès.
+ * Met la version protégée à une adresse d'essai. Sans compte ouvert, y déroule tout le parcours avec des données fictives, puis vide ses accès.
+ * Si un compte existe déjà, met seulement l'application à jour : aucun compte, clé, code ni session n'est touché.
  * Tout porte le nom « siloto-essai » : ni le site actuel, ni une future version définitive ne sont touchés.
  */
 const NOM = 'siloto-essai', CONFIG = 'wrangler.essai.json', APERCU = process.argv.includes('--apercu');
@@ -75,15 +76,28 @@ try {
   // SECRET_SESSION ne signe que des demandes de quelques minutes : en changer à chaque envoi ne déconnecte personne.
   writeFileSync(secrets, JSON.stringify({ CODE_INSTALLATION: code, SECRET_SESSION: randomBytes(32).toString('base64') }), { mode: 0o600 });
   lancer(['wrangler', 'd1', 'migrations', 'apply', NOM, '-c', CONFIG, '--remote'], cloudflare);
-  vider();
+  const compter = async () => {
+    const l = await api<{ results: { comptes: number; cles: number; codes: number; sessions: number }[] }[]>(`/accounts/${compte}/d1/database/${base}/query`, 'POST', { sql: ['comptes', 'cles', 'codes', 'sessions'].map((t, i) => `${i ? '' : 'SELECT '}(SELECT count(*) FROM ${t}) AS ${t}`).join(', ') });
+    return l?.[0]?.results[0] ?? arreter("Les accès existants n'ont pas pu être comptés. Rien n'a été effacé.");
+  };
+  const avant = await compter(), garder = avant.comptes > 0;
+  if (!garder) vider();
   lancer(['wrangler', 'deploy', '-c', CONFIG, '--var', `ORIGINE:${origine}`, '--secrets-file', secrets], cloudflare);
   for (let i = 0, pret = false; !pret; i++) {
     if (i === 24) arreter("L'adresse d'essai ne répond pas.");
     pret = await fetch(`${origine}/api/etat`).then((r) => r.ok, () => false);
     if (!pret) await new Promise((f) => setTimeout(f, 5_000));
   }
-  try { lancer(['playwright', 'test', '-c', 'playwright.protegee.config.ts', '--trace', 'off'], { ADRESSE: origine }); } finally { vider(); }
-  console.log("::notice::Le parcours complet a réussi à l'adresse d'essai. Son adresse se lit dans Cloudflare, page Workers, « siloto-essai ».");
+  if (garder) {
+    const lire = (c: string) => fetch(`${origine}${c}`, { redirect: 'manual' }), apres = await compter(), etat = (await (await lire('/api/etat')).json()) as { installe: boolean; connecte: boolean };
+    // Les sessions peuvent bouger pendant l'envoi : une personne se connecte, une autre expire.
+    if (apres.comptes !== avant.comptes || apres.cles < avant.cles || apres.codes < avant.codes || !etat.installe) arreter('Les accès ont changé pendant la mise à jour.');
+    for (const c of ['/index.html', '/sw.js', '/verrou-sw.js']) if ((await lire(c)).status !== 401) arreter(`« ${c} » devrait être refusé à une personne inconnue.`);
+    console.log("::notice::Application d'essai mise à jour. Les comptes, clés et codes existants sont conservés.");
+  } else {
+    try { lancer(['playwright', 'test', '-c', 'playwright.protegee.config.ts', '--trace', 'off'], { ADRESSE: origine }); } finally { vider(); }
+    console.log("::notice::Le parcours complet a réussi à l'adresse d'essai. Son adresse se lit dans Cloudflare, page Workers, « siloto-essai ».");
+  }
 } finally {
   rmSync(dossier, { recursive: true });
   rmSync(CONFIG, { force: true });

@@ -10,6 +10,8 @@ import type { DBCore, DBCoreCursor, DBCoreTable, Middleware } from 'dexie';
 let cle: Uint8Array | null = null;
 export const donnerCle = (c: Uint8Array | null) => { cle = c; };
 export const estOuvert = () => cle !== null;
+/** Seulement pour traverser un rafraîchissement (`rafraichir.ts`). */
+export const cleOuverte = () => cle;
 
 /** Ligne qui garde la clé, elle-même chiffrée par la phrase. */
 export const LIGNE_VERROU = 'verrou';

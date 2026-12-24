@@ -30,7 +30,7 @@ export function Verrou({ nouveau, autre, suite }: { nouveau: boolean; /** Ces do
           <button type="button" className="bouton" onClick={() => void viderAppareil(local, true).then(() => location.reload())}>Tout effacer de cet appareil</button>
         </> : <>
           <h1>{nouveau ? 'Protéger cet appareil' : 'Siloto est verrouillé'}</h1>
-          <p>{nouveau ? 'Vos données resteront sur cet appareil, chiffrées avec une phrase que vous choisissez. Siloto la demandera à chaque ouverture, même sans réseau.' : 'Saisissez la phrase de cet appareil pour ouvrir vos données.'}</p>
+          <p>{nouveau ? 'Vos données resteront sur cet appareil, chiffrées avec une phrase que vous choisissez. Siloto la demandera à chaque ouverture, même sans réseau, mais pas après un simple rafraîchissement.' : 'Saisissez la phrase de cet appareil pour ouvrir vos données.'}</p>
           {autre && !nouveau && <p className="alerte">Cet appareil garde les données d'un autre compte que le vôtre. Si ce ne sont pas les vôtres, utilisez votre propre appareil, ou un autre profil dans ce navigateur.</p>}
           <form className="section" onSubmit={(e) => void envoi(e)}>
             {/* Nom fixe : il aide le gestionnaire de mots de passe à proposer la bonne phrase. */}

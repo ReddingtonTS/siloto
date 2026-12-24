@@ -23,6 +23,8 @@ jobs:
       - run: npm test
       - run: npm run build:protegee
       - run: npx playwright install --with-deps chromium
+      # Le parcours complet passe d'abord dans le moteur de Cloudflare, sur la machine de GitHub, avant tout envoi.
+      - run: npm run test:e2e:protegee -- --trace off
       - run: npx tsx scripts/essai-en-ligne.ts
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

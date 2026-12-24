@@ -52,7 +52,7 @@ La même application, les données restant sur l'appareil, avec deux barrières.
 
 - Chaque ligne de la base est chiffrée (XChaCha20-Poly1305) avec une clé tirée au hasard, elle-même chiffrée par la phrase de l'appareil (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). Une ligne ne peut être ni modifiée ni échangée avec une autre.
 - Restent lisibles : les identifiants, le type de chaque fiche, leur nombre, et le numéro aléatoire du compte. Le thème choisi et les pages du Coran gardées hors ligne ne sont pas chiffrés.
-- La phrase est demandée à chaque ouverture, même hors ligne. Siloto se verrouille après 15 minutes en arrière-plan ou 30 minutes sans geste, sauf pendant une récitation.
+- La phrase est demandée à chaque ouverture, même hors ligne, mais pas après un simple rafraîchissement. La clé passe alors par la mémoire du service worker, jamais par le disque : elle est rendue une seule fois, au même onglet, et oubliée après quinze secondes. La connexion, elle, est vérifiée à chaque fois. Contrepartie : pendant ces quinze secondes, la clé reste en mémoire même si l'onglet vient d'être fermé. Un verrouillage ou une déconnexion ne confie rien. Siloto se verrouille après 15 minutes en arrière-plan ou 30 minutes sans geste, sauf pendant une récitation.
 - La phrase n'est enregistrée nulle part. Oubliée, elle oblige à effacer l'appareil puis à reprendre une copie.
 - Avec du réseau, un appareil déconnecté à distance revient à la page de connexion. Sans réseau, seule la phrase le protège.
 - Il n'y a pas de limite au nombre d'essais de la phrase : quelqu'un qui aurait copié la base pourrait en essayer ailleurs. La longueur de la phrase et les 600 000 tours sont la seule protection.

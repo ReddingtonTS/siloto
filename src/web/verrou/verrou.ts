@@ -47,13 +47,10 @@ export const changerPhrase = async (b: BaseLocale, ancienne: string, nouvelle: s
 export const lierCompte = (b: BaseLocale, compte: string) => b.meta.put({ cle: LIGNE_COMPTE, valeur: compte });
 export const compteLie = async (b: BaseLocale) => (await b.meta.get(LIGNE_COMPTE))?.valeur as string | undefined;
 
-/** Recharger la page efface la clé et tout ce qui était affiché. */
-export const verrouiller = () => location.reload();
-
 const HORS_ECRAN = 15 * 60_000, SANS_GESTE = 30 * 60_000;
 
 /** Verrouille après 15 minutes en arrière-plan, ou 30 minutes sans toucher l'écran. Une récitation en cours n'est pas interrompue. */
-export function surveiller() {
+export function surveiller(verrouiller: () => void) {
   let geste = Date.now(), cache = 0;
   const verifier = () => {
     if (navigator.mediaSession?.playbackState === 'playing') { geste = Date.now(); if (cache) cache = geste; return; }

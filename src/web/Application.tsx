@@ -23,6 +23,7 @@ import { ReglagesSansCompte } from './sans-compte/ReglagesSansCompte.tsx';
 import { Logo, Motif } from './decor.tsx';
 import { PROTEGEE } from './mode.ts';
 import { estOuvert } from './verrou/chiffrement.ts';
+import { confierAuDepart, reprendreCle, rouvrir, verrouiller } from './verrou/rafraichir.ts';
 import { allerConnexion, verifierSession } from './verrou/session.ts';
 import { aUnVerrou, compteLie, lierCompte, surveiller } from './verrou/verrou.ts';
 import { Verrou } from './verrou/Verrou.tsx';
@@ -47,11 +48,12 @@ export function Application() {
 
   const verifier = useCallback(async () => {
     if (PROTEGEE && !estOuvert()) {
-      const s = await verifierSession();
+      // La connexion reste vérifiée à chaque rafraîchissement : seule la phrase n'est pas redemandée.
+      const [s, cle] = await Promise.all([verifierSession(), reprendreCle()]);
       if (s.etat === 'fermee') return allerConnexion();
-      const lie = await compteLie(local);
-      setCompte({ id: s.compte, autre: !!s.compte && !!lie && lie !== s.compte });
-      return setPhase((await aUnVerrou(local)) ? 'verrouille' : 'proteger');
+      const lie = await compteLie(local), autre = !!s.compte && !!lie && lie !== s.compte;
+      setCompte({ id: s.compte, autre });
+      if (autre || !(await rouvrir(local, cle))) return setPhase((await aUnVerrou(local)) ? 'verrouille' : 'proteger');
     }
     if (SANS_COMPTE) {
       const prenom = await lireMeta<string>(local, 'nom');
@@ -80,9 +82,11 @@ export function Application() {
     // Au retour dans Siloto, une déconnexion faite depuis un autre appareil prend effet.
     const retour = () => { if (!document.hidden) void verifierSession().then((s) => { if (s.etat === 'fermee') allerConnexion(); }); };
     document.addEventListener('visibilitychange', retour);
-    const arreter = surveiller();
+    const arreter = surveiller(verrouiller);
     return () => { arreter(); document.removeEventListener('visibilitychange', retour); };
   }, [phase]);
+  // Dès que la clé existe, écran de bienvenue compris.
+  useEffect(() => (PROTEGEE ? confierAuDepart() : undefined), []);
   const deconnecte = useCallback(() => setPhase('connexion'), []);
 
   if (phase === 'chargement') return null;

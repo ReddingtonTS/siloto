@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BaseLocale, lireFiches, viderAppareil } from '../src/web/base-locale.ts';
 import { ecrire, purger } from '../src/web/sans-compte/fiches.ts';
 import { creerCopie, empreinte, reprendreCopie, verifierCopie } from '../src/web/sans-compte/sauvegarde.ts';
-import { donnerCle } from '../src/web/verrou/chiffrement.ts';
+import { cleOuverte, donnerCle, estOuvert } from '../src/web/verrou/chiffrement.ts';
+import { rouvrir } from '../src/web/verrou/rafraichir.ts';
 import { changerPhrase, creerVerrou, ouvrirVerrou } from '../src/web/verrou/verrou.ts';
 
 const PHRASE = 'quatre mots sans lien', id = '7d0f7a34-6a0c-4c50-9d3c-0d6f1d1f0a01', livre = '7d0f7a34-6a0c-4c50-9d3c-0d6f1d1f0a02';
@@ -72,6 +73,17 @@ describe('données chiffrées sur l’appareil', () => {
     await expect(ouvrirVerrou(b, PHRASE)).rejects.toThrow('pas la bonne');
     await ouvrirVerrou(b, 'une nouvelle phrase longue');
     expect((await lireFiches(b, 'mouvement'))[0]!.champs).toEqual(depense);
+  });
+
+  it('rouvre après un rafraîchissement avec la bonne clé, et avec elle seulement', async () => {
+    const cle = cleOuverte();
+    donnerCle(null);
+    for (const x of [null, undefined, 'texte', new Uint8Array(32), new Uint8Array(5)]) { expect(await rouvrir(b, x)).toBe(false); expect(estOuvert()).toBe(false); }
+    expect(await rouvrir(b, cle)).toBe(true);
+    expect((await lireFiches(b, 'mouvement'))[0]!.champs).toEqual(depense);
+    donnerCle(null);
+    const vide = new BaseLocale(`verrou-${n++}`, true);
+    expect(await rouvrir(vide, cle)).toBe(false);
   });
 
   it('ne remplace jamais un verrou existant', async () => {
