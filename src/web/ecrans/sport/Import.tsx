@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { jourDe } from '../../../partage/salat.ts';
 import { echeances, estVelo, kilometrage, velosPour } from '../../../partage/sport.ts';
 import type { Discipline } from '../../../partage/types-fiches.ts';
-import { Boite } from '../../composants.tsx';
+import { Boite, montrer } from '../../composants.tsx';
 import { AUCUN, ChoixVelo, NOMS_CHOIX, PROPOSEES, veloDepart } from './Activites.tsx';
 import { duree, km, nomActivite, NOMS_SPORT, pluriel, quand, type Donnees } from './commun.tsx';
 import { doublonDansLot, enregistrerSorties, lireSorties, type Lue } from './fichiers.ts';
@@ -68,7 +68,7 @@ export function Import({ fichiers, d, fermer, fini }: { fichiers: File[]; d: Don
         {prises.length > 0 && <ul className="apres-s" aria-label="Kilométrage après l’import">{d.velos.map((v) => { const plus = connues.filter((x) => x.c.velo === v.id).reduce((t, x) => t + x.l.distanceM!, 0), avant = kilometrage(v, d.activites).totalM ?? 0; if (!plus) return null; const e = echeances(v, d.plans, d.entretiens, avant + plus)[0]; return <li key={v.id}><strong>{v.champs.nom}</strong> : {km(avant)} puis {km(avant + plus)}{e?.resteM != null ? (e.resteM >= 0 ? `, entretien dans ${km(e.resteM)}` : ', entretien à prévoir') : ''}</li>; })}</ul>}
         {avantEntretien.length > 0 && <p className="discret">{avantEntretien.map((v) => v.champs.nom).join(', ')} : certaines sorties sont antérieures à un entretien déjà noté. Leurs kilomètres s’ajoutent au compteur. Si le kilométrage noté à cet entretien ne les comptait pas, corrigez-le dans la fiche du vélo.</p>}
         {lu.lues.length > 0 && <p className="discret">Avec un fichier GPX, la durée comprend les pauses et le dénivelé est estimé.</p>}
-        {erreur && <p role="alert" className="alerte">{erreur}</p>}
+        {erreur && <p ref={montrer} role="alert" className="alerte">{erreur}</p>}
         <div className="actions">{lu.lues.length > 0 && <button type="button" className="bouton principal" disabled={!prises.length || occupe} onClick={() => void valider()}>{prises.length ? `Importer ${pluriel(prises.length, 'sortie')}` : 'Aucune sortie à importer'}</button>}<button type="button" className="bouton" onClick={fermer}>{lu.lues.length ? 'Ne rien importer' : 'Fermer'}</button></div>
       </div>
     </Boite>

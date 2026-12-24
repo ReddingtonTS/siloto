@@ -55,14 +55,17 @@ export type F<T> = { id: string; champs: T };
 export const visibles = <T,>(f: Fiche[] | undefined) => (f ?? []).filter((x) => !x.supprimee) as unknown as F<T>[];
 
 /** Envoi commun : enregistre, ferme, ou explique ce qui bloque. */
+/** Un message d'erreur se montre, même quand le bouton reste fixe et que le contenu a défilé. */
+export const montrer = (e: HTMLElement | null) => e?.scrollIntoView({ block: 'nearest' });
+
 export function useEnvoi(faire: (d: FormData) => Promise<void>, fermer: () => void) {
-  const [erreur, setErreur] = useState('');
+  const [erreur, setErreur] = useState(''), [essai, setEssai] = useState(0);
   const envoi = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
     void (async () => {
-      try { await faire(d); setErreur(''); fermer(); } catch (x) { setErreur(x instanceof ErreurSaisie ? x.message : 'Une valeur est invalide. Vérifiez les nombres et la date.'); }
+      try { await faire(d); setErreur(''); fermer(); } catch (x) { setEssai((n) => n + 1); setErreur(x instanceof ErreurSaisie ? x.message : 'Une valeur est invalide. Vérifiez les nombres et la date.'); }
     })();
   };
-  return { envoi, erreur: erreur && <p role="alert" className="alerte">{erreur}</p> };
+  return { envoi, erreur: erreur && <p key={essai} ref={montrer} role="alert" className="alerte">{erreur}</p> };
 }

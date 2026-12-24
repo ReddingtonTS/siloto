@@ -489,3 +489,95 @@ for (const [nom, width, height] of [['telephone-320', 320, 640], ['telephone-390
     await contexte.close();
   });
 }
+
+/** Assez de fiches fictives pour que chaque fenêtre ait à défiler. */
+for (const [nom, width, height, insets] of [['telephone-320', 320, 568, {}], ['telephone-360-android', 360, 640, { top: 24, bottom: 48 }], ['telephone-390-ios', 390, 844, { top: 47, bottom: 34 }], ['telephone-430', 430, 932, { bottom: 34 }], ['telephone-paysage', 844, 390, { bottom: 21 }], ['tablette-portrait', 820, 1180, { bottom: 20 }], ['tablette-paysage', 1180, 820, { bottom: 20 }], ['portable', 1366, 768, {}], ['grand-ecran', 1920, 1080, {}]] as const) {
+  test(`Sport, fenêtres et commandes, écran simulé ${nom}`, async ({ browser }) => {
+    const { contexte, page, problemes } = await ouvrir(browser, width, height, true), bord = 'bottom' in insets ? insets.bottom : 0, haut = 'top' in insets ? insets.top : 0;
+    await (await contexte.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
+    await page.getByLabel('Votre prénom').fill('Camille');
+    await page.getByRole('button', { name: 'Commencer' }).click();
+    await page.getByRole('main').getByRole('heading', { name: /Camille/ }).waitFor();
+    await page.clock.setFixedTime(MAINTENANT);
+    await deposer(page, [...FICHES, [id(5), 'entretien', { veloId: id(1), jour: '2026-12-04', quoi: 'Freins', compteurM: 12_345_600, creeLe }]]);
+    await page.goto('./#/sport');
+    await page.reload();
+    await expect(region(page, 'Mon poids')).toContainText('7 kg perdus');
+    await expect(page.getByRole('main')).toContainText('Vélo bleu');
+    await page.waitForTimeout(200);
+    const avant = await page.evaluate(() => document.documentElement.scrollHeight);
+
+    /** Le titre, « Fermer » et chaque commande du bas restent visibles et touchables, du début à la fin du contenu. */
+    const verifier = async (quoi: string) => {
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+      for (const part of [0, 0.5, 1]) {
+        const r = await boite(page).evaluate((d, [p, b, h]) => {
+          d.scrollTop = (d.scrollHeight - d.clientHeight) * p!;
+          const cadre = d.getBoundingClientRect(), touche = (e: Element) => { const x = e.getBoundingClientRect(), la = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return x.top >= h! && x.bottom <= innerHeight - b! && x.left >= 0 && x.right <= innerWidth && x.height >= 44 && e.contains(la); };
+          const bas = [...d.querySelectorAll('.actions:last-child > button')], libre = d.querySelector('.actions:last-child')!.getBoundingClientRect().top - d.querySelector('.tete-boite')!.getBoundingClientRect().bottom;
+          return { fixe: getComputedStyle(d).position, dansEcran: cadre.top >= h! && cadre.bottom <= innerHeight + 1, caches: [d.querySelector('[aria-label=Fermer]')!, ...bas].filter((e) => !touche(e)).map((e) => e.textContent || 'Fermer'), commandes: bas.length > 0, place: libre >= 90, deborde: d.scrollWidth > d.clientWidth };
+        }, [part, bord, haut] as const);
+        expect(r, `${quoi}, ${part}, ${nom}`).toEqual({ fixe: 'fixed', dansEcran: true, caches: [], commandes: true, place: true, deborde: false });
+      }
+      // Arrivé au bout, aucun champ ne reste derrière les commandes, et chacun peut être montré en entier.
+      expect(await boite(page).evaluate((d) => [...d.querySelectorAll<HTMLElement>('input, select, textarea')].filter((e) => { e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return r.bottom > d.querySelector('.actions:last-child')!.getBoundingClientRect().top + 1 || r.top < d.querySelector('.tete-boite')!.getBoundingClientRect().bottom - 14; }).map((e) => e.getAttribute('name')))).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    };
+    const fermer = async () => { await bouton(page, 'Fermer').click(); await expect(boite(page)).toHaveCount(0); };
+
+    await bouton(page, 'Ajouter une séance').click();
+    await expect(boite(page)).toBeVisible();
+    // Ouvrir une fenêtre n'allonge plus la page derrière elle.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(avant);
+    await boite(page).getByLabel('Type d’activité').selectOption('vtt');
+    await verifier('nouvelle séance');
+    await photo(page, `fen-seance-${nom}`);
+    // Une erreur se montre, même si l'on touche « Enregistrer » depuis le haut.
+    await boite(page).locator('select[name=velo]').selectOption(id(1));
+    await boite(page).getByLabel('Distance (km)').fill('0');
+    await boite(page).evaluate((d) => { d.scrollTop = 0; });
+    await boite(page).getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await expect(boite(page).getByRole('alert')).toBeInViewport({ ratio: 1 });
+    expect(await boite(page).evaluate((d) => d.querySelector('[role=alert]')!.getBoundingClientRect().bottom <= d.querySelector('.actions:last-child')!.getBoundingClientRect().top)).toBe(true);
+    await fermer();
+
+    await fichiers(page, [1, 2, 3].map((n) => gpx(`Sortie ${n}`, `2026-11-0${n}T09:00:00Z`, 200, 60)));
+    await expect(boite(page)).toContainText('3 sorties détectées');
+    await verifier('import');
+    await photo(page, `fen-import-${nom}`);
+    await bouton(page, 'Ne rien importer').click();
+    await expect(boite(page)).toHaveCount(0);
+
+    await page.goto('./#/sport/velos');
+    await bouton(page, 'Ajouter un vélo').first().click();
+    await verifier('nouveau vélo');
+    await fermer();
+    for (const [a, l] of [[`sport/velos/${id(1)}`, ['Modifier', 'Régler un entretien', /^Révision générale/, 'Fait', 'Noter un entretien', /^Freins/]], ['sport/poids', ['Ajouter une pesée', /^110 kg/, /^Objectif/]]] as const) {
+      await page.goto(`./#/${a}`);
+      for (const nomBouton of l) { await page.getByRole('main').getByRole('button', { name: nomBouton }).first().click(); await verifier(String(nomBouton)); await fermer(); }
+    }
+
+    // Supprimer, puis « Annuler » : fixe au-dessus de la barre, où que l'on soit dans la page.
+    await page.goto('./#/sport/activites');
+    await page.getByRole('heading', { name: 'Historique des activités' }).waitFor();
+    const n = (await lire(page, 'activite')).length;
+    await page.getByRole('main').getByRole('listitem').filter({ hasText: 'Football' }).getByRole('button').first().click();
+    if (!(await boite(page).isVisible())) await page.getByRole('main').getByRole('button', { name: /Modifier/ }).first().click();
+    await verifier('activité');
+    await boite(page).getByRole('button', { name: 'Supprimer', exact: true }).click();
+    await verifier('confirmation');
+    await bouton(page, 'Supprimer l’activité').click();
+    const annuler = bouton(page, 'Annuler');
+    await expect(annuler).toBeVisible();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+    for (const bas of [false, true]) {
+      await page.evaluate((b) => scrollTo(0, b ? 1e6 : 0), bas);
+      expect(await annuler.evaluate((e, b) => { const r = e.getBoundingClientRect(), nav = document.querySelector('nav.barre')!.getBoundingClientRect(); return { fixe: getComputedStyle(e.parentElement!).position, libre: r.bottom <= (nav.height ? nav.top : innerHeight - b), touchable: e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }, bord)).toEqual({ fixe: 'fixed', libre: true, touchable: true });
+    }
+    await photo(page, `fen-annuler-${nom}`);
+    await annuler.click();
+    await expect.poll(async () => (await lire(page, 'activite')).length).toBe(n);
+    expect(problemes).toEqual([]);
+    await contexte.close();
+  });
+}
