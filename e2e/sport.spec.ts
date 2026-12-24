@@ -177,6 +177,26 @@ test('vélos, sorties, import, entretiens, sauvegarde et hors ligne', async ({ b
     await photo(page, 'sport-velo');
   });
 
+  await test.step('opération personnalisée, photographie, et fermeture sans perte', async () => {
+    await bouton(page, 'Régler un entretien').click();
+    await boite(page).getByLabel('Type d’entretien').selectOption({ label: 'Autre opération' });
+    await boite(page).getByLabel('Nom de l’opération').fill('Purge de la fourche');
+    await boite(page).getByLabel('Tous les (km)').fill('200');
+    await boite(page).getByLabel('Kilométrage du vélo au dernier entretien').fill('400');
+    await enregistrer(page);
+    await expect(region(page, 'Entretiens suivis').getByRole('listitem', { name: 'Purge de la fourche' })).toContainText('Entretien dans 70 km');
+    await bouton(page, 'Modifier').click();
+    await boite(page).getByLabel('Photographie').setInputFiles({ name: 'velo.png', mimeType: 'image/png', buffer: await page.screenshot() });
+    await expect(boite(page).getByAltText('Photographie du vélo')).toBeVisible();
+    await enregistrer(page);
+    await expect(region(page, 'Vélo vert').locator('img.photo-s')).toBeVisible();
+    await bouton(page, 'Modifier').click();
+    await boite(page).getByLabel('Photographie', { exact: true }).setInputFiles({ name: 'velo.png', mimeType: 'image/png', buffer: Buffer.from('bonjour') });
+    await expect(boite(page).getByRole('alert')).toContainText('ne peut pas être lue');
+    await boite(page).getByRole('button', { name: 'Fermer' }).click();
+    expect((await lire(page, 'velo')).find((v) => v.id === id(1))?.champs.photo).toMatch(/^data:image\/jpeg/);
+  });
+
   await test.step('essai 21 : tout marche hors ligne', async () => {
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await tel.contexte.setOffline(true);
@@ -212,7 +232,8 @@ test('vélos, sorties, import, entretiens, sauvegarde et hors ligne', async ({ b
     }
     await aller(p, 'Sport');
     await expect(velo(p, 'Vélo vert')).toContainText('530 km');
-    await expect(velo(p, 'Vélo vert')).toContainText('Entretien dans 470 km');
+    // La plus proche des deux échéances.
+    await expect(velo(p, 'Vélo vert')).toContainText('Entretien dans 70 km');
     await expect(velo(p, 'Vélo bleu')).toContainText('1 050 km');
     await p.goto('./#/sport/activites');
     await region(p, 'Toutes les activités').getByRole('button', { name: /Ancienne sortie/ }).click();
