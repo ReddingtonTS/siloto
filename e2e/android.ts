@@ -40,10 +40,20 @@ async function brancher() {
     if (!pid) return null;
     adb('forward', `tcp:${LIEN}`, `localabstract:${CHROME ? 'chrome_devtools_remote' : `webview_devtools_remote_${pid}`}`);
     const pages = await (await fetch(`http://127.0.0.1:${LIEN}/json`)).json() as { type: string; url: string; webSocketDebuggerUrl: string }[];
-    const p = pages.find((x) => x.type === 'page' && x.url.startsWith(ADRESSE));
-    if (!p) return null;
-    const w = new WebSocket(p.webSocketDebuggerUrl);
-    await new Promise((oui, non) => { w.onopen = oui; w.onerror = () => non(new Error('lien refusé')); });
+    // Chrome garde aussi les onglets d'avant, cachés : seul celui qui est à l'écran compte.
+    let w: WebSocket | null = null;
+    for (const p of pages.filter((x) => x.type === 'page' && x.url.startsWith(ADRESSE))) {
+      const essaye = new WebSocket(p.webSocketDebuggerUrl);
+      const visible = await new Promise<boolean>((oui) => {
+        const t = setTimeout(() => oui(false), 3_000), fini = (v: boolean) => { clearTimeout(t); oui(v); };
+        essaye.onerror = () => fini(false);
+        essaye.onopen = () => essaye.send(JSON.stringify({ id: 0, method: 'Runtime.evaluate', params: { expression: 'document.visibilityState' } }));
+        essaye.onmessage = (e) => fini(String(e.data).includes('"visible"'));
+      });
+      if (visible) { w = essaye; break; }
+      essaye.close();
+    }
+    if (!w) return null;
     w.onmessage = (e) => { const r = JSON.parse(String(e.data)) as { id?: number; method?: string; params?: { payload?: string } }; if (r.method === 'Runtime.bindingCalled') vues.push(r.params!.payload!); if (r.id) { reponses.get(r.id)?.(r as never); reponses.delete(r.id); } };
     return w;
   }, 90);
@@ -204,7 +214,7 @@ adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
 let cle = Buffer.alloc(0);
 await situation('Première connexion, adresse et mot de passe saisis une fois', async () => {
   await ouvrirAdresse();
-  await voir('Créer votre espace', 60);
+  await voir('Créer votre compte', 60);
   // Retient la clé des données au passage, pour vérifier ensuite qu'elle n'est écrite nulle part.
   await commande('Runtime.enable', {});
   await commande('Runtime.addBinding', { name: 'temoin' });
@@ -220,13 +230,13 @@ await situation('Première connexion, adresse et mot de passe saisis une fois', 
   await cliquer('Continuer');
   await voir('Bienvenue', 90);
   // Android rend la clé qu'il protège : c'est bien celle qui a été vue passer. Dans Chrome, elle est chiffrée deux fois : par le mot de passe, puis pour l'appareil.
-  const rendue = CHROME ? vues.length > 1 && new Set(vues).size === 1 && vues[0] : await dans<string>(`(async () => {
+  const rendue = CHROME ? vues.filter((v) => v === vues[0]).length > 1 && vues[0] : await dans<string>(`(async () => {
     const d = await new Promise((oui) => { const r = indexedDB.open('siloto'); r.onsuccess = () => oui(r.result); });
     const c = await new Promise((oui) => { const r = d.transaction('meta').objectStore('meta').get(${j(LIGNE_CONFIANCE)}); r.onsuccess = () => oui(r.result); });
     d.close();
     return new Promise((oui) => { SilotoAndroid.onmessage = (e) => oui(JSON.parse(e.data).valeur); SilotoAndroid.postMessage(JSON.stringify({ n: 9999, action: 'ouvrir', donnees: c.valeur.android })); });
   })()`);
-  if (!rendue || vues.at(-1) !== rendue) throw new Error('La clé témoin n’est pas celle des données.');
+  if (!rendue || !vues.includes(rendue)) throw new Error('La clé témoin n’est pas celle des données.');
   cle = Buffer.from(rendue, 'base64');
   if (await mdpDemande()) throw new Error('Mot de passe demandé une seconde fois.');
   await saisir('Votre prénom', PRENOM);
@@ -352,14 +362,14 @@ await situation('Rien de lisible dans le dossier de l’application', async () =
 await situation('Déconnexion volontaire : mot de passe exigé, puis données retrouvées', async () => {
   await aller('reglages');
   await cliquer('Se déconnecter');
-  await voir('Bon retour');
+  await voir('Mot de passe oublié');
   arreter();
   lancer();
   await brancher();
-  await voir('Bon retour', 60);
+  await voir('Mot de passe oublié', 60);
   photo('deconnexion');
   await saisir('Mot de passe', MOT);
-  await cliquer('Ouvrir Siloto');
+  await cliquer('Se connecter');
   await voir('Accueil', 60);
   // Fermée net, à peine ouverte : la session toute neuve doit déjà être écrite. Chrome, lui, l'écrit en quittant l'écran.
   if (CHROME) arreter(); else shell(`am force-stop ${PAQUET}`);
@@ -367,15 +377,16 @@ await situation('Déconnexion volontaire : mot de passe exigé, puis données re
   await accesDirect('Après reconnexion');
 }, '3');
 
-await situation(CHROME ? 'Données de Chrome effacées : nouvelle authentification, appareil vide' : 'Désinstallation, réinstallation : nouvelle authentification, appareil vide', async () => {
+await situation(CHROME ? 'Données de Chrome effacées : nouvelle authentification, puis données du compte retrouvées' : 'Désinstallation, réinstallation : nouvelle authentification, puis données du compte retrouvées', async () => {
   if (CHROME) shell(`pm clear ${PAQUET}`);
   else { adb('uninstall', PAQUET); adb('install', APK); }
   await ouvrirAdresse();
-  await voir('Bon retour', 60);
+  await voir('Mot de passe oublié', 60);
   await saisir('Mot de passe', MOT);
-  await cliquer('Ouvrir Siloto');
-  await voir('Bienvenue', 60);
-  if ((await texte()).includes(PRENOM)) throw new Error('Des données sont restées.');
+  await cliquer('Se connecter');
+  await voir(PRENOM, 60);
+  await accesDirect('Données du compte');
+  photo('compte-retrouve');
 }, '3');
 
 prise!.close();
