@@ -91,7 +91,7 @@ function Pieces() {
   return <svg className="pieces-f" viewBox="0 0 64 64" aria-hidden="true">{pile(46, 43, 6)}{pile(18, 50, 5)}</svg>;
 }
 
-/** L'essentiel du mois : revenus, dépenses, répartition, budgets, épargne, prêts. Sans saisie, tout s'affiche à zéro, et rien n'est à valider. */
+/** L'essentiel du mois : revenus, dépenses, budgets, répartition, épargne, prêts. Sans saisie, tout s'affiche à zéro, et rien n'est à valider. */
 function Mois(p: Page) {
   const { tout, mois, aujourdhui, ouvrir } = p, ceMois = mois === aujourdhui.slice(0, 7), s = situation(tout, mois, aujourdhui), epargne = totalEpargne(tout), prets = totalPrets(tout), bilan = s.revenus.total - (s.depense ?? 0);
   const budgets = [...s.enveloppes].sort((a, b) => (b.budget ?? 0) - (a.budget ?? 0));
@@ -102,18 +102,19 @@ function Mois(p: Page) {
       <section className="carte flux" data-ton="or" aria-label="Solde du mois"><span className="rond-f"><Icone nom="balance" taille={28} /></span><span><span>Solde du mois</span><strong data-ton={bilan < 0 ? 'depense' : 'revenu'}>{bilan ? signes(bilan) : euros(0)}</strong></span></section>
     </div>
     <button type="button" className="bouton principal ajout-haut" onClick={() => ouvrir({ quoi: 'operation' })}><Icone nom="plus" />Ajouter une opération</button>
+    {/* Les budgets d'abord, tous visibles : c'est ce que l'on vient suivre. Les prêts viennent en dernier. */}
+    <section className="carte budgets-mois" aria-label="Budgets du mois"><Titre nom="Budgets du mois" icone="objectif" lien="finances/budgets" mot="Gérer" />
+      {budgets.length ? <ul>{budgets.map((e) => <LigneBudget key={e.id} e={e} ouvrir={ouvrir} aujourdhui={aujourdhui} />)}</ul> : <p className="rien-f">Aucun budget pour le moment. Fixez un montant à ne pas dépasser, et suivez ce qu’il reste.</p>}
+      <button type="button" className="bouton" onClick={() => ouvrir({ quoi: 'budget' })}><Icone nom="plus" />Ajouter un budget</button>
+    </section>
     <div className="grille-f">
       <Anneau {...p} />
-      <section className="carte budgets-mois" aria-label="Budgets du mois"><Titre nom="Budgets du mois" icone="objectif" lien="finances/budgets" />
-        {budgets.length ? <ul>{budgets.slice(0, 4).map((e) => <LigneBudget key={e.id} e={e} ouvrir={ouvrir} aujourdhui={aujourdhui} />)}</ul> : <p className="rien-f">Aucun budget pour le moment. Fixez un montant à ne pas dépasser, et suivez ce qu’il reste.</p>}
-        {budgets.length < 4 && <button type="button" className="bouton" onClick={() => ouvrir({ quoi: 'budget' })}><Icone nom="plus" />Ajouter un budget</button>}
-      </section>
-    </div>
-    <div className="paire-f">
-      <section className="carte sable bloc-f"><a href="#/finances/epargne" aria-label="Épargne"><span className="nom-carte"><Icone nom="epargne" taille={44} />Épargne</span><strong className="chiffre">{euros(epargne.montant ?? 0)}</strong><span className="objectif-f"><span>Objectif : {euros(epargne.but ?? 0)}</span><b>{pour100(epargne.part ?? 0)}</b></span><Jauge part={epargne.part ?? 0} nom="Progression de l’épargne" ton="or" />{epargne.sansDepart > 0 && <small>Une somme de départ manque</small>}</a>
-        <button type="button" className="rond" aria-label="Ajouter un objectif d’épargne" onClick={() => ouvrir({ quoi: 'coffre', genre: 'epargne' })}><Icone nom="objectif" taille={34} /></button></section>
-      <section className="carte azur bloc-f"><a href="#/finances/prets" aria-label="Prêts"><span className="nom-carte"><Icone nom="pret" taille={44} />Prêts</span><strong className="chiffre">{euros(prets.montant ?? 0)}</strong><span>Reste à récupérer</span><Jauge part={prets.prete ? Math.min(1, prets.rendu / prets.prete) : 0} nom="Part remboursée des prêts" ton="petrole" /><span className="objectif-f"><span>Prêté : <b>{euros(prets.prete)}</b></span><span>Remboursé : <b>{euros(prets.rendu)}</b></span></span></a>
-        <button type="button" className="rond" aria-label="Ajouter un prêt" onClick={() => ouvrir({ quoi: 'coffre', genre: 'pret' })}><Icone nom="plus" taille={30} /></button></section>
+      <div className="pile-f">
+        <section className="carte sable bloc-f"><a href="#/finances/epargne" aria-label="Épargne"><span className="nom-carte"><Icone nom="epargne" taille={44} />Épargne</span><strong className="chiffre">{euros(epargne.montant ?? 0)}</strong><span className="objectif-f"><span>Objectif : {euros(epargne.but ?? 0)}</span><b>{pour100(epargne.part ?? 0)}</b></span><Jauge part={epargne.part ?? 0} nom="Progression de l’épargne" ton="or" />{epargne.sansDepart > 0 && <small>Une somme de départ manque</small>}</a>
+          <button type="button" className="rond" aria-label="Ajouter un objectif d’épargne" onClick={() => ouvrir({ quoi: 'coffre', genre: 'epargne' })}><Icone nom="objectif" taille={34} /></button></section>
+        <section className="carte azur bloc-f"><a href="#/finances/prets" aria-label="Prêts"><span className="nom-carte"><Icone nom="pret" taille={44} />Prêts</span><strong className="chiffre">{euros(prets.montant ?? 0)}</strong><span>Reste à récupérer</span><Jauge part={prets.prete ? Math.min(1, prets.rendu / prets.prete) : 0} nom="Part remboursée des prêts" ton="petrole" /><span className="objectif-f"><span>Prêté : <b>{euros(prets.prete)}</b></span><span>Remboursé : <b>{euros(prets.rendu)}</b></span></span></a>
+          <button type="button" className="rond" aria-label="Ajouter un prêt" onClick={() => ouvrir({ quoi: 'coffre', genre: 'pret' })}><Icone nom="plus" taille={30} /></button></section>
+      </div>
     </div>
     {ceMois && <Solde {...p} s={s} />}
     <div className="raccourcis-f" role="group" aria-label="Autres outils de Finances">{([['operations', 'historique', 'Historique'], ['import', 'importer', 'Import bancaire'], ['dons', 'don', 'Dons et zakat']] as const).map(([a, i, n]) => <a key={a} className="bouton" href={`#/finances/${a}`}><Icone nom={i} />{n}</a>)}</div>

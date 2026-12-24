@@ -769,6 +769,12 @@ for (const [largeur, sombre] of [[360, false], [390, true], [820, false], [1440,
     await photo(page, `finances-${largeur}${sombre ? '-sombre' : ''}${p.replace('/', '-')}`);
   }
   await page.goto('./#/finances');
+  // Tous les budgets du mois sont sur l'accueil, avant la répartition, l'épargne et les prêts.
+  await deposer(page, [60, 61, 62].map((n) => [id(n), 'enveloppe', { nom: `Budget en plus ${n}`, budgetCentimes: 5_000, creeLe: '2026-12-01T00:00:00.000Z' }]));
+  const budgets = page.getByRole('region', { name: 'Budgets du mois' });
+  await expect(budgets.getByRole('listitem')).toHaveCount(7);
+  const haut = async (l: ReturnType<Page['getByRole']>) => (await l.boundingBox())!.y, main = page.getByRole('main');
+  for (const x of [page.getByRole('region', { name: 'Répartition des dépenses' }), main.getByRole('link', { name: 'Épargne', exact: true }), main.getByRole('link', { name: 'Prêts', exact: true })]) expect(await haut(budgets)).toBeLessThan(await haut(x));
   await page.getByRole('button', { name: 'Budget Courses' }).click();
   expect(await page.getByRole('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
   expect(problemes).toEqual([]);
