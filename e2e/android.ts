@@ -250,6 +250,8 @@ await situation('Première connexion, adresse et mot de passe saisis une fois', 
   await noter(TEMOIN);
   await dans(`navigator.serviceWorker.ready.then(() => true)`);
   photo('projets');
+  // Chrome écrit la session sur le disque au plus tard après une demi-minute. Tué avant, il redemande le mot de passe une fois.
+  if (CHROME) await attendreMs(35_000);
 });
 
 if (CHROME) await situation('Le menu de Chrome propose d’installer Siloto', async () => {

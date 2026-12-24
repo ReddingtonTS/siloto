@@ -76,6 +76,7 @@ La même application, avec un compte qui synchronise les appareils sans pouvoir 
 | Chrome, Edge et Samsung Internet sur Android | Coupée en deux de la même façon, mais sans chiffrement propre par le système : seuls l'espace privé du navigateur et le chiffrement général du téléphone la protègent | Oui |
 | Firefox, autres | Aucune | Non, mot de passe à chaque ouverture |
 
+- Chrome sur Android écrit la session sur le disque au plus tard une demi-minute après la connexion. Fermé de force avant, il redemande le mot de passe une fois.
 - Sur Android, installer Siloto depuis Chrome ne crée pas d'espace séparé : l'icône et Chrome partagent les mêmes données. Désinstaller l'icône ne les efface donc pas ; effacer les données de Chrome les efface toutes. L'application Android protège mieux la clé.
 - Le cookie des deux cas coupés en deux part aussi vers le serveur avec chaque demande. Seule, cette moitié n'ouvre rien : l'autre et les données ne quittent pas l'appareil. Le serveur ne la lit pas et ne l'enregistre pas.
 - Un appareil qui reste ouvert est protégé par son propre verrouillage. Qui le tient déverrouillé peut lire Siloto. Sur ordinateur, un logiciel lancé dans la même session peut aussi obtenir la clé.
