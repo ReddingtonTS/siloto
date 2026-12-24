@@ -127,6 +127,33 @@ export function etatCoffre(c: A<Coffre>, mouvements: A<Mouvement>[]) {
   return { montant: c.champs.departCentimes == null ? null : Math.max(0, c.champs.departCentimes - t('remboursement')), verse: t('remboursement') };
 }
 
+/**
+ * La mensualité d'un crédit est une échéance ordinaire, dont l'identifiant se déduit de celui du crédit : aucun champ de plus,
+ * et deux appareils qui la créent chacun de leur côté obtiennent la même fiche.
+ */
+export const idMensualite = (coffreId: string) => ((parseInt(coffreId.slice(0, 8), 16) ^ 0x5c5c5c5c) >>> 0).toString(16).padStart(8, '0') + coffreId.slice(8);
+export const creditDe = (recurrentId: string, coffres: A<Coffre>[]) => coffres.find((c) => c.champs.genre === 'dette' && idMensualite(c.id) === recurrentId);
+/** Les échéances à suivre : un crédit entièrement remboursé n'en a plus après son dernier paiement. */
+export function aSuivre(recurrents: A<Recurrent>[], coffres: A<Coffre>[], mouvements: A<Mouvement>[]): A<Recurrent>[] {
+  return recurrents.map((r) => {
+    const c = creditDe(r.id, coffres);
+    if (!c || etatCoffre(c, mouvements).montant !== 0) return r;
+    const dernier = mouvements.filter((m) => m.champs.coffreId === c.id).flatMap((m) => [m.champs.jour, m.champs.echeance ?? '']).sort().at(-1) || decaler(r.champs.debut, -1);
+    return { ...r, champs: { ...r.champs, fin: r.champs.fin && r.champs.fin < dernier ? r.champs.fin : dernier } };
+  });
+}
+/** Ce que devient une échéance réglée. Celle d'un crédit réduit aussi ce qu'il reste à rembourser. */
+export function reglement(r: A<Recurrent>, coffres: A<Coffre>[], enveloppes: A<Enveloppe>[]): Pick<Mouvement, 'sens' | 'enveloppeId' | 'coffreId'> {
+  const credit = creditDe(r.id, coffres);
+  if (credit) return { sens: 'remboursement', enveloppeId: null, coffreId: credit.id };
+  return r.champs.genre === 'revenu' ? { sens: 'revenu', enveloppeId: null } : { sens: 'depense', enveloppeId: budgetDe(r.champs.categorie, enveloppes) };
+}
+/** Total des crédits en cours : ce qu'il reste à rembourser, et ce qui part chaque mois. */
+export function totalCredits(coffres: A<Coffre>[], recurrents: A<Recurrent>[], mouvements: A<Mouvement>[]) {
+  const l = coffres.filter((c) => c.champs.genre === 'dette').map((c) => ({ ...c, etat: etatCoffre(c, mouvements), mensualite: recurrents.find((r) => r.id === idMensualite(c.id)) })), enCours = l.filter((c) => c.etat.montant !== 0);
+  return { liste: l, nombre: enCours.length, montant: enCours.reduce((t, c) => t + (c.etat.montant ?? 0), 0), inconnus: enCours.filter((c) => c.etat.montant === null).length, mensuel: enCours.reduce((t, c) => t + (c.mensualite?.champs.montantCentimes ?? 0), 0) };
+}
+
 export type StatutPret = 'enCours' | 'partiel' | 'rembourse';
 /** Un prêt accordé : ce qui a été prêté, rendu, et ce qu'il reste à récupérer. Tout vient des mouvements, rien n'est noté deux fois. */
 export function etatPret(c: A<Coffre>, mouvements: A<Mouvement>[]) {

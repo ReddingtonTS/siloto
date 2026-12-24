@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { A_CLASSER, categorieDe, iconeCategorie, plat, SUGGESTIONS } from '../../../partage/categories.ts';
-import { effet, estDepense } from '../../../partage/finances.ts';
+import { aSuivre, effet, estDepense } from '../../../partage/finances.ts';
 import { auNet, coutAchat, remboursementsPar, resteARembourser, type CoutAchat } from '../../../partage/remboursements.ts';
 import { dateDe, jourDe } from '../../../partage/salat.ts';
 import type { Ajustement, Coffre, Correction, Enveloppe, ImportBancaire, Mouvement, Recurrent, Solde, TypeFiche } from '../../../partage/types-fiches.ts';
@@ -15,7 +15,7 @@ export const NATURE: Record<Mouvement['sens'], { nom: string; icone: NomIcone; t
   depense: { nom: 'Dépense', icone: 'etiquette', ton: 'depense' }, revenu: { nom: 'Revenu', icone: 'finances', ton: 'revenu' },
   epargne: { nom: 'Versement vers l’épargne', icone: 'pousse', ton: 'epargne' }, retrait: { nom: 'Retrait d’épargne', icone: 'pousse', ton: 'epargne' },
   pret: { nom: 'Prêt accordé', icone: 'pret', ton: 'pret' }, rendu: { nom: 'Prêt remboursé', icone: 'pret', ton: 'pret' }, avoir: { nom: 'Remboursement reçu', icone: 'repeter', ton: 'neutre' },
-  virementSortant: { nom: 'Virement vers un de mes comptes', icone: 'echange', ton: 'neutre' }, virementEntrant: { nom: 'Virement depuis un de mes comptes', icone: 'echange', ton: 'neutre' }, remboursement: { nom: 'Dette remboursée', icone: 'dette', ton: 'depense' },
+  virementSortant: { nom: 'Virement vers un de mes comptes', icone: 'echange', ton: 'neutre' }, virementEntrant: { nom: 'Virement depuis un de mes comptes', icone: 'echange', ton: 'neutre' }, remboursement: { nom: 'Paiement d’un crédit', icone: 'dette', ton: 'depense' },
 };
 export const maintenant = () => new Date().toISOString();
 export const jourCourt = (j: string) => dateDe(j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', ...(j.slice(0, 4) === jourDe(new Date()).slice(0, 4) ? {} : { year: 'numeric' }) });
@@ -43,10 +43,10 @@ export function useFinances() {
   const m = useFiches('mouvement'), r = useFiches('recurrent'), e = useFiches('enveloppe'), s = useFiches('solde'), c = useFiches('coffre'), a = useFiches('ajustement'), x = useFiches('correction'), i = useFiches('importBancaire');
   if (!m || !r || !e || !s || !c || !a || !x || !i) return null;
   const parNom = <T extends { nom: string }>(l: F<T>[]) => l.sort((p, q) => p.champs.nom.localeCompare(q.champs.nom, 'fr')), jetees = (l: Fiche[]) => l.filter((f) => f.supprimee);
-  const mouvements = visibles<Mouvement>(m);
+  const mouvements = visibles<Mouvement>(m), coffres = parNom(visibles<Coffre>(c));
   return {
-    mouvements, /** Les mêmes, chaque achat à son coût net : pour compter les dépenses. */ nets: auNet(mouvements), /** Remboursements reçus, par achat. */ remboursements: remboursementsPar(mouvements), recurrents: visibles<Recurrent>(r), enveloppes: parNom(visibles<Enveloppe>(e)), soldes: visibles<Solde>(s), coffres: parNom(visibles<Coffre>(c)), ajustements: visibles<Ajustement>(a), corrections: visibles<Correction>(x), imports: visibles<ImportBancaire>(i),
-    supprimes: jetees(m) as unknown as F<Mouvement>[], corbeille: new Set(jetees(m).map((f) => f.id)),
+    mouvements, /** Les mêmes, chaque achat à son coût net : pour compter les dépenses. */ nets: auNet(mouvements), /** Remboursements reçus, par achat. */ remboursements: remboursementsPar(mouvements), recurrents: aSuivre(visibles<Recurrent>(r), coffres, mouvements) as F<Recurrent>[], enveloppes: parNom(visibles<Enveloppe>(e)), soldes: visibles<Solde>(s), coffres, ajustements: visibles<Ajustement>(a), corrections: visibles<Correction>(x), imports: visibles<ImportBancaire>(i),
+    supprimes: jetees(m) as unknown as F<Mouvement>[], /** Opérations et échéances supprimées : les noter de nouveau les restaure d'abord. */ corbeille: new Set([...jetees(m), ...jetees(r)].map((f) => f.id)),
   };
 }
 export type Tout = NonNullable<ReturnType<typeof useFinances>>;

@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { de } from '../../partage/agenda.ts';
 import { pluriel } from '../../partage/bilans.ts';
 import { dernierDon, carnet, ID_REGLAGE_DON, rappelDon } from '../../partage/dons.ts';
-import { aRappeler, decalerMois, echeances } from '../../partage/finances.ts';
+import { aRappeler, aSuivre, decalerMois, echeances } from '../../partage/finances.ts';
 import { dateDe, decaler } from '../../partage/salat.ts';
 import { ID_REGLAGE_JEUNE, suggestion } from '../../partage/jeunes.ts';
-import type { DocumentFiche, RappelJeune, ReglageDon, ReglageJeune } from '../../partage/types-fiches.ts';
+import type { Coffre, DocumentFiche, Mouvement, RappelJeune, Recurrent, ReglageDon, ReglageJeune } from '../../partage/types-fiches.ts';
 import { Boite } from '../composants.tsx';
 import { SANS_COMPTE, useConflits, useEnAttente, useMotif, useSituation, type useToutes } from '../etat.ts';
 import { Icone } from '../icones.tsx';
@@ -26,14 +26,14 @@ export function EtatSynchro() {
 
 /** Rappels qui ne doivent pas se perdre dans la page. Chacun vient d'une date saisie. */
 function rappels(t: Tout, aujourdhui: string): { texte: string; page: string }[] {
-  const mois = aujourdhui.slice(0, 7), r = de<never>(t, 'recurrent'), m = de<never>(t, 'mouvement');
+  const mois = aujourdhui.slice(0, 7), m = de<Mouvement>(t, 'mouvement'), r = aSuivre(de<Recurrent>(t, 'recurrent'), de<Coffre>(t, 'coffre'), m);
   const passees = [decalerMois(mois, -1), mois].flatMap((x) => echeances(r, m, x)).filter((e) => !e.reglee && e.jour < aujourdhui && e.recurrent.champs.genre !== 'revenu').length;
   const papiers = de<DocumentFiche>(t, 'document').filter((d) => d.champs.echeance && d.champs.echeance >= aujourdhui && d.champs.echeance <= decaler(aujourdhui, 30));
   const jeune = suggestion(de<ReglageJeune>(t, 'reglageJeune').find((x) => x.id === ID_REGLAGE_JEUNE)?.champs, new Date(), de<RappelJeune>(t, 'rappelJeune').map((x) => x.champs));
   return [
     ...(jeune ? [{ texte: jeune.texte, page: 'religion/jeunes' }] : []),
     ...(passees ? [{ texte: `${pluriel(passees, 'échéance passée', 'échéances passées')} sans règlement noté`, page: 'finances/echeances' }] : []),
-    ...aRappeler(r, m, aujourdhui).map((e) => ({ texte: `${(e.recurrent.champs as { nom: string }).nom}, ${e.jour === aujourdhui ? "aujourd'hui" : `le ${dateDe(e.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`}`, page: 'finances/echeances' })),
+    ...aRappeler(r, m, aujourdhui).map((e) => ({ texte: `${e.recurrent.champs.nom}, ${e.jour === aujourdhui ? "aujourd'hui" : `le ${dateDe(e.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`}`, page: 'finances/echeances' })),
     ...(rappelDon(de<ReglageDon>(t, 'reglageDon').find((x) => x.id === ID_REGLAGE_DON)?.champs, dernierDon(carnet(t), aujourdhui), aujourdhui) ? [{ texte: 'Un nouveau don, si vous le souhaitez', page: 'finances/dons' }] : []),
     ...papiers.slice(0, 2).map((d) => ({ texte: `${d.champs.nom} arrive à échéance le ${dateDe(d.champs.echeance!).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`, page: 'calendrier' })),
   ];

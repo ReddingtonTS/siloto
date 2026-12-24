@@ -26,8 +26,12 @@ test('finances : du solde au disponible', async ({ browser }) => {
   const { page, problemes } = await finances(browser), { boite, region, valider, partie, dispo } = outils(page);
   await aller(page, 'Finances');
   await expect(dispo).toContainText('Non renseigné');
-  await expect(page.getByRole('link', { name: 'Dépenses du mois' })).toContainText('Rien de noté');
-  await expect(page.getByRole('main')).not.toContainText('0,00 €');
+  // Sans saisie, tout part de zéro, et rien n'est inventé.
+  for (const x of ['Revenus du mois', 'Dépenses du mois', 'Épargne', 'Prêts']) await expect(page.getByRole('main').getByRole('link', { name: x, exact: true })).toContainText(/(^|\D)0,00\s€/);
+  await expect(region('Solde du mois')).toContainText('0,00 €');
+  await expect(region('Répartition des dépenses')).toContainText('Aucune dépense notée');
+  for (const x of ['Budgets du mois', 'Prochaines échéances', 'Dernières opérations']) await expect(region(x)).toContainText(/Aucune?/);
+  expect((await page.getByRole('main').innerText()).match(/[1-9][\d\s]*,\d\d\s€/g)).toBeNull();
 
   await page.getByRole('button', { name: 'Indiquer mon solde' }).click();
   await boite.getByLabel('Solde affiché').fill('1 000,50');
@@ -91,7 +95,7 @@ test('finances : du solde au disponible', async ({ browser }) => {
   await boite.getByLabel('Montant en euros').fill('30');
   await boite.getByLabel('Budget ou catégorie').selectOption({ label: 'Courses' });
   await valider();
-  await expect(page.getByRole('button', { name: 'Budget Courses' })).toContainText('Reste 170,00 €');
+  await expect(page.getByRole('button', { name: 'Budget Courses' })).toContainText('Reste : 170,00 €');
   await expect(dispo).toContainText('255,30 €');
   await expect(page.getByRole('link', { name: 'Dépenses du mois' })).toContainText('575,20 €');
   await photo(page, 'finances');
@@ -134,14 +138,13 @@ test('budgets : ajuster, dépasser, garder les mois passés', async ({ browser }
   await enregistrer();
   await fermer();
   await expect(carte).toContainText('Reste 20,00 €');
-  await page.getByRole('button', { name: 'Mois suivant' }).click();
+  await page.getByLabel('Mois affiché', { exact: true }).selectOption('2027-01');
   await expect(carte).toContainText('/ 50,00 €');
   // Le mois passé garde son ancien budget.
-  await page.getByRole('button', { name: 'Mois précédent' }).click();
-  await page.getByRole('button', { name: 'Mois précédent' }).click();
+  await page.getByLabel('Mois affiché', { exact: true }).selectOption('2026-11');
   await expect(carte).toContainText('/ 100,00 €');
   await expect(carte).toContainText('Reste 40,00 €');
-  await page.getByRole('button', { name: 'Mois suivant' }).click();
+  await page.getByLabel('Mois affiché', { exact: true }).selectOption('2026-12');
 
   // À la semaine, puis sur des dates choisies.
   await carte.click();
@@ -188,7 +191,7 @@ test('échéances : suspendre, réactiver, arrêter, et confirmer un salaire', a
 
   // Le salaire prévu n'est pas un revenu tant qu'il n'est pas confirmé.
   await partie('Finances');
-  await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText('Rien de noté');
+  await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText(/(^|\D)0,00\s€/);
   await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText('Encore attendu : 2 000,00 €');
   await page.getByRole('button', { name: /^Notifications/ }).click();
   await expect(boite).toContainText('Abonnement de sport');
@@ -217,7 +220,7 @@ test('échéances : suspendre, réactiver, arrêter, et confirmer un salaire', a
   await expect(recurrentes).toContainText('Arrêtée');
   // Ce qui a été reçu reste noté.
   await expect(region('Confirmées').getByRole('listitem', { name: 'Salaire' })).toContainText('2 010,55 €');
-  await page.getByRole('button', { name: 'Mois suivant' }).click();
+  await page.getByLabel('Mois affiché', { exact: true }).selectOption('2027-01');
   await expect(attente.getByRole('listitem')).toHaveCount(1);
   expect(problemes).toEqual([]);
 });
@@ -245,7 +248,7 @@ test('épargne et prêts : versements, retraits, remboursements partiels', async
   await expect(voyage).toContainText('25 %');
 
   await partie('Prêts');
-  await page.getByRole('button', { name: 'Ajouter un prêt' }).click();
+  await page.getByRole('button', { name: 'Ajouter un prêt accordé' }).click();
   await boite.getByLabel('Personne concernée').fill('Sami');
   await boite.getByLabel('Montant prêté').fill('100');
   await boite.getByLabel('Date du prêt').fill('2026-12-02');
@@ -268,8 +271,8 @@ test('épargne et prêts : versements, retraits, remboursements partiels', async
 
   // Ni l'épargne ni le prêt ne sont des dépenses. Le solde suit pourtant chaque mouvement.
   await partie('Finances');
-  await expect(page.getByRole('link', { name: 'Dépenses du mois' })).toContainText('Rien de noté');
-  await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText('Rien de noté');
+  await expect(page.getByRole('link', { name: 'Dépenses du mois' })).toContainText(/(^|\D)0,00\s€/);
+  await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText(/(^|\D)0,00\s€/);
   await expect(page.getByRole('link', { name: 'Prêts', exact: true }).first()).toContainText('49,75 €');
   await expect(dispo).toContainText('849,50 €');
 
@@ -285,6 +288,62 @@ test('épargne et prêts : versements, retraits, remboursements partiels', async
   await page.getByRole('button', { name: 'Annuler' }).click();
   await expect(sami).toContainText('Remboursé');
   expect((await lire(page, 'mouvement')).filter((m) => !m.supprimeLe)).toHaveLength(6);
+  expect(problemes).toEqual([]);
+});
+
+test('crédits : une mensualité confirmée réduit le reste à rembourser, jusqu’au dernier paiement', async ({ browser }) => {
+  const { page, problemes } = await finances(browser), { boite, region, valider, partie } = outils(page), carte = page.getByRole('main').getByRole('link', { name: 'Prêts', exact: true });
+  await page.goto('./#/finances');
+  await page.getByRole('button', { name: 'Ajouter un crédit' }).click();
+  await boite.getByLabel('Nom').fill('Crédit voiture');
+  await boite.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(boite).toBeVisible();
+  await boite.getByLabel('Reste à rembourser aujourd’hui').fill('800');
+  await boite.getByLabel('Échéance mensuelle').fill('350');
+  await boite.getByLabel('Première échéance').fill('2026-12-15');
+  await valider();
+  await expect(carte).toContainText('800,00 €');
+  await expect(carte).toContainText('Échéance mensuelle : 350,00 €');
+
+  await partie('Échéances');
+  await region('Prévues').getByRole('listitem', { name: 'Crédit voiture' }).getByRole('button').click();
+  await boite.getByRole('button', { name: 'Confirmer le paiement' }).evaluate((b: HTMLElement) => { b.click(); b.click(); });
+  await expect(boite).toBeHidden();
+  const payes = (await lire(page, 'mouvement')).map((m) => m.champs);
+  expect(payes).toHaveLength(1);
+  expect(payes[0]).toMatchObject({ sens: 'remboursement', montantCentimes: 35_000, echeance: '2026-12-15' });
+  await partie('Finances');
+  await expect(carte).toContainText('450,00 €');
+  await expect(page.getByRole('link', { name: 'Dépenses du mois' })).toContainText('350,00 €');
+
+  // Corriger le reste d'aujourd'hui ne touche pas aux paiements, et la mensualité se retire puis revient.
+  await partie('Prêts');
+  const credit = page.getByRole('article', { name: 'Crédit voiture' }), modifier = async (faire: () => Promise<void>) => { await credit.getByRole('button', { name: /^Crédit voiture/ }).click(); await boite.getByRole('button', { name: 'Modifier' }).click(); await faire(); await boite.getByRole('button', { name: 'Enregistrer' }).click(); await boite.getByRole('button', { name: 'Modifier' }).waitFor(); await boite.getByRole('button', { name: 'Fermer' }).click(); };
+  await modifier(async () => { await expect(boite.getByLabel('Reste à rembourser aujourd’hui')).toHaveValue('450'); await boite.getByLabel('Reste à rembourser aujourd’hui').fill('200'); await boite.getByLabel('Échéance mensuelle').fill(''); });
+  await expect(credit).toContainText('200,00 €');
+  await expect(credit).toContainText('non renseignée');
+  await modifier(async () => { await boite.getByLabel('Échéance mensuelle').fill('350'); await boite.getByLabel('Première échéance').fill('2026-12-15'); });
+  await expect(credit).toContainText('350,00 € par mois');
+
+  // Le dernier paiement solde le crédit : plus aucune échéance ensuite.
+  await credit.getByRole('button', { name: 'Autre paiement' }).click();
+  await boite.getByLabel('Montant en euros').fill('200');
+  await valider();
+  await expect(region('Crédits remboursés')).toContainText('Crédit voiture');
+  await partie('Échéances');
+  await expect(region('Confirmées').getByRole('listitem', { name: 'Crédit voiture' })).toBeVisible();
+  await page.getByLabel('Mois affiché', { exact: true }).selectOption('2027-01');
+  await expect(page.getByRole('listitem', { name: 'Crédit voiture' })).toHaveCount(0);
+
+  // Supprimer le crédit garde les paiements ; annuler rend tout.
+  await partie('Prêts');
+  await credit.getByRole('button', { name: /^Crédit voiture/ }).click();
+  await boite.getByRole('button', { name: 'Modifier' }).click();
+  await boite.getByRole('button', { name: 'Supprimer' }).click();
+  await expect(credit).toHaveCount(0);
+  expect((await lire(page, 'mouvement')).filter((m) => !m.supprimeLe)).toHaveLength(2);
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await expect(credit).toContainText('Remboursé');
   expect(problemes).toEqual([]);
 });
 
@@ -318,8 +377,8 @@ test('import : vérifier, relier, puis un relevé qui se chevauche', async ({ br
   expect(cadeau.champs).toMatchObject({ libelle: 'Cadeau', categorie: 'Cadeaux', montantCentimes: 1_200, banque: { libelle: 'CB BOUTIQUE' } });
   await partie('Finances');
   await expect(page.getByRole('link', { name: 'Dépenses du mois' })).toContainText('1 046,50 €');
-  await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText('Rien de noté');
-  await expect(page.getByRole('button', { name: 'Budget Courses' })).toContainText('Reste 117,60 €');
+  await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText(/(^|\D)0,00\s€/);
+  await expect(page.getByRole('button', { name: 'Budget Courses' })).toContainText('Reste : 117,60 €');
 
   // Corriger une opération importée garde la trace, et elle reste reconnue.
   await page.goto('./#/finances/operations/import');
@@ -419,9 +478,9 @@ test('remboursements : partiels, intégral, dépassement, budget et graphiques',
   await partie('Finances');
   await expect(depenses).toContainText('100,00 €'); // 70 + 30
   await expect(depenses).toContainText('30,00 € remboursés, déjà déduits');
-  await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText('Rien de noté');
+  await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText(/(^|\D)0,00\s€/);
   await expect(budget).toContainText('70,00 € / 200,00 €');
-  await expect(budget).toContainText('Reste 130,00 €');
+  await expect(budget).toContainText('Reste : 130,00 €');
   await expect(anneau.getByRole('link', { name: /Vêtements/ })).toContainText(/70\s%\s*70,00\s€/);
   await photo(page, 'finances-cout-net');
   await anneau.getByRole('link', { name: /Vêtements/ }).click();
@@ -442,7 +501,7 @@ test('remboursements : partiels, intégral, dépassement, budget et graphiques',
   await valider();
   await partie('Finances');
   await expect(depenses).toContainText('30,00 €');
-  await expect(budget).toContainText('Reste 200,00 €');
+  await expect(budget).toContainText('Reste : 200,00 €');
   await expect(anneau.getByRole('link', { name: /Vêtements/ })).toHaveCount(0);
 
   // Supprimer un remboursement rétablit le coût, annuler le rend.
@@ -460,14 +519,14 @@ test('remboursements : partiels, intégral, dépassement, budget et graphiques',
   await boite.getByLabel('Nature').selectOption('avoir');
   await expect(boite).toContainText('ne réduit aucune dépense');
   await valider();
-  await expect(depenses).toContainText('− 30,00 €');
+  await expect(depenses).toContainText('30,00 €');
   await page.goto('./#/finances/operations/autres');
   await h.getByRole('button', { name: /^Remboursement reçu/ }).click();
   await expect(boite.getByLabel('Achat remboursé').locator('option')).toHaveCount(2); // « Chaussures » est déjà entièrement remboursé
   await boite.getByLabel('Achat remboursé').selectOption(id(3));
   await valider();
   await partie('Finances');
-  await expect(depenses).toContainText('− 25,00 €');
+  await expect(depenses).toContainText('25,00 €');
   await page.goto('./#/bilans');
   await page.getByRole('button', { name: 'Mois', exact: true }).click();
   await expect(region('Argent')).toContainText('25,00 €');
@@ -533,8 +592,8 @@ test('historique : filtres, recherche, et anciennes données intactes', async ({
   await page.goto('./#/finances');
   await expect(region('Solde disponible')).toContainText('193,00 €'); // 1 000 − 52,50 − 500 de loyer − 254,50 réservés
   await page.goto('./#/finances/prets');
-  await expect(region('Anciennes dettes')).toContainText('400,00 €');
-  await expect(page.getByRole('main')).toContainText('Aucun prêt noté');
+  await expect(region('À rembourser')).toContainText('400,00 €');
+  await expect(page.getByRole('main').locator('dl').first()).toContainText(/Reste à rembourser400,00\s€Échéance mensuelle0,00\s€Reste à récupérer0,00\s€/);
   await page.goto('./#/finances/operations');
   const h = region('Historique'), total = h.getByRole('status');
   await expect(total).toContainText('2 opérations, sorties 52,50 €');
@@ -570,7 +629,7 @@ for (const [largeur, sombre] of [[360, false], [390, true], [820, false], [1440,
     await photo(page, `finances-${largeur}${sombre ? '-sombre' : ''}${p.replace('/', '-')}`);
   }
   await page.goto('./#/finances');
-  await page.getByRole('button', { name: 'Budget Trajets' }).click();
+  await page.getByRole('button', { name: 'Budget Courses' }).click();
   expect(await page.getByRole('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
   expect(problemes).toEqual([]);
 });

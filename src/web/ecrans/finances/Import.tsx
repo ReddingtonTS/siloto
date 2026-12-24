@@ -88,7 +88,7 @@ function Validation({ fichier, reglage, compte, horsSolde, tout, retour, fini }:
   const retenues = l.filter((p) => p.groupe !== 'deja' && p.choix && p.choix !== 'ignorer'), trop = tropRembourses(l, tout.mouvements), manques = l.filter((p) => manque(p) || trop.has(p)), sans = l.filter((p) => p.choix === null).length;
   async function enregistrer() {
     if (manques.length) { setErreur(`${manques.length > 1 ? `${manques.length} lignes demandent` : 'Une ligne demande'} une précision : ${manque(manques[0]!) ?? TROP}`); document.querySelector('.ligne-import.manque')?.scrollIntoView({ block: 'center' }); return; }
-    const fiches = preparer(l, rejets, { importId: crypto.randomUUID(), nomFichier: fichier.nom, compte, horsSolde, le: maintenant(), enveloppes: tout.enveloppes });
+    const fiches = preparer(l, rejets, { importId: crypto.randomUUID(), nomFichier: fichier.nom, compte, horsSolde, le: maintenant(), enveloppes: tout.enveloppes, coffres: tout.coffres });
     try {
       for (const [n, f] of fiches.entries()) {
         setEnvoi(n);

@@ -54,7 +54,7 @@ La couleur dit où l'on est. L'attribut `data-m` la pose sur une page, une carte
 | --- | --- | --- | --- |
 | Salat | `#2b4a7f` | `#9dbcf0` | Page en sapin et or, comme l'accueil ; la teinte bleue reste celle de Salat ailleurs |
 | Religion | `#11635a` | `#79cdb8` | Émeraude, étoiles à huit branches, calligraphie des noms, mosaïque des sourates |
-| Finances | `#46651c` | `#b9d480` | Émeraude et champagne : le disponible d'abord, puis revenus, dépenses, répartition, épargne, prêts et budgets. Dans la page, vert pour les revenus, rouge doux pour les dépenses, or pour l'épargne, bleu pétrole pour les prêts (jetons `--f-*`) |
+| Finances | `#46651c` | `#b9d480` | Tout sur ivoire, d'après la maquette du 24 décembre 2026 : revenus, dépenses et solde du mois, répartition et budgets, épargne et prêts, échéances et opérations, puis le disponible. Dans la page, vert pour les revenus, rouge doux pour les dépenses, or pour l'épargne, bleu pétrole pour les prêts (jetons `--f-*`) |
 | Sport | `#ac430f` | `#ffa473` | Très grands chiffres, effort par semaine |
 | Famille | `#8a3f6b` | `#e3a3c6` | Des portraits, avec le temps écoulé en anneau |
 | Projets | `#14607a` | `#83c6dd` | Un tableau en colonnes |

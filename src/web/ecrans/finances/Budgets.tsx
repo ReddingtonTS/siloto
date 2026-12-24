@@ -18,6 +18,19 @@ export const tonBudget = (e: Enveloppe) => TONS[iconeBudget(e)] ?? 'vert';
 export const nomPeriode = (x: EtatBudget, aujourdhui: string) => (x.periode === 'mensuel' ? (x.enCours ? 'Ce mois-ci' : nomMois(x.debut.slice(0, 7))) : x.periode === 'hebdomadaire' ? (x.semaines === null ? 'Cette semaine' : `${x.semaines} semaines`) : x.fin < aujourdhui ? `Terminé le ${jourCourt(x.fin)}` : `Jusqu'au ${jourCourt(x.fin)}`);
 const resteTexte = (x: EtatBudget) => (x.reste === null ? 'Budget non renseigné' : x.reste < 0 ? `Dépassé de ${euros(-x.reste)}` : `Reste ${euros(x.reste)}`);
 
+/** Une ligne de la vue du mois : le nom, la somme dépensée sur le budget, et ce qu'il reste. */
+export function LigneBudget({ e, ouvrir, aujourdhui }: { e: F<Enveloppe> & EtatBudget; ouvrir: Page['ouvrir']; aujourdhui: string }) {
+  const depasse = e.reste !== null && e.reste < 0;
+  return (
+    <li><button type="button" className="ligne-budget" aria-label={`Budget ${e.champs.nom}`} onClick={() => ouvrir({ quoi: 'budget', id: e.id })}>
+      <Pastille icone={iconeBudget(e.champs)} ton="or" taille={26} />
+      <span className="corps-f"><strong>{e.champs.nom}</strong><span className="consomme">{euros(e.depense)}{e.budget !== null && <> / {euros(e.budget)}</>}</span>{e.periode !== 'mensuel' && <small>{nomPeriode(e, aujourdhui)}</small>}</span>
+      <span className={`reste-f${depasse ? ' depasse' : ''}`}>{e.reste === null ? 'Sans montant' : depasse ? `Dépassé : ${euros(-e.reste)}` : `Reste : ${euros(e.reste)}`}</span>
+      {e.budget !== null && <Jauge part={e.budget ? e.depense / e.budget : 0} nom={`Part consommée, ${e.champs.nom}`} ton="vert" />}
+    </button></li>
+  );
+}
+
 export function CarteBudget({ e, ouvrir, aujourdhui }: { e: F<Enveloppe> & EtatBudget; ouvrir: Page['ouvrir']; aujourdhui: string }) {
   return (
     <button type="button" className="carte-budget" data-ton={tonBudget(e.champs)} aria-label={`Budget ${e.champs.nom}`} onClick={() => ouvrir({ quoi: 'budget', id: e.id })}>

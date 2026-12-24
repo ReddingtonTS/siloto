@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { budgetDe, iconeCategorie } from '../../../partage/categories.ts';
-import { decalerMois, echeances, enPause, idReglement, type Echeance } from '../../../partage/finances.ts';
+import { iconeCategorie } from '../../../partage/categories.ts';
+import { creditDe, decalerMois, echeances, enPause, etatCoffre, idReglement, reglement, type Echeance } from '../../../partage/finances.ts';
 import { decaler } from '../../../partage/salat.ts';
 import type { Recurrent } from '../../../partage/types-fiches.ts';
 import { Boite, ErreurSaisie, euros, texte, useEnvoi, type F } from '../../composants.tsx';
@@ -12,7 +12,10 @@ const GENRES: Record<Recurrent['genre'], string> = { charge: 'Charge fixe', abon
 const FREQUENCES: Record<Recurrent['frequence'], string> = { hebdomadaire: 'Chaque semaine', mensuel: 'Chaque mois', bimestriel: 'Tous les deux mois', trimestriel: 'Tous les trois mois', semestriel: 'Tous les six mois', annuel: 'Chaque année', unique: 'Une seule fois' };
 const RAPPELS = [[0, 'Le jour même'], [1, 'La veille'], [3, 'Trois jours avant'], [7, 'Une semaine avant'], [14, 'Deux semaines avant'], [30, 'Un mois avant']] as const;
 
-export function iconeEcheance(r: Recurrent, t: Tout): NomIcone {
+/** Un dessin d'après le nom du crédit, sinon celui des crédits. */
+export const iconeCredit = (nom: string): NomIcone => (/voiture|auto|moto|vehicule|véhicule/i.test(nom) ? 'voiture' : /immo|maison|appart|logement/i.test(nom) ? 'maison' : 'dette');
+export function iconeEcheance({ id, champs: r }: F<Recurrent>, t: Tout): NomIcone {
+  if (creditDe(id, t.coffres)) return iconeCredit(r.nom);
   if (r.genre === 'revenu') return 'finances';
   const i = iconeCategorie(r.categorie ?? r.nom, t.enveloppes);
   return i === 'etiquette' ? 'facture' : i;
@@ -22,7 +25,7 @@ export function iconeEcheance(r: Recurrent, t: Tout): NomIcone {
 export async function enregistrerReglement(e: Echeance, montantCentimes: number, jour: string, t: Tout) {
   const id = idReglement(e.recurrent.id, e.jour);
   if (t.corbeille.has(id)) await saisir('mouvement', id, 'restaurer');
-  await saisir('mouvement', id, 'modifier', { sens: e.recurrent.champs.genre === 'revenu' ? 'revenu' : 'depense', montantCentimes, jour, recurrentId: e.recurrent.id, echeance: e.jour, enveloppeId: e.recurrent.champs.genre === 'revenu' ? null : budgetDe(e.recurrent.champs.categorie, t.enveloppes), banque: null, creeLe: maintenant() });
+  await saisir('mouvement', id, 'modifier', { ...reglement(e.recurrent, t.coffres, t.enveloppes), montantCentimes, jour, recurrentId: e.recurrent.id, echeance: e.jour, banque: null, creeLe: maintenant() });
 }
 const etat = (e: Echeance, aujourdhui: string) => (e.reglee ? (e.recurrent.champs.genre === 'revenu' ? 'Reçu' : 'Payée') : e.jour < aujourdhui ? 'À confirmer' : 'Prévue');
 
@@ -30,7 +33,7 @@ export function LigneEcheance({ e, tout, ouvrir, aujourdhui }: { e: Echeance; to
   const c = e.recurrent.champs, revenu = c.genre === 'revenu', montant = e.reglee?.champs.montantCentimes ?? c.montantCentimes;
   return (
     <li aria-label={c.nom}><button type="button" className="ligne-f" onClick={() => ouvrir({ quoi: 'echeance', cle: e.recurrent.id, jour: e.jour })}>
-      <Pastille icone={iconeEcheance(c, tout)} ton={revenu ? 'revenu' : 'or'} />
+      <Pastille icone={iconeEcheance(e.recurrent, tout)} ton={revenu ? 'revenu' : 'or'} />
       <span className="corps-f"><strong>{c.nom}</strong><small className={etat(e, aujourdhui) === 'À confirmer' ? 'a-confirmer' : undefined}>{jourCourt(e.jour)}{e.reglee || e.jour < aujourdhui ? ` · ${etat(e, aujourdhui)}` : ''}</small></span>
       {montant == null ? <span className="somme inconnue">Montant inconnu</span> : <span className="somme" data-ton={revenu ? 'revenu' : 'depense'}>{revenu ? '+ ' : '− '}{euros(montant)}</span>}
     </button></li>
@@ -52,7 +55,7 @@ export function Echeances({ tout, mois, aujourdhui, ouvrir }: Page) {
           {bloc('Confirmées', reglees)}
           {!liste.length && !precedentes.length && <p className="carte rien-f">{tout.recurrents.length ? 'Aucune échéance ce mois-ci.' : 'Salaire, loyer, factures, abonnements : ajoutez-les une fois, Siloto les prépare chaque mois.'}</p>}
         </div>
-        {tri.length > 0 && <section className="section serre" aria-label="Opérations récurrentes"><Titre nom="Toutes vos opérations récurrentes" /><ul className="carte liste-f">{tri.map((r) => <li key={r.id}><button type="button" className="ligne-f" onClick={() => ouvrir({ quoi: 'recurrent', id: r.id })}><Pastille icone={iconeEcheance(r.champs, tout)} ton={r.champs.genre === 'revenu' ? 'revenu' : 'or'} /><span className="corps-f"><strong>{r.champs.nom}</strong><small>{statut(r.champs)}</small></span><span className={`somme${r.champs.montantCentimes == null ? ' inconnue' : ''}`}>{r.champs.montantCentimes == null ? 'Montant inconnu' : euros(r.champs.montantCentimes)}</span></button></li>)}</ul></section>}
+        {tri.length > 0 && <section className="section serre" aria-label="Opérations récurrentes"><Titre nom="Toutes vos opérations récurrentes" /><ul className="carte liste-f">{tri.map((r) => <li key={r.id}><button type="button" className="ligne-f" onClick={() => ouvrir({ quoi: 'recurrent', id: r.id })}><Pastille icone={iconeEcheance(r, tout)} ton={r.champs.genre === 'revenu' ? 'revenu' : 'or'} /><span className="corps-f"><strong>{r.champs.nom}</strong><small>{statut(r.champs)}</small></span><span className={`somme${r.champs.montantCentimes == null ? ' inconnue' : ''}`}>{r.champs.montantCentimes == null ? 'Montant inconnu' : euros(r.champs.montantCentimes)}</span></button></li>)}</ul></section>}
       </div>
     </div>
   );
@@ -67,19 +70,21 @@ export function BoiteEcheance({ cle, jour, tout, aujourdhui, ouvrir, fermer }: {
     await enregistrerReglement(e!, montant, le, tout);
   }, fermer);
   if (!e || !c) return null;
+  // Le dernier paiement d'un crédit ne dépasse pas ce qu'il reste à rembourser.
+  const credit = creditDe(cle, tout.coffres), du = credit ? etatCoffre(credit, tout.mouvements).montant : null, propose = du !== null && c.montantCentimes != null ? Math.min(du, c.montantCentimes) : c.montantCentimes;
   return (
     <Boite titre={c.nom} fermer={fermer}>
       <div className="section">
-        <div className="resume-f"><Pastille icone={iconeEcheance(c, tout)} ton={revenu ? 'revenu' : 'or'} /><span><strong className="chiffre">{c.montantCentimes == null && !e.reglee ? 'Montant inconnu' : euros(e.reglee?.champs.montantCentimes ?? c.montantCentimes!)}</strong><span className="discret">{etat(e, aujourdhui)}, {jourEntier(e.jour)}</span></span></div>
+        <div className="resume-f"><Pastille icone={iconeEcheance(e.recurrent, tout)} ton={revenu ? 'revenu' : 'or'} /><span><strong className="chiffre">{c.montantCentimes == null && !e.reglee ? 'Montant inconnu' : euros(e.reglee?.champs.montantCentimes ?? c.montantCentimes!)}</strong><span className="discret">{etat(e, aujourdhui)}, {jourEntier(e.jour)}</span></span></div>
         {e.reglee ? <button type="button" className="bouton principal" onClick={() => ouvrir({ quoi: 'operation', fiche: e.reglee! })}>Voir l’opération</button> : (
           <form onSubmit={envoi}>
-            <Montant titre={revenu ? 'Montant reçu, en euros' : 'Montant payé, en euros'} valeur={c.montantCentimes} requis />
+            <Montant titre={revenu ? 'Montant reçu, en euros' : 'Montant payé, en euros'} valeur={propose} requis />
             <label>Date<input name="jour" type="date" required max={aujourdhui} defaultValue={e.jour < aujourdhui ? e.jour : aujourdhui} /></label>
             {erreur}
             <Bas mot={revenu ? 'Confirmer la réception' : 'Confirmer le paiement'} />
           </form>
         )}
-        <button type="button" className="bouton discret-b" onClick={() => ouvrir({ quoi: 'recurrent', id: e.recurrent.id })}><Icone nom="modifier" />Modifier l’échéance</button>
+        <button type="button" className="bouton discret-b" onClick={() => ouvrir({ quoi: 'recurrent', id: e.recurrent.id })}><Icone nom="modifier" />{credit ? 'Voir le crédit' : 'Modifier l’échéance'}</button>
       </div>
     </Boite>
   );

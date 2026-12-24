@@ -14,7 +14,7 @@ export const SUGGESTIONS: readonly (readonly [nom: string, icone: IconeBudget])[
   ['Logement', 'maison'], ['Courses', 'courses'], ['Trajets', 'voiture'], ['Santé', 'sante'], ['Énergie', 'energie'], ['Internet et téléphone', 'internet'], ['Loisirs', 'loisirs'], ['Restaurants', 'restaurant'],
   ['Vêtements', 'vetements'], ['Voyages', 'voyage'], ['Enfants', 'enfant'], ['Études', 'ecole'], ['Cadeaux', 'cadeau'], ['Dons', 'don'], ['Assurances', 'facture'], ['Abonnements', 'facture'], ['Espèces', 'especes'],
 ];
-const CONNUES = new Map<string, IconeBudget>([...SUGGESTIONS.map(([n, i]) => [plat(n), i] as const), ['transport', 'voiture'], ['transports', 'voiture'], ['trajet', 'voiture'], ['essence', 'carburant'], ['carburant', 'carburant'], ['passeport', 'passeport'], ['loyer', 'maison'], ['sport', 'sport'], ['telephone', 'telephone'], ['internet', 'internet'], ['electricite', 'energie'], ['charges fixes', 'facture'], ['factures', 'facture']]);
+const CONNUES = new Map<string, IconeBudget>([...SUGGESTIONS.map(([n, i]) => [plat(n), i] as const), ['transport', 'voiture'], ['transports', 'voiture'], ['trajet', 'voiture'], ['essence', 'carburant'], ['carburant', 'carburant'], ['passeport', 'passeport'], ['loyer', 'maison'], ['sport', 'sport'], ['telephone', 'telephone'], ['internet', 'internet'], ['electricite', 'energie'], ['charges fixes', 'facture'], ['factures', 'facture'], ['credits', 'facture']]);
 
 /** Icône d'une catégorie : celle du budget du même nom si elle a été choisie, sinon une icône connue, sinon une étiquette. */
 export function iconeCategorie(nom: string, enveloppes: { champs: Pick<Enveloppe, 'nom' | 'icone'> }[] = []): IconeBudget {
@@ -36,7 +36,7 @@ export function categorieDe(m: Mouvement, enveloppes: A<Enveloppe>[], recurrents
   const r = m.recurrentId ? recurrents.find((x) => x.id === m.recurrentId)?.champs : undefined;
   if (r?.categorie) return r.categorie;
   if (m.don) return 'Dons';
-  if (m.sens === 'remboursement') return 'Dettes remboursées';
+  if (m.sens === 'remboursement') return 'Crédits';
   return (r && GENRES[r.genre]) ?? null;
 }
 

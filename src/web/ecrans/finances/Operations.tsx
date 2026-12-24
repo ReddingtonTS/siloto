@@ -14,7 +14,7 @@ import { achatDe, Bas, ChoixAchat, ChoixCategorie, corriger, coutDe, jourEntier,
 const FILTRES = [['tout', 'Tout'], ['revenus', 'Revenus'], ['depenses', 'Dépenses'], ['epargne', 'Épargne'], ['prets', 'Prêts'], ['dons', 'Dons'], ['autres', 'Virements et remboursements'], ['import', 'Relevé bancaire'], ['classer', A_CLASSER]] as const;
 type Filtre = (typeof FILTRES)[number][0];
 const GARDE: Record<Filtre, (m: Mouvement, t: Tout) => boolean> = {
-  tout: () => true, revenus: (m) => m.sens === 'revenu', depenses: (m, t) => estDepense(m) || !!achatDe(m, t), epargne: (m) => m.sens === 'epargne' || m.sens === 'retrait', prets: (m) => m.sens === 'pret' || m.sens === 'rendu', dons: (m) => !!m.don,
+  tout: () => true, revenus: (m) => m.sens === 'revenu', depenses: (m, t) => estDepense(m) || !!achatDe(m, t), epargne: (m) => m.sens === 'epargne' || m.sens === 'retrait', prets: (m) => ['pret', 'rendu', 'remboursement'].includes(m.sens), dons: (m) => !!m.don,
   autres: (m) => ['avoir', 'virementEntrant', 'virementSortant'].includes(m.sens), import: (m) => !!m.banque, classer: (m, t) => estDepense(m) && !categorieDe(m, t.enveloppes, t.recurrents),
 };
 const PERIODES = [['mois', 'Mois affiché'], ['trimestre', 'Trois derniers mois'], ['annee', 'Année affichée'], ['toutes', 'Tout l’historique'], ['dates', 'Dates choisies']] as const;
@@ -36,6 +36,7 @@ export function Operations({ tout, mois, aujourdhui, ouvrir, depart }: Page & { 
   const achats = vues.filter((m) => estDepense(m.champs)), brut = achats.reduce((t, m) => t + m.champs.montantCentimes, 0), net = auNet(tout.mouvements).filter((m) => achats.some((a) => a.id === m.id)).reduce((t, m) => t + m.champs.montantCentimes, 0), enNet = (filtre === 'depenses' || !!categorie) && brut > net;
   return (
     <section className="section" aria-label="Historique">
+      <div className="actions"><button type="button" className="bouton principal" onClick={() => ouvrir({ quoi: 'operation', ...(filtre === 'revenus' ? { sens: 'revenu' as const } : {}) })}><Icone nom="plus" />{filtre === 'revenus' ? 'Ajouter un revenu' : filtre === 'depenses' ? 'Ajouter une dépense' : 'Ajouter une opération'}</button></div>
       <div className="carte filtres-f">
         <div className="filtres defile" role="group" aria-label="Type d’opération">{FILTRES.map(([f, n]) => <button key={f} type="button" className="bouton" aria-pressed={filtre === f} onClick={() => setFiltre(f)}>{n}</button>)}</div>
         <div className="trois">
