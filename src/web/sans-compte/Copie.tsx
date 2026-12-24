@@ -3,10 +3,14 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { TypeFiche } from '../../partage/types-fiches.ts';
 import { lireMeta, local } from '../base-locale.ts';
 import { Icone } from '../icones.tsx';
+import { choisirTheme, themeActuel } from '../theme.ts';
 import { creerCopie, ErreurCopie, remettre, reprendreCopie, verifierCopie } from './sauvegarde.ts';
 
 const jour = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 const message = (e: unknown) => (e instanceof ErreurCopie ? e.message : 'Une erreur est survenue. Réessayez dans un instant.');
+
+/** L'heure est dans le nom : plusieurs copies du même jour restent distinctes sur une clé ou un disque. */
+const nomCopie = (d: Date) => `siloto-copie-${d.toLocaleString('sv').slice(0, 16).replace(' ', '-').replace(':', 'h')}.json`;
 
 function useCopie() {
   return useLiveQuery(async () => {
@@ -53,10 +57,10 @@ export function FaireCopie() {
     setOccupe(true);
     try {
       const le = new Date().toISOString();
-      await remettre(`siloto-copie-${new Date().toLocaleDateString('sv')}.json`, await creerCopie(local, phrase), 'application/json');
+      await remettre(nomCopie(new Date()), await creerCopie(local, phrase, themeActuel()), 'application/json');
       await local.meta.put({ cle: 'copieLe', valeur: le });
       f.reset();
-      setRetour('Copie créée. Rangez-la ailleurs que sur cet appareil.');
+      setRetour('Copie créée. Rangez-la ailleurs que sur cet appareil, et gardez aussi les précédentes.');
     } catch (x) { setRetour(message(x)); } finally { setOccupe(false); }
   }
   return (
@@ -81,7 +85,7 @@ const NOMS: Partial<Record<TypeFiche, [string, string]>> = { mouvement: ['opéra
 function decrire(v: Awaited<ReturnType<typeof verifierCopie>>) {
   const types = Object.entries(v.parType) as [TypeFiche, number][], reste = types.reduce((s, [t, n]) => s + (NOMS[t] ? 0 : n), 0);
   const parts = [...types.flatMap(([t, n]) => { const m = NOMS[t]; return m ? [compte(n, ...m)] : []; }), ...(reste ? [compte(reste, 'autre élément', 'autres éléments')] : []), ...(v.livres ? [compte(v.livres, 'livre', 'livres')] : []), ...(v.documents ? [compte(v.documents, 'document', 'documents')] : []), ...(v.corbeille ? [`${v.corbeille} dans la corbeille`] : [])];
-  return `Cette copie s'ouvre et peut être reprise. Elle contient : ${parts.join(', ') || 'aucun élément'}. ${v.manquants ? `${compte(v.manquants, "élément de cet appareil n'y est pas, ou y est", "éléments de cet appareil n'y sont pas, ou y sont")} dans une version plus ancienne.` : "Tout ce qui est sur cet appareil s'y trouve."} Rien n'a été modifié.`;
+  return `Cette copie${v.creeLe ? ` du ${jour(v.creeLe)}` : ''} s'ouvre et peut être reprise. Elle contient : ${parts.join(', ') || 'aucun élément'}. ${v.manquants ? `${compte(v.manquants, "élément de cet appareil n'y est pas, ou y est", "éléments de cet appareil n'y sont pas, ou y sont")} dans une version plus ancienne.` : "Tout ce qui est sur cet appareil s'y trouve."} Rien n'a été modifié.`;
 }
 
 export function ReprendreCopie({ suite }: { suite?: () => void }) {
@@ -96,6 +100,7 @@ export function ReprendreCopie({ suite }: { suite?: () => void }) {
       const texte = await (d.get('fichier') as File).text(), phrase = String(d.get('phrase'));
       if (verifier) return setRetour(decrire(await verifierCopie(local, texte, phrase)));
       const r = await reprendreCopie(local, texte, phrase);
+      if (r.theme) choisirTheme(r.theme);
       f.reset();
       setRetour(`Copie reprise : ${compte(r.ajoutees, 'élément ajouté', 'éléments ajoutés')}, ${compte(r.remplacees, 'mis à jour', 'mis à jour')}.`);
       suite?.();

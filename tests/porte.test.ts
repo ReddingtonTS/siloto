@@ -20,7 +20,7 @@ beforeAll(async () => {
 afterAll(() => hebergeur.dispose());
 beforeEach(async () => {
   await base.batch(['cles', 'codes', 'sessions', 'invitations', 'comptes', 'defis', 'tentatives', 'journal'].map((t) => base.prepare(`DELETE FROM ${t}`)));
-  await base.prepare("INSERT INTO comptes VALUES (1, 'Test', 'AAAA', 0)").run();
+  await base.prepare("INSERT INTO comptes VALUES (1, 'AAAA', 0)").run();
   heure = Date.parse('2026-12-24T08:00:00Z');
   remis = [];
   porte = { base, maintenant: () => new Date(heure), config: { origine: ORIGINE, secretSession: 'secret-de-test-de-plus-de-32-caracteres', codeInstallation: 'installation-de-test' } };
@@ -31,7 +31,7 @@ const lire = (chemin: string, entetes: Record<string, string> = {}) => app.reque
 const poster = (chemin: string, corps: unknown = {}, entetes: Record<string, string> = {}) => app.request(`${ORIGINE}/api${chemin}`, { method: 'POST', headers: { origin: ORIGINE, 'content-type': 'application/json', ...entetes }, body: JSON.stringify(corps) });
 const code = async (r: Response) => ((await r.json()) as { code: string }).code;
 const biscuit = (r: Response, nom: string) => r.headers.getSetCookie().find((x) => x.startsWith(`${nom}=`))?.split(';')[0];
-const second = () => base.prepare("INSERT INTO comptes VALUES (2, 'Autre', 'BBBB', 0)").run();
+const second = () => base.prepare("INSERT INTO comptes VALUES (2, 'BBBB', 0)").run();
 const uneCle = (id: string, compte = 1) => base.prepare("INSERT INTO cles VALUES (?, ?, 'x', 0, '[]', ?, 0, NULL)").bind(id, compte, `Clé ${id}`).run();
 async function ouvrir(appareil = 'Essai', compte = 1) {
   const c = nouveauCodeSecours();
@@ -120,10 +120,10 @@ describe('accès', () => {
   });
 
   it('interdit une seconde installation et un mauvais code', async () => {
-    expect(await code(await poster('/installation/options', { code: 'installation-de-test', nom: 'X' }))).toBe('code_invalide');
+    expect(await code(await poster('/installation/options', { code: 'installation-de-test' }))).toBe('code_invalide');
     await base.prepare('DELETE FROM comptes').run();
-    expect(await code(await poster('/installation/options', { code: 'mauvais', nom: 'X' }))).toBe('code_invalide');
-    expect((await poster('/installation/options', { code: 'installation-de-test', nom: 'X' })).status).toBe(200);
+    expect(await code(await poster('/installation/options', { code: 'mauvais' }))).toBe('code_invalide');
+    expect((await poster('/installation/options', { code: 'installation-de-test' })).status).toBe(200);
   });
 });
 
@@ -137,7 +137,7 @@ describe('tentatives répétées', () => {
     const c = nouveauCodeSecours();
     await base.prepare('INSERT INTO codes (empreinte, compte) VALUES (?, 1)').bind(await empreinte(normaliserCode(c))).run();
     expect((await essai('203.0.113.7', c)).status).toBe(429);
-    for (const [chemin, corps] of [['/installation/options', { code: 'x', nom: 'X' }], ['/connexion', { appareil: 'X', reponse: { id: 'x', response: {} } }]] as const) expect((await poster(chemin, corps, { 'cf-connecting-ip': '203.0.113.7' })).status, chemin).toBe(429);
+    for (const [chemin, corps] of [['/installation/options', { code: 'x' }], ['/connexion', { appareil: 'X', reponse: { id: 'x', response: {} } }]] as const) expect((await poster(chemin, corps, { 'cf-connecting-ip': '203.0.113.7' })).status, chemin).toBe(429);
     expect((await essai('203.0.113.8')).status).toBe(401);
     heure += 16 * 60_000;
     expect((await essai('203.0.113.7', c)).status).toBe(200);
@@ -165,22 +165,22 @@ describe('deux personnes au maximum', () => {
     const { cookie } = await ouvrir();
     const inviter = async () => ((await (await poster('/second/inviter', {}, { cookie })).json()) as { code: string }).code;
     const premier = await inviter(), code2 = await inviter();
-    expect(await code(await poster('/installation/options', { code: premier, nom: 'X' }))).toBe('code_invalide');
-    expect((await poster('/installation/options', { code: code2.toLowerCase(), nom: 'X' })).status).toBe(200);
+    expect(await code(await poster('/installation/options', { code: premier }))).toBe('code_invalide');
+    expect((await poster('/installation/options', { code: code2.toLowerCase() })).status).toBe(200);
     heure += 49 * 3_600_000;
-    expect(await code(await poster('/installation/options', { code: code2, nom: 'X' }))).toBe('code_invalide');
+    expect(await code(await poster('/installation/options', { code: code2 }))).toBe('code_invalide');
     expect(await code(await poster('/second/inviter', {}, { cookie }))).toBe('preuve_requise');
     const { cookie: frais } = await ouvrir();
     const code3 = ((await (await poster('/second/inviter', {}, { cookie: frais })).json()) as { code: string }).code;
     await poster('/second/annuler', {}, { cookie: frais });
-    expect(await code(await poster('/installation/options', { code: code3, nom: 'X' }))).toBe('code_invalide');
+    expect(await code(await poster('/installation/options', { code: code3 }))).toBe('code_invalide');
   });
 
   it('un troisième compte est impossible, même dans la base', async () => {
     await second();
     const { cookie } = await ouvrir();
     expect(await code(await poster('/second/inviter', {}, { cookie }))).toBe('complet');
-    await expect(base.prepare("INSERT INTO comptes VALUES (3, 'X', 'C', 0)").run()).rejects.toThrow(/CHECK/);
+    await expect(base.prepare("INSERT INTO comptes VALUES (3, 'C', 0)").run()).rejects.toThrow(/CHECK/);
   });
 
   it('chaque compte ne voit et ne touche que ses accès', async () => {
@@ -227,8 +227,8 @@ describe('clé d’accès : la preuve est vérifiée en ligne', () => {
     return { defi: ((await r.json()) as { challenge: string }).challenge, cookie: biscuit(r, DEFI)! };
   }
   async function installer(c: string, nom: string) {
-    const k = cleLogicielle(ORIGINE), d = await defier('/installation/options', { code: c, nom });
-    const r = await poster('/installation', { code: c, nom, appareil: nom, reponse: k.creer(d.defi) }, { cookie: d.cookie });
+    const k = cleLogicielle(ORIGINE), d = await defier('/installation/options', { code: c });
+    const r = await poster('/installation', { code: c, appareil: nom, reponse: k.creer(d.defi) }, { cookie: d.cookie });
     expect(r.status).toBe(200);
     return { k, cookie: biscuit(r, '__Host-siloto')!, codes: ((await r.json()) as { codes: string[] }).codes };
   }
@@ -265,7 +265,7 @@ describe('clé d’accès : la preuve est vérifiée en ligne', () => {
 
   it('refuse aussi à la création une clé sans vérification de la personne, et une invitation déjà utilisée', async () => {
     const { invitation, un } = await duo();
-    expect(await code(await poster('/installation/options', { code: invitation, nom: 'Trois' }))).toBe('code_invalide');
+    expect(await code(await poster('/installation/options', { code: invitation }))).toBe('code_invalide');
     const d = await defier('/cles/options', {}, un.cookie), k = cleLogicielle(ORIGINE);
     expect(await code(await poster('/cles', { nom: 'K', reponse: k.creer(d.defi, { personneVerifiee: false }) }, { cookie: `${un.cookie}; ${d.cookie}` }))).toBe('cle_refusee');
     expect((await poster('/cles', { nom: 'K', reponse: k.creer(d.defi) }, { cookie: `${un.cookie}; ${d.cookie}` })).status).toBe(200);
@@ -274,7 +274,7 @@ describe('clé d’accès : la preuve est vérifiée en ligne', () => {
   it('deux acceptations simultanées de la même invitation ne créent qu’un compte', async () => {
     await base.prepare('DELETE FROM comptes').run();
     const un = await installer('installation-de-test', 'Un'), c = ((await (await poster('/second/inviter', {}, { cookie: un.cookie })).json()) as { code: string }).code;
-    const envois = await Promise.all(['A', 'B', 'C'].map(async (nom) => { const d = await defier('/installation/options', { code: c, nom }); return () => poster('/installation', { code: c, nom, appareil: nom, reponse: cleLogicielle(ORIGINE).creer(d.defi) }, { cookie: d.cookie }); }));
+    const envois = await Promise.all(['A', 'B', 'C'].map(async (nom) => { const d = await defier('/installation/options', { code: c }); return () => poster('/installation', { code: c, appareil: nom, reponse: cleLogicielle(ORIGINE).creer(d.defi) }, { cookie: d.cookie }); }));
     const r = await Promise.all(envois.map((f) => f()));
     expect(r.filter((x) => x.status === 200)).toHaveLength(1);
     expect((await base.prepare('SELECT count(*) AS n FROM comptes').first<{ n: number }>())!.n).toBe(2);
@@ -289,8 +289,22 @@ describe('clé d’accès : la preuve est vérifiée en ligne', () => {
     expect(await code(await poster('/codes', {}, { cookie: un.cookie }))).toBe('preuve_requise');
     expect((await prouver(un.k, {}, un.cookie)).r.status).toBe(200);
     expect((await poster('/codes', {}, { cookie: un.cookie })).status).toBe(200);
-    const nom = async (cookie: string) => ((await (await lire('/api/etat', { cookie })).json()) as { nom: string }).nom;
-    expect(await nom(biscuit((await prouver(deux.k)).r, '__Host-siloto')!)).toBe('Deux');
-    expect(await nom(biscuit(await poster('/secours', { code: deux.codes[0], appareil: 'X' }), '__Host-siloto')!)).toBe('Deux');
+    const compte = async (cookie: string) => ((await (await lire('/api/etat', { cookie })).json()) as { compte: string }).compte, sien = await compte(deux.cookie);
+    expect(sien).not.toBe(await compte(un.cookie));
+    expect(await compte(biscuit((await prouver(deux.k)).r, '__Host-siloto')!)).toBe(sien);
+    expect(await compte(biscuit(await poster('/secours', { code: deux.codes[0], appareil: 'X' }), '__Host-siloto')!)).toBe(sien);
+  });
+
+  it('ne demande, ne garde et ne nomme jamais la personne', async () => {
+    await base.prepare('DELETE FROM comptes').run();
+    expect(await code(await poster('/installation/options', { code: 'installation-de-test', nom: 'Camille' }))).toBe('demande_invalide');
+    const r = await poster('/installation/options', { code: 'installation-de-test' });
+    expect(((await r.json()) as { user: { name: string } }).user.name).toBe('Siloto, compte principal');
+    const { results } = await base.prepare("SELECT m.name AS t, group_concat(c.name) AS c FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND m.name NOT LIKE '\\_%' ESCAPE '\\' AND m.name NOT LIKE 'sqlite%' GROUP BY m.name ORDER BY m.name").all<{ t: string; c: string }>();
+    // Toute colonne ajoutée fait échouer cet essai : elle doit être justifiée ici et dans docs/securite.md.
+    expect(Object.fromEntries(results.map((x) => [x.t, x.c]))).toEqual({
+      cles: 'id,compte,clePublique,compteur,transports,nom,creeLe,utiliseeLe', codes: 'empreinte,compte,utiliseLe', comptes: 'id,identifiant,creeLe', defis: 'empreinte,expireLe',
+      invitations: 'id,empreinte,expireLe', journal: 'id,compte,action,detail,le', sessions: 'id,compte,cle,empreinte,appareil,creeLe,vueLe,prouveeLe,expireLe', tentatives: 'provenance,nombre,finLe',
+    });
   });
 });

@@ -30,6 +30,8 @@ const schemaInventaireGarde = schemaInventaire.safeExtend({ ajouteLe: z.iso.date
 
 const schemaContenu = z.object({
   nom: z.string().max(80),
+  /** Date de la copie et thème choisi. Absents des premières copies ; ignorés par les versions qui ne les connaissent pas. */
+  creeLe: z.iso.datetime().optional(), theme: z.enum(['clair', 'sombre']).optional().catch(undefined),
   fiches: z.array(z.object({
     id: z.uuid(), type: z.enum(TYPES_FICHES), champs: z.record(z.string(), z.unknown()),
     supprimeLe: z.iso.datetime().nullable(), modifieLe: z.iso.datetime(),
@@ -62,12 +64,12 @@ export async function cle(phrase: string, sel: BufferSource, iterations: number)
 /** SHA-256 en hexadécimal. */
 export const empreinte = async (o: BufferSource) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', o))].map((x) => x.toString(16).padStart(2, '0')).join('');
 
-export async function creerCopie(b: BaseLocale, phrase: string): Promise<string> {
+export async function creerCopie(b: BaseLocale, phrase: string, theme?: string): Promise<string> {
   const fiches = (await b.fiches.toArray()).map(({ id, type, champs, supprimeLe, modifieLe }) => ({ id, type, champs, supprimeLe, modifieLe }));
   const fichiers = (await b.fichiers.toArray()).map((f) => ({ id: f.id, iterations: f.iterations, sel: versBase64(f.sel), iv: versBase64(f.iv), donnees: versBase64(new Uint8Array(f.donnees)) }));
   const ouvrages = (await b.ouvrages.toArray()).map((o) => ({ cle: o.cle, titre: o.titre, nomFichier: o.nomFichier, empreinte: o.empreinte, ajouteLe: o.ajouteLe, donnees: versBase64(new Uint8Array(o.octets)), index: o.index, carnet: o.carnet, inventaire: o.inventaire }));
   const livres = (await b.livres.toArray()).map((l) => ({ id: l.id, empreinte: l.empreinte, donnees: versBase64(new Uint8Array(l.octets)) }));
-  const contenu = new TextEncoder().encode(JSON.stringify({ nom: (await lireMeta<string>(b, 'nom')) ?? '', fiches, fichiers, ouvrages, livres }));
+  const contenu = new TextEncoder().encode(JSON.stringify({ nom: (await lireMeta<string>(b, 'nom')) ?? '', creeLe: new Date().toISOString(), theme: theme === 'auto' ? undefined : theme, fiches, fichiers, ouvrages, livres }));
   const sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const donnees = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await cle(phrase, sel, ITERATIONS), contenu);
   const copie = JSON.stringify({ format: 'siloto-copie', version: 1, iterations: ITERATIONS, sel: versBase64(sel), iv: versBase64(iv), donnees: versBase64(new Uint8Array(donnees)) });
@@ -115,7 +117,7 @@ export async function verifierCopie(b: BaseLocale, texte: string, phrase: string
   for (const f of c.fiches) if (!f.supprimeLe) parType[f.type] = (parType[f.type] ?? 0) + 1;
   const absents = async (t: { toCollection(): { primaryKeys(): PromiseLike<string[]> } }, la: Set<string>) => (await t.toCollection().primaryKeys()).filter((k) => !la.has(k)).length;
   return {
-    parType, corbeille: c.fiches.filter((f) => f.supprimeLe).length, livres: livres.size + ouvrages.size, documents: fichiers.size,
+    creeLe: c.creeLe, parType, corbeille: c.fiches.filter((f) => f.supprimeLe).length, livres: livres.size + ouvrages.size, documents: fichiers.size,
     /** Ce que l'appareil a de plus, ou de plus récent, que la copie. */
     manquants: (await b.fiches.filter((f) => { const m = copie.get(f.id); return m === undefined || m < (f.modifieLe ?? ''); }).count()) + (await absents(b.livres, livres)) + (await absents(b.ouvrages, ouvrages)) + (await absents(b.fichiers, fichiers)),
   };
@@ -140,6 +142,8 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
   const livresBiblio = (contenu.data.livres ?? []).filter((l) => ids.has(l.id) && !enPlace.has(l.id)).map((l) => ({ id: l.id, empreinte: l.empreinte, octets: depuisBase64(l.donnees).buffer }));
   for (const l of livresBiblio) if ((await empreinte(l.octets)) !== l.empreinte) throw new ErreurCopie("Un livre de cette copie n'est pas identique à son original. Rien n'a été modifié.");
   let ajoutees = 0, remplacees = 0;
+  /** Un appareil déjà utilisé garde son propre thème. */
+  const neuf = !(await b.meta.get('nom'));
   await b.transaction('rw', [b.fiches, b.meta, b.fichiers, b.ouvrages, b.livres], async () => {
     for (const f of contenu.data.fiches) {
       const ici = await b.fiches.get(f.id);
@@ -162,7 +166,7 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
     for (const { cle, inventaire } of inventaires) { const o = await b.ouvrages.get(cle); if (o?.empreinte === inventaire.empreinte && (o.inventaire?.edition ?? 0) < inventaire.edition) await b.ouvrages.update(cle, { inventaire }); }
     if (!(await b.meta.get('nom'))) await b.meta.put({ cle: 'nom', valeur: contenu.data.nom });
   });
-  return { ajoutees, remplacees };
+  return { ajoutees, remplacees, theme: neuf ? contenu.data.theme : undefined };
 }
 
 /** Tableau lisible par Excel. `seulement` : ces champs, pour les fiches qui les ont tous. L'apostrophe empêche une saisie d'être prise pour une formule. */

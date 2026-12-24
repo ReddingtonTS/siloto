@@ -54,11 +54,11 @@ export function Seuil({ phase, suite, invitable = false }: { phase: 'indisponibl
     </>
   );
   else if (phase === 'installation' || invite) contenu = (
-    <form className="section" onSubmit={envoi(async (d) => setCodes((await installer(texte(d, 'code'), texte(d, 'nom'))).codes))}>
+    <form className="section" onSubmit={envoi(async (d) => setCodes((await installer(texte(d, 'code'), invitable ? undefined : texte(d, 'nom'))).codes))}>
       <h1>Créer votre espace</h1>
       <p>{invite ? "Cette invitation crée le second et dernier compte de Siloto. Il est séparé du premier." : invitable ? 'Ce compte sera le compte principal. Personne ne peut s\'inscrire sans votre invitation.' : "Siloto n'a qu'un seul compte, le vôtre."} Il n'y a pas de mot de passe.</p>
       <PreuveExpliquee />
-      <label>Votre prénom<input name="nom" required maxLength={80} autoComplete="given-name" /></label>
+      {!invitable && <label>Votre prénom<input name="nom" required maxLength={80} autoComplete="given-name" /></label>}
       <label>{invite ? "Code d'invitation" : "Code d'installation"}<input name="code" type="password" required autoComplete="off" /></label>
       <button className="bouton principal" disabled={occupe}><Icone nom="cle" />Créer ma clé d'accès</button>
       {invite && <button type="button" className="bouton" onClick={() => { setErreur(''); setInvite(false); }}>Revenir</button>}

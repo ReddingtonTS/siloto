@@ -6,7 +6,7 @@ interface Securite {
   appareils: { id: string; appareil: string; vueLe: string; actuel: boolean }[];
   codesRestants: number;
   /** Pour le compte principal de la version protégée. */
-  second?: { compte: { nom: string; creeLe: string } | null; invitationJusquA: string | null };
+  second?: { compte: { creeLe: string } | null; invitationJusquA: string | null };
   journal: { id: string; action: string; detail: string | null; le: string }[];
 }
 
@@ -25,7 +25,7 @@ function SecondCompte({ s, agir, confirmer, apresConfirmation }: { s: NonNullabl
   return (
     <section className="section"><h2>Second compte</h2><div className="carte">
       {compte ? <>
-        <div className="ligne"><div><strong>{compte.nom}</strong><p className="discret">{`Depuis le ${quand(compte.creeLe)}`}</p></div>
+        <div className="ligne"><div><strong>Compte ouvert</strong><p className="discret">{`Depuis le ${quand(compte.creeLe)}`}</p></div>
           <button type="button" className="bouton" onClick={apresConfirmation('second', () => agir(() => avecPreuve(() => envoyer('/second/retirer')), 'Second compte retiré.'))}>{confirmer === 'second' ? 'Confirmer le retrait' : "Retirer l'accès"}</button></div>
         {confirmer === 'second' && <p className="alerte">Cette personne ne pourra plus se connecter. Demandez-lui de faire une copie avant.</p>}
         <p className="discret">Siloto est complet : aucun autre compte ne peut être créé. Chaque compte ne voit que ses propres données, sur ses propres appareils.</p>

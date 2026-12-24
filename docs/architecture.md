@@ -218,3 +218,10 @@ Les calculs sont dans `src/partage` et ne dépendent pas des écrans : `finances
 - Une `correction` garde l'ancienne valeur d'une opération modifiée.
 
 Les schémas n'ont reçu que des champs facultatifs et de nouveaux types : aucune migration, et les anciennes copies se reprennent. Dans l'autre sens, une copie créée avec ces nouveaux champs n'est pas lisible par une version antérieure de Siloto.
+
+## Principes validés le 24 décembre 2026
+
+- Les données restent sur chaque appareil. Aucun serveur ne les stocke, aucune synchronisation automatique.
+- Les sauvegardes sont des fichiers chiffrés, faits à la main, à garder en plusieurs exemplaires. Elles contiennent toutes les fiches, les livres, les documents, le prénom et le thème. Elles ne contiennent ni les comptes, ni les pages du Coran, qui se retéléchargent.
+- `tests/copies.test.ts` reprend une copie de tous les types de fiches (`tests/exemples.ts` les fabrique à partir des schémas) et une vraie copie de la version publiée le 23 décembre 2026. Ne jamais remplacer ce fichier : en ajouter un à chaque changement de format.
+- L'hébergement distribue l'application et ses mises à jour, pour deux comptes au maximum.

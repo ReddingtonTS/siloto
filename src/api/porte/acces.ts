@@ -10,14 +10,16 @@ export interface Porte extends Cadre { base: BaseAcces }
 
 const MINUTE = 60_000, JOUR = 1440 * MINUTE;
 export const DUREE_SESSION = 90 * JOUR;
-const DUREE_PREUVE = 10 * MINUTE, JOURNAL_GARDE = 365 * JOUR, NOMBRE_CODES = 10, DUREE_INVITATION = 2 * JOUR;
+const DUREE_PREUVE = 10 * MINUTE, JOURNAL_GARDE = 90 * JOUR, NOMBRE_CODES = 10, DUREE_INVITATION = 2 * JOUR;
 /** Au dixième échec depuis une même provenance, plus aucun essai n'est examiné avant la fin du quart d'heure. */
 export const ESSAIS_MAX = 10;
 const DUREE_ESSAIS = 15 * MINUTE;
 /** Le compte principal invite et retire l'autre. Aucun troisième numéro n'existe, dans la base non plus. */
 const PRINCIPAL = 1, INVITE = 2;
+/** Nom que l'appareil range avec la clé d'accès. Le prénom reste sur l'appareil : le serveur ne le demande jamais. */
+const nommer = (compte: number) => (compte === PRINCIPAL ? 'Siloto, compte principal' : 'Siloto, second compte');
 
-export interface Compte { id: number; nom: string; identifiant: string; creeLe: number }
+export interface Compte { id: number; identifiant: string; creeLe: number }
 export interface Session { id: string; compte: number; appareil: string; creeLe: number; vueLe: number; prouveeLe: number; expireLe: number }
 type LigneCle = Omit<Cle, 'transports'> & { compte: number; transports: string; nom: string; creeLe: number; utiliseeLe: number | null };
 
@@ -67,21 +69,20 @@ async function placeOuverte(p: Porte, code: string): Promise<number> {
   throw new ErreurApi(403, 'code_invalide', "Ce code n'est pas valable ou a expiré.");
 }
 
-export async function optionsInstallation(p: Porte, code: string, nom: string) {
-  await placeOuverte(p, code);
-  return optionsCreation(p, 'installation', nom, aleatoire(32));
+export async function optionsInstallation(p: Porte, code: string) {
+  return optionsCreation(p, 'installation', nommer(await placeOuverte(p, code)), aleatoire(32));
 }
 
-export async function installer(p: Porte, e: { code: string; nom: string; reponse: RegistrationResponseJSON; jeton?: string; appareil: string }) {
+export async function installer(p: Porte, e: { code: string; reponse: RegistrationResponseJSON; jeton?: string; appareil: string }) {
   const compte = await placeOuverte(p, e.code);
   const defi = await lireDefi(p, e.jeton, 'installation'), cle = await verifierEnregistrement(p, e.reponse, defi);
   const s = await ouvrirSession(p, compte, e.appareil, cle.id), c = await renouvelerCodes(p, compte);
   await ensemble(p, [
     await consommer(p, defi),
-    r(p, 'INSERT INTO comptes (id, nom, identifiant, creeLe) VALUES (?, ?, ?, ?)', compte, e.nom, defi.i, le(p)),
+    r(p, 'INSERT INTO comptes (id, identifiant, creeLe) VALUES (?, ?, ?)', compte, defi.i, le(p)),
     r(p, 'DELETE FROM invitations WHERE id = ?', compte),
     ajouter(p, compte, cle, e.appareil), ...c.requetes, s.requete, noter(p, compte, 'compte.cree', e.appareil),
-    ...(compte === INVITE ? [noter(p, PRINCIPAL, 'invitation.acceptee', e.nom)] : []),
+    ...(compte === INVITE ? [noter(p, PRINCIPAL, 'invitation.acceptee')] : []),
   ], { comptes: placePrise(), cles: new ErreurApi(409, 'cle_connue', "Cette clé d'accès est déjà enregistrée.") });
   return { codes: c.codes, jeton: s.jeton };
 }
@@ -114,7 +115,7 @@ export async function optionsAjout(p: Porte, compte: number) {
   const moi = await lireCompte(p, compte);
   if (!moi) throw new ErreurApi(409, 'non_installe', "Le compte n'existe pas encore.");
   const { results } = await r(p, 'SELECT * FROM cles WHERE compte = ?', compte).all<LigneCle>();
-  return optionsCreation(p, 'ajout', moi.nom, moi.identifiant, results.map(lireCle));
+  return optionsCreation(p, 'ajout', nommer(compte), moi.identifiant, results.map(lireCle));
 }
 
 export async function ajouterCle(p: Porte, compte: number, e: { nom: string; reponse: RegistrationResponseJSON; jeton?: string }) {
@@ -216,16 +217,16 @@ export async function securite(p: Porte, actuelle: Session) {
   const [cles, appareils, codes, journal, invites, invitations] = await p.base.batch<never>([
     r(p, 'SELECT id, nom, creeLe, utiliseeLe FROM cles WHERE compte = ? ORDER BY creeLe', moi), r(p, 'SELECT id, appareil, creeLe, vueLe FROM sessions WHERE compte = ? AND expireLe > ? ORDER BY vueLe DESC', moi, le(p)),
     r(p, 'SELECT count(*) AS n FROM codes WHERE compte = ? AND utiliseLe IS NULL', moi), r(p, 'SELECT id, action, detail, le FROM journal WHERE compte = ? ORDER BY le DESC LIMIT 30', moi),
-    r(p, 'SELECT nom, creeLe FROM comptes WHERE id = ?', INVITE), r(p, 'SELECT expireLe FROM invitations WHERE expireLe > ?', le(p)),
-  ]) as unknown as [{ results: LigneCle[] }, { results: Session[] }, { results: { n: number }[] }, { results: { id: string; action: string; detail: string | null; le: number }[] }, { results: { nom: string; creeLe: number }[] }, { results: { expireLe: number }[] }];
+    r(p, 'SELECT creeLe FROM comptes WHERE id = ?', INVITE), r(p, 'SELECT expireLe FROM invitations WHERE expireLe > ?', le(p)),
+  ]) as unknown as [{ results: LigneCle[] }, { results: Session[] }, { results: { n: number }[] }, { results: { id: string; action: string; detail: string | null; le: number }[] }, { results: { creeLe: number }[] }, { results: { expireLe: number }[] }];
   const invite = invites.results[0], invitation = invitations.results[0];
   return {
     cles: cles.results.map((k) => ({ ...k, creeLe: date(k.creeLe), utiliseeLe: date(k.utiliseeLe) })),
     appareils: appareils.results.map((a) => ({ id: a.id, appareil: a.appareil, creeLe: date(a.creeLe), vueLe: date(a.vueLe), actuel: a.id === actuelle.id })),
     codesRestants: codes.results[0]!.n,
     journal: journal.results.map((j) => ({ ...j, le: date(j.le) })),
-    // Le compte invité ne voit rien de l'autre, et le principal ne voit de l'invité que son prénom.
-    ...(moi === PRINCIPAL ? { second: { compte: invite ? { nom: invite.nom, creeLe: date(invite.creeLe) } : null, invitationJusquA: invitation ? date(invitation.expireLe) : null } } : {}),
+    // Le compte invité ne voit rien de l'autre, et le principal voit seulement que le second compte existe.
+    ...(moi === PRINCIPAL ? { second: { compte: invite ? { creeLe: date(invite.creeLe) } : null, invitationJusquA: invitation ? date(invitation.expireLe) : null } } : {}),
   };
 }
 

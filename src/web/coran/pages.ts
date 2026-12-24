@@ -1,4 +1,4 @@
-import type { Traduction } from '../../partage/types-fiches.ts';
+import { TRADUCTIONS, type Traduction } from '../../partage/types-fiches.ts';
 import empreintes from './empreintes.json';
 
 /**
@@ -13,6 +13,8 @@ export const EMPREINTES = { mushaf: empreintes.mushaf.empreinte, french_rashid: 
 
 const adressePage = (n: number) => `${import.meta.env.BASE_URL}coran/mushaf-1441h/${String(n).padStart(3, '0')}.page?v=${PAGES_ATTENDUES[n - 1]!.slice(0, 12)}`;
 const adresseTraduction = (t: Traduction) => `${import.meta.env.BASE_URL}coran/traductions/${t}.page?v=${EMPREINTES[t].slice(0, 12)}`;
+
+const adresseTexte = `${import.meta.env.BASE_URL}coran/textes/tanzil-uthmani.page?v=${EMPREINTES.tanzil.slice(0, 12)}`;
 
 export async function empreinte(donnees: ArrayBuffer): Promise<string> {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', donnees))].map((o) => o.toString(16).padStart(2, '0')).join('');
@@ -77,7 +79,7 @@ let texte: Promise<VersetTexte[]> | undefined;
 /** Texte de Tanzil, verset par verset, pour la page Mémorisation. Le fichier d'origine est lu tel quel, avec sa notice. */
 export function chargerTexte(): Promise<VersetTexte[]> {
   if (!texte) {
-    texte = lire(`${import.meta.env.BASE_URL}coran/textes/tanzil-uthmani.page?v=${EMPREINTES.tanzil.slice(0, 12)}`, EMPREINTES.tanzil).then(ouvrir)
+    texte = lire(adresseTexte, EMPREINTES.tanzil).then(ouvrir)
       .then((x) => [...new DOMParser().parseFromString(x, 'text/xml').querySelectorAll('aya')].map((v) => ({ texte: v.getAttribute('text')!, basmala: v.getAttribute('bismillah') })));
     texte.catch(() => { texte = undefined; });
   }
@@ -91,10 +93,17 @@ export async function pagesGardees(): Promise<number> {
   const ici = new Set((await r.keys()).map((k) => { const u = new URL(k.url); return u.pathname + u.search; }));
   return PAGES_ATTENDUES.filter((_, i) => ici.has(adressePage(i + 1))).length;
 }
-/** Télécharge les pages manquantes, quatre à la fois. Peut être interrompu et repris. */
+const TEXTES = [...TRADUCTIONS.map((t) => [adresseTraduction(t), EMPREINTES[t]] as const), [adresseTexte, EMPREINTES.tanzil] as const];
+/** Vrai quand les traductions et le texte verset par verset sont sur l'appareil. */
+export async function textesGardes(): Promise<boolean> {
+  const r = await reserve();
+  return !!r && (await Promise.all(TEXTES.map(([a]) => r.match(a)))).every(Boolean);
+}
+/** Télécharge les textes et les pages manquantes, quatre à la fois. Peut être interrompu et repris. */
 export async function toutGarder(avance: (n: number) => void, signal: AbortSignal) {
   const r = await reserve();
   if (!r) throw new ErreurCoran('Ce navigateur ne permet pas de garder les pages hors ligne.');
+  for (const [a, attendue] of TEXTES) if (!await r.match(a)) await lire(a, attendue, signal);
   let suivante = 1, faites = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let n = suivante++; n <= PAGES_ATTENDUES.length; n = suivante++) {

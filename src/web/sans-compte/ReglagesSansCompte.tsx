@@ -11,6 +11,7 @@ import { allerConnexion } from '../verrou/session.ts';
 import { verrouiller as verrouillerSiloto } from '../verrou/verrou.ts';
 import { ChangerPhrase } from '../verrou/Verrou.tsx';
 import { verrouiller } from './coffre.ts';
+import { HorsLigne } from '../coran/HorsLigne.tsx';
 import { AnciennesRubriques } from './AnciennesRubriques.tsx';
 import { FaireCopie, ReprendreCopie } from './Copie.tsx';
 import { remettre, tableau, tableauDons, tableauFinances } from './sauvegarde.ts';
@@ -57,12 +58,16 @@ export function ReglagesSansCompte({ efface }: { efface: () => void }) {
           <button key={type} type="button" className="bouton" onClick={() => void (type === 'mouvement' ? tableauFinances(local) : type === 'don' ? tableauDons(local) : tableau(local, type, seulement)).then((t) => remettre(`siloto-${nom.toLowerCase()}-${new Date().toLocaleDateString('sv')}.csv`, t, 'text/csv')).catch(() => {})}>{nom}</button>
         ))}</div>
       </div></section>
+      <section className="section"><h2>Hors ligne</h2><div className="carte">
+        <p>Après la première ouverture, Siloto fonctionne sans réseau. Seules les pages du Coran, plus lourdes, se gardent à part. L'écoute des récitations demande toujours du réseau.</p>
+        <HorsLigne />
+      </div></section>
       {PROTEGEE && <Protection surCodes={setCodes} />}
       <section className="section" id="coran"><h2>Sources et références coraniques</h2><Suspense fallback={null}><SourcesCoran /></Suspense></section>
       <AnciennesRubriques />
       <section className="section"><h2>Confidentialité</h2><div className="carte creuse">
         {PROTEGEE
-          ? <p>Vos données restent dans le navigateur de cet appareil, chiffrées avec votre phrase. Le serveur connaît votre prénom, vos clés d'accès et vos connexions, jamais vos fiches. Effacer les données du navigateur efface aussi Siloto.</p>
+          ? <p>Vos données restent dans le navigateur de cet appareil, chiffrées avec votre phrase. Le serveur ne connaît ni votre prénom ni vos fiches. Il garde vos clés d'accès, le type de vos appareils et la date de vos connexions, le temps nécessaire pour vous reconnaître. Effacer les données du navigateur efface aussi Siloto.</p>
           : <p>Vos données restent dans le navigateur de cet appareil. Une personne qui déverrouille l'appareil peut les lire, sauf le contenu des documents conservés, qui reste chiffré. Effacer les données du navigateur efface aussi Siloto.</p>}
         {confirmer && <p className="alerte">Tout sera effacé de cet appareil, définitivement. Seule une copie permettra de retrouver vos données.</p>}
         <div className="actions">

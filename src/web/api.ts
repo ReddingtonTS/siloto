@@ -35,7 +35,8 @@ export function nomAppareil(ua = navigator.userAgent): string {
 type OptionsCreation = Parameters<typeof startRegistration>[0]['optionsJSON'];
 type OptionsLecture = Parameters<typeof startAuthentication>[0]['optionsJSON'];
 
-export async function installer(code: string, nom: string) {
+/** `nom` : seulement pour la version avec comptes. La version protégée n'envoie aucun prénom. */
+export async function installer(code: string, nom?: string) {
   const optionsJSON = await envoyer<OptionsCreation>('/installation/options', { code, nom });
   return envoyer<{ codes: string[] }>('/installation', { code, nom, appareil: nomAppareil(), reponse: await startRegistration({ optionsJSON }) });
 }

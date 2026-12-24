@@ -8,16 +8,16 @@ const PHRASE = 'quatre mots sans lien', NOUVELLE = 'cinq autres mots sans lien',
 /** Un navigateur séparé, avec sa propre puce de sécurité simulée. */
 async function appareil(browser: Browser, width: number, height: number, sombre = false) {
   const contexte = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', colorScheme: sombre ? 'dark' : 'light' });
-  const page = await contexte.newPage(), problemes: string[] = [], envois: string[] = [];
+  const page = await contexte.newPage(), problemes: string[] = [], envois: string[] = [], adresses: string[] = [];
   const cdp = await contexte.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
   page.on('pageerror', (e) => problemes.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && /Content.Security.Policy/i.test(m.text())) problemes.push(m.text()); });
-  contexte.on('request', (r) => { if (r.method() !== 'GET') envois.push(`${new URL(r.url()).pathname} ${r.postData() ?? ''}`); });
+  contexte.on('request', (r) => { if (/^http/.test(r.url())) adresses.push(r.url()); if (r.method() !== 'GET') envois.push(`${new URL(r.url()).pathname} ${r.postData() ?? ''}`); });
   /** Faux : l'appareil n'a reconnu ni l'empreinte, ni le visage, ni le code. */
   const reconnu = (isUserVerified: boolean) => cdp.send('WebAuthn.setUserVerified', { authenticatorId, isUserVerified });
-  return { contexte, page, problemes, envois, reconnu };
+  return { contexte, page, problemes, envois, adresses, reconnu };
 }
 async function noter(page: Page, texte: string) {
   await aller(page, 'Projets');
@@ -67,7 +67,7 @@ test('version protégée : de la première connexion à la déconnexion à dista
     await tel.page.goto('/');
     await expect(tel.page.getByRole('heading', { name: 'Créer votre espace' })).toBeVisible();
     await sansDebordement(tel.page);
-    await tel.page.getByLabel('Votre prénom').fill('Camille');
+    await expect(tel.page.getByLabel('Votre prénom')).toHaveCount(0);
     await tel.page.getByLabel("Code d'installation").fill('mauvais code');
     await tel.page.getByRole('button', { name: "Créer ma clé d'accès" }).click();
     await expect(tel.page.getByRole('alert')).toContainText("n'est pas valable");
@@ -218,7 +218,6 @@ test('version protégée : de la première connexion à la déconnexion à dista
     await autre.page.goto('/');
     await autre.page.getByRole('button', { name: "J'ai reçu une invitation" }).click();
     await photo(autre.page, 'protegee-invite');
-    await autre.page.getByLabel('Votre prénom').fill('Sacha');
     await autre.page.getByLabel("Code d'invitation").fill(INSTALLATION);
     await autre.page.getByRole('button', { name: "Créer ma clé d'accès" }).click();
     await expect(autre.page.getByRole('alert')).toContainText("n'est pas valable");
@@ -254,7 +253,7 @@ test('version protégée : de la première connexion à la déconnexion à dista
 
   await test.step('retrait du second compte', async () => {
     await aller(tel.page, 'Réglages');
-    await expect(tel.page.getByText('Sacha', { exact: true })).toBeVisible();
+    await expect(tel.page.getByText('Compte ouvert')).toBeVisible();
     await tel.page.getByRole('button', { name: "Retirer l'accès" }).click();
     await tel.page.getByRole('button', { name: 'Confirmer le retrait' }).click();
     await expect(tel.page.getByText('Second compte retiré.')).toBeVisible();
@@ -291,7 +290,10 @@ test('version protégée : de la première connexion à la déconnexion à dista
   await test.step('aucune donnée n’est jamais partie', async () => {
     const tout = [...tel.envois, ...pc.envois, ...autre.envois];
     expect(tout.every((e) => /^\/api\/(installation|connexion|secours|cles|appareils|deconnexion|second)/.test(e)), tout.join('\n').slice(0, 2000)).toBe(true);
-    expect(tout.join()).not.toMatch(/étagères|hors ligne|quatre mots|cinq autres|phrase de la copie/);
+    expect(tout.join()).not.toMatch(/Camille|Sacha|étagères|hors ligne|quatre mots|cinq autres|phrase de la copie/);
+    // Une simple lecture pourrait aussi porter une donnée : chaque adresse demandée est celle d'un fichier de Siloto ou de la connexion.
+    const lues = [...tel.adresses, ...pc.adresses, ...autre.adresses], fichier = /^\/($|index\.html$|assets\/|connexion\/|coran\/|pdfjs\/|api\/|workbox-[\w-]+\.js$|(sw|theme|rappels-sw|registerSW)\.js$|manifest\.webmanifest$|icone)/;
+    expect(lues.filter((a) => { const u = new URL(a); return u.origin !== new URL(baseURL!).origin || !fichier.test(u.pathname) || /[^\w=&.-]/.test(u.search.slice(1)); })).toEqual([]);
     expect([...tel.problemes, ...pc.problemes, ...autre.problemes]).toEqual([]);
   });
 });

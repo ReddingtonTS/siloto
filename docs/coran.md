@@ -44,7 +44,7 @@ python -I scripts/coran/emballer.py <dossier .svg> <dossier des traductions> . <
 - `public/coran/` contient les pages et les traductions, à part du code. `src/web/coran/empreintes.json` contient leurs empreintes SHA-256.
 - `tests/coran.test.ts` compare tous les fichiers à leurs empreintes, donc avant chaque publication.
 - `src/web/coran/pages.ts` refait ce contrôle à chaque ouverture. Un fichier différent n'est pas affiché.
-- Les pages ne sont pas téléchargées d'avance avec l'application. Chaque page ouverte reste sur l'appareil, avec ses deux voisines. Un bouton permet de tout garder.
+- Les pages ne sont pas téléchargées d'avance avec l'application. Chaque page ouverte reste sur l'appareil, avec ses deux voisines. Un bouton, dans le lecteur et dans les Réglages, permet de tout garder, traductions et texte de la mémorisation compris.
 - À l'affichage, seules les marges blanches de la feuille sont écartées. Le papier, l'encre et le cadre changent de teinte en bloc, jamais lettre par lettre.
 - L'agrandissement porte sur la page entière : les lignes et la pagination ne bougent pas.
 

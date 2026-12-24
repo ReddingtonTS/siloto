@@ -60,16 +60,16 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
 
   api.get('/etat', async (c) => {
     const [installe, s] = await Promise.all([acces.estInstalle(p), session(c)]), moi = s && (await acces.lireCompte(p, s.compte));
-    return c.json({ installe, connecte: !!s, nom: moi?.nom, compte: moi?.identifiant });
+    return c.json({ installe, connecte: !!s, compte: moi?.identifiant });
   });
   api.post('/installation/options', async (c) => {
-    const d = await lire(c, z.object({ code: z.string().max(200), nom }));
-    const r = await acces.limiter(p, adresse(c), () => acces.optionsInstallation(p, d.code, d.nom));
+    const d = await lire(c, z.strictObject({ code: z.string().max(200) }));
+    const r = await acces.limiter(p, adresse(c), () => acces.optionsInstallation(p, d.code));
     garderDefi(c, r.defi);
     return c.json(r.options);
   });
   api.post('/installation', async (c) => {
-    const d = await lire(c, z.object({ code: z.string().max(200), nom, appareil: nom, reponse }));
+    const d = await lire(c, z.strictObject({ code: z.string().max(200), appareil: nom, reponse }));
     const r = await acces.limiter(p, adresse(c), () => acces.installer(p, { ...d, reponse: d.reponse as unknown as RegistrationResponseJSON, jeton: getCookie(c, DEFI) }));
     garderSession(c, r.jeton);
     return c.json({ codes: r.codes });

@@ -5,7 +5,7 @@ import { nomsPage, PAGES, pageDuVerset, passages } from '../../../partage/mushaf
 import { jourDe } from '../../../partage/salat.ts';
 import { TRADUCTIONS, type Lecture, type PageCoran, type Papier, type ReglageCoran, type SignetCoran } from '../../../partage/types-fiches.ts';
 import { Boite, visibles } from '../../composants.tsx';
-import { OCTETS, pagesGardees, retirerPages, toutGarder } from '../../coran/pages.ts';
+import { HorsLigne } from '../../coran/HorsLigne.tsx';
 import { TRADUCTEURS } from '../../coran/sources.ts';
 import { changer, saisir, useFiches } from '../../etat.ts';
 import { jourLong } from '../../formulaire.tsx';
@@ -22,7 +22,6 @@ const NOMS_PAPIER: Record<Papier, string> = { ivoire: 'Ivoire', blanc: 'Blanc', 
 const valide = (n: number) => Number.isInteger(n) && n >= 1 && n <= PAGES;
 const plat = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 const regler = (r: Partial<ReglageCoran>) => void changer('reglageCoran', ID_REGLAGE_CORAN, () => r);
-const mo = (o: number) => `${Math.round(o / 1e6)} Mo`;
 
 export default function Lecteur({ adresse }: { adresse: string | undefined }) {
   const reglages = useFiches('reglageCoran'), lectures = useFiches('lecture'), pages = useFiches('pageCoran');
@@ -201,28 +200,5 @@ function Reglages({ r, fermer }: { r: Partial<ReglageCoran>; fermer: () => void 
         <a className="lien-suite" href="#/reglages/coran">Sources et références coraniques<Icone nom="apres" taille={18} /></a>
       </div>
     </Boite>
-  );
-}
-
-function HorsLigne() {
-  const [gardees, setGardees] = useState<number | null>(null), [cours, setCours] = useState<AbortController | null>(null), [mot, setMot] = useState('');
-  useEffect(() => { void pagesGardees().then(setGardees); }, []);
-  useEffect(() => () => cours?.abort(), [cours]);
-  const garder = () => {
-    const c = new AbortController();
-    setCours(c); setMot('');
-    // La dernière page ouverte peut s'ajouter pendant le téléchargement : le compte exact est relu à la fin.
-    toutGarder((n) => setGardees((x) => Math.max(x ?? 0, n)), c.signal).catch((e: unknown) => { if (!c.signal.aborted) setMot(e instanceof Error ? e.message : 'Le téléchargement a été interrompu.'); })
-      .finally(() => { setCours(null); void pagesGardees().then(setGardees); });
-  };
-  return (
-    <div role="group" aria-label="Lecture hors ligne"><h3>Lecture hors ligne</h3>
-      <p className="discret">{gardees === null ? 'Les pages ouvertes restent sur cet appareil.' : gardees === PAGES ? 'Les 604 pages sont sur cet appareil.' : `${gardees} page${gardees > 1 ? 's' : ''} sur 604 ${gardees > 1 ? 'sont' : 'est'} sur cet appareil. Chaque page ouverte s'y ajoute.`}</p>
-      {cours && <progress max={PAGES} value={gardees ?? 0} aria-label="Pages gardées" />}
-      {mot && <p role="alert" className="alerte">{mot}</p>}
-      <div className="actions">{cours ? <button type="button" className="bouton" onClick={() => cours.abort()}>Arrêter</button> : <>
-        {gardees !== PAGES && <button type="button" className="bouton" onClick={garder}>Tout garder ({mo(OCTETS)})</button>}
-        {!!gardees && <button type="button" className="bouton" onClick={() => void retirerPages().then(pagesGardees).then(setGardees)}>Retirer les pages gardées</button>}</>}</div>
-    </div>
   );
 }
