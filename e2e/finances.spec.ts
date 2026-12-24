@@ -755,8 +755,13 @@ test('historique : filtres, recherche, et anciennes données intactes', async ({
   expect(problemes).toEqual([]);
 });
 
-for (const [largeur, sombre] of [[360, false], [390, true], [820, false], [1440, false]] as const) test(`mise en page de Finances, ${largeur} pixels${sombre ? ', sombre' : ''}`, async ({ browser }) => {
+// La tablette d'abord, dans les deux sens, puis le téléphone étroit et large, l'ordinateur portable et le grand écran.
+for (const [largeur, sombre] of [[768, false], [800, false], [1024, false], [1280, false], [360, false], [390, true], [430, false], [1366, false], [1920, false]] as const) test(`mise en page de Finances, ${largeur} pixels${sombre ? ', sombre' : ''}`, async ({ browser }) => {
   const { page, problemes } = await finances(browser, largeur, sombre);
+  // Avant toute saisie, l'invitation tient sur deux lignes au plus, sans mot coupé.
+  await page.goto('./#/finances');
+  expect(await page.getByText('Configurer mon salaire').evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(45);
+  await photo(page, `finances-${largeur}-vide`);
   await deposer(page, exemple(MAINTENANT.getTime()));
   for (const p of ['', '/revenus', '/budgets', '/epargne', '/prets', '/echeances', '/operations', '/plus', '/dons', '/import']) {
     await page.goto(`./#/finances${p}`);
@@ -769,10 +774,15 @@ for (const [largeur, sombre] of [[360, false], [390, true], [820, false], [1440,
     await photo(page, `finances-${largeur}${sombre ? '-sombre' : ''}${p.replace('/', '-')}`);
   }
   await page.goto('./#/finances');
+  // Aucun montant ne sort de sa carte, explication du solde ouverte comprise.
+  await page.getByText('Comprendre ce montant').click();
+  expect(await page.evaluate(() => [...document.querySelectorAll('main .carte')].flatMap((c) => { const bord = c.getBoundingClientRect().right; return [...c.querySelectorAll('strong, b, dd, .reste-f')].filter((e) => e.getBoundingClientRect().right > bord - 6).map((e) => e.textContent); }))).toEqual([]);
   // Tous les budgets du mois sont sur l'accueil, avant la répartition, l'épargne et les prêts.
-  await deposer(page, [60, 61, 62].map((n) => [id(n), 'enveloppe', { nom: `Budget en plus ${n}`, budgetCentimes: 5_000, creeLe: '2026-12-01T00:00:00.000Z' }]));
+  await deposer(page, [60, 61, 62].map((n) => [id(n), 'enveloppe', { nom: n === 60 ? 'Abonnements' : `Budget en plus ${n}`, budgetCentimes: 5_000, creeLe: '2026-12-01T00:00:00.000Z' }]));
   const budgets = page.getByRole('region', { name: 'Budgets du mois' });
   await expect(budgets.getByRole('listitem')).toHaveCount(7);
+  // Un nom d'un seul mot n'est jamais coupé en deux.
+  expect(await budgets.getByText('Abonnements', { exact: true }).evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(30);
   const haut = async (l: ReturnType<Page['getByRole']>) => (await l.boundingBox())!.y, main = page.getByRole('main');
   for (const x of [page.getByRole('region', { name: 'Répartition des dépenses' }), main.getByRole('link', { name: 'Épargne', exact: true }), main.getByRole('link', { name: 'Prêts', exact: true })]) expect(await haut(budgets)).toBeLessThan(await haut(x));
   await page.getByRole('button', { name: 'Budget Courses' }).click();

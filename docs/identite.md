@@ -30,6 +30,17 @@ L'accueil porte trois choses, dans cet ordre : le jour, les prières, le program
 - La cloche n'a de point que s'il y a vraiment quelque chose à lire.
 - Téléphone et tablette : barre du bas (`BARRE`) et menu général depuis l'en-tête. Grand écran : le menu général reste ouvert à gauche et remplace la barre.
 
+## Tablette, téléphone, ordinateur
+
+Une seule application, une seule identité, trois mises en page. Chaque module se valide d'abord sur tablette, puis sur téléphone, puis sur ordinateur.
+
+- Tablette, support de référence : cartes côte à côte dès que la largeur le permet, ni serrées ni étirées.
+- Téléphone : une ou deux colonnes selon la largeur réelle, commandes au pouce, 44 pixels au moins. Aucune fonction ne disparaît.
+- Ordinateur : plusieurs colonnes, largeur plafonnée pour que les cartes ne s'étirent pas.
+- Jamais de simple mise à l'échelle : colonnes, espacements, tailles et ordre s'adaptent. Aucun débordement, mot coupé ni défilement horizontal inutile.
+- Largeurs d'essai : 768, 800, 1024 et 1280 (tablette), 360 et 430 (téléphone), 1366 (portable), 1920 (grand écran). Un essai dans un navigateur est une simulation : le dire, et ne jamais le présenter comme un essai sur un vrai appareil.
+- Les pages déjà validées se reprennent seulement là où elles ne respectent pas cette règle. Finances est le premier module passé en revue.
+
 ## Salat
 
 Trois parties : la prochaine prière, les cinq du jour, puis les trois derniers jours en petit (`salat.css`).
