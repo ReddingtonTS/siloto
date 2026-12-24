@@ -9,22 +9,23 @@ import { euros } from '../composants.tsx';
 import { saisir, useToutes } from '../etat.ts';
 import { jourLong } from '../formulaire.tsx';
 import { Barres } from '../graphiques.tsx';
-import { Entete } from '../decor.tsx';
 import { Icone, type NomIcone } from '../icones.tsx';
 import type { Teinte } from '../modules.ts';
-import { kilos, km } from './sport/commun.tsx';
+import { PaysageBilans } from './bilans/decor.tsx';
+import { kilos, km, useBarreDuBas } from './sport/commun.tsx';
 
 const AUCUN = 'Rien de noté';
 const enHeures = (m: number) => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
 const THEMES: [string, Teinte, NomIcone, string[]][] = [
   ['Spiritualité', 'religion', 'livre', ['Prières', 'À la mosquée', 'Coran', 'Jeûnes', 'Dons']], ['Sport et poids', 'sport', 'sport', ['Sport', 'Sommeil', 'Poids']],
-  ['Argent', 'finances', 'finances', ['Dépenses', 'Revenus', 'Mis de côté']], ['Liens', 'famille', 'famille', ['Proches', 'Idées']],
+  ['Argent', 'finances', 'finances', ['Dépenses', 'Revenus', 'Mis de côté']], ['Liens', 'famille', 'famille', ['Proches', 'Moments', 'Idées']],
 ];
 const court = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' });
 
 export function Bilans() {
   const toutes = useToutes(), aujourdhui = jourDe(new Date());
   const [periode, setPeriode] = useState<Periode>('semaine'), [jour, setJour] = useState(aujourdhui);
+  useBarreDuBas();
   if (!toutes) return null;
   const { debut, fin } = bornes(periode, jour), b = calculer(toutes, debut, fin, aujourdhui);
   const nom = periode === 'jour' ? jourLong(debut) : periode === 'semaine' ? `Du ${court.format(dateDe(debut))} au ${court.format(dateDe(fin))}` : periode === 'an' ? debut.slice(0, 4) : dateDe(debut).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
@@ -42,6 +43,7 @@ export function Bilans() {
     ['Coran', b.pagesCoran ? `${pluriel(b.pagesCoran, 'page lue', 'pages lues')}` : b.coran ? b.coran.repere : AUCUN, b.pagesCoran ? (b.coran ? `Dernier repère : ${b.coran.repere}` : 'Pages différentes, confirmées dans le lecteur') : b.coran ? 'Dernier repère noté' : ''],
     ['Jeûnes', b.jeunes ? pluriel(b.jeunes, 'jour', 'jours') : AUCUN, ''],
     ['Proches', b.echanges ? pluriel(b.echanges, 'échange', 'échanges') : AUCUN, ''],
+    ['Moments', b.moments ? pluriel(b.moments, 'moment réalisé', 'moments réalisés') : AUCUN, ''],
     // Le sommeil et les idées ne se notent plus : leur ligne ne paraît que pour une période qui en contient.
     ...(b.corps.sommeil ? [['Sommeil', `${enHeures(b.corps.sommeil.moyenne)} en moyenne`, `Sur ${pluriel(b.corps.sommeil.nuits, 'nuit notée', 'nuits notées')} parmi ${pluriel(b.jours, 'jour', 'jours')}`] as [string, string, string]] : []),
     ...(b.idees ? [['Idées', pluriel(b.idees, 'idée notée', 'idées notées'), ''] as [string, string, string]] : []),
@@ -50,23 +52,23 @@ export function Bilans() {
   const graphique = (titre: string, teinte: Teinte, l: { champs: { jour: string } }[], valeur: (c: never) => number | null | undefined, dire: (v: number) => string) => {
     if (periode === 'jour') return null;
     const points = repartir(l, valeur, periode, debut, fin).map((p) => ({ nom: nommer(p.cle), valeur: p.valeur }));
-    return points.some((p) => p.valeur) ? <div className="carte" data-m={teinte}><Barres key={titre + debut + periode} titre={titre} points={points} dire={dire} court={periode === 'semaine' ? (n) => n.slice(0, 3) : undefined} /></div> : null;
+    return points.some((p) => p.valeur) ? <div className="panneau" data-m={teinte}><Barres key={titre + debut + periode} titre={titre} points={points} dire={dire} court={periode === 'semaine' ? (n) => n.slice(0, 3) : undefined} /></div> : null;
   };
   const texte = de<Bilan>(toutes, 'bilan').find((x) => x.id === id)?.champs.texte ?? '';
   return (
-    <main className="page">
-      <Entete teinte="bilans" icone="bilan" titre="Bilans" mot="Prendre du recul, sans se juger">
-      <div className="filtres" role="group" aria-label="Période">{PERIODES.map(([p, n]) => <button type="button" key={p} className="bouton" aria-pressed={p === periode} onClick={() => setPeriode(p)}>{n}</button>)}</div>
-      </Entete>
-      <div className="ligne jour titre-periode"><h2>{nom[0]!.toUpperCase() + nom.slice(1)}</h2>
-        <button type="button" className="rond" aria-label="Période précédente" onClick={() => setJour(voisine(periode, debut, -1))}><Icone nom="avant" /></button><button type="button" className="rond" aria-label="Période suivante" disabled={fin >= aujourdhui} onClick={() => setJour(voisine(periode, debut, 1))}><Icone nom="apres" /></button></div>
-      <p className="discret">Ce bilan compte seulement ce que vous avez noté. « Rien de noté » ne veut pas dire zéro.</p>
-      <div className="rapport">{THEMES.map(([theme, teinte, icone, noms]) => (
-        <section key={theme} data-m={teinte} aria-label={theme}><h3><Icone nom={icone} />{theme}</h3>
+    <main className="page page-sport page-bilans">
+      <header className="entete-fa"><PaysageBilans /><span className="rond-s"><Icone nom="bilan" taille={30} /></span><h1>Bilans</h1><p>Prendre du recul, sans se juger.</p></header>
+      <section className="panneau periode-b" aria-label="Période du bilan">
+        <div className="choix-b" role="group" aria-label="Période">{PERIODES.map(([p, n]) => <button type="button" key={p} aria-pressed={p === periode} onClick={() => setPeriode(p)}>{n}</button>)}</div>
+        <div className="nom-b"><button type="button" className="rond" aria-label="Période précédente" onClick={() => setJour(voisine(periode, debut, -1))}><Icone nom="avant" /></button><h2 aria-live="polite">{nom[0]!.toUpperCase() + nom.slice(1)}</h2><button type="button" className="rond" aria-label="Période suivante" disabled={fin >= aujourdhui} onClick={() => setJour(voisine(periode, debut, 1))}><Icone nom="apres" /></button></div>
+        <p className="discret">Seulement ce que vous avez noté. « Rien de noté » ne veut pas dire zéro.</p>
+      </section>
+      <div className="themes-b">{THEMES.map(([theme, teinte, icone, noms]) => (
+        <section key={theme} className="panneau theme-b" data-m={teinte} aria-label={theme}><div className="titre-s"><Icone nom={icone} taille={26} /><h2>{theme}</h2></div>
           <dl>{lignes.filter(([n]) => noms.includes(n)).map(([n, v, d]) => <div key={n}><dt>{n}</dt><dd className={v === AUCUN ? 'rien' : 'chiffre'}>{v}</dd>{d && v !== AUCUN || n === 'Prières' ? <dd className="discret">{d}</dd> : null}</div>)}</dl></section>
       ))}</div>
-      {b.habitudes.length > 0 && <section className="section" aria-label="Habitudes"><h2>Habitudes</h2><ul className="carte">{b.habitudes.map((h) => <li className="ligne" key={h.nom}><span>{h.nom}</span><span className="montant">{h.fois} fois</span></li>)}</ul></section>}
-      <div className="colonnes moities">
+      {b.habitudes.length > 0 && <section className="panneau" aria-label="Habitudes"><div className="titre-s"><Icone nom="repeter" taille={26} /><h2>Habitudes</h2></div><ul className="habitudes-b">{b.habitudes.map((h) => <li key={h.nom}><span>{h.nom}</span><strong>{h.fois} fois</strong></li>)}</ul></section>}
+      <div className="graphiques-b">
         {graphique('Distance parcourue', 'sport', de<Activite>(toutes, 'activite'), (a: Activite) => a.distanceM, km)}
         {graphique('Dépenses', 'finances', auNet(de<Mouvement>(toutes, 'mouvement')), (m: Mouvement) => (estDepense(m) ? m.montantCentimes : null), (c) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: c % 100 ? 2 : 0 }))}
       </div>
@@ -79,7 +81,7 @@ function Mots({ depart, enregistrer }: { depart: string; enregistrer: (t: string
   const [retour, setRetour] = useState('');
   const envoi = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const t = String(new FormData(e.currentTarget).get('texte')).trim() || null; void enregistrer(t).then(() => setRetour('Enregistré.'), () => setRetour('Le texte n’a pas pu être enregistré. Réessayez.')); };
   return (
-    <form className="carte teinte mots" onSubmit={envoi} onChange={() => setRetour('')}>
+    <form className="panneau mots-b" onSubmit={envoi} onChange={() => setRetour('')}>
       <label>Vos mots sur cette période<textarea name="texte" rows={4} maxLength={20000} defaultValue={depart} /></label>
       <p className="discret">Facultatif : ce qui a compté, ce que vous voulez garder pour la suite.</p>
       <button className="bouton principal">Enregistrer</button>{retour && <p role="status">{retour}</p>}

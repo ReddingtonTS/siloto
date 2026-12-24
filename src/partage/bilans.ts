@@ -1,11 +1,12 @@
 import { de, joursEntre, type Toutes } from './agenda.ts';
 import { nomSourate, rang } from './coran.ts';
 import { carnet, totalDons } from './dons.ts';
+import { estFamille } from './famille.ts';
 import { decalerMois, estDepense } from './finances.ts';
 import { confirmees, pagesCoran } from './lecture-coran.ts';
 import { auNet } from './remboursements.ts';
 import { aLaMosquee, decaler, jourDe } from './salat.ts';
-import { PRIERES, type Activite, type Bilan, type Echange, type Habitude, type Idee, type Jeune, type Lecture, type Mesure, type Mouvement, type Pointage, type Priere } from './types-fiches.ts';
+import { PRIERES, type Activite, type Bilan, type Echange, type Evenement, type Habitude, type Idee, type Jeune, type Lecture, type Mesure, type Mouvement, type Pointage, type Priere, type Suivi } from './types-fiches.ts';
 import { ordrePesees } from './sport.ts';
 
 export type Periode = Bilan['periode'];
@@ -42,6 +43,7 @@ export function calculer(t: Toutes, debut: string, fin: string, aujourdhui: stri
   const poids = mesures.filter((m) => m.champs.poidsG != null), nuits = mesures.filter((m) => m.champs.sommeilMin != null);
   const lectures = dedans(de<Lecture>(t, 'lecture')).sort((a, b) => a.champs.jour.localeCompare(b.champs.jour) || a.champs.creeLe.localeCompare(b.champs.creeLe)).map((l) => l.champs);
   const pointages = dedans(de<Pointage>(t, 'pointage')).filter((p) => p.champs.fait);
+  const moments = new Set(de<Evenement>(t, 'evenement').filter((e) => estFamille(e.champs) && !e.champs.contact).map((e) => e.id));
   return {
     jours,
     prieres: { faites: prieres.filter((s) => s === 'faite').length, rattrapees: prieres.filter((s) => s === 'rattrapee').length, mosquee: somme(joursPrieres.map((p) => PRIERES.filter((n) => aLaMosquee(p.champs, n)).length)), sans: Math.max(0, jours * 5 - prieres.filter(Boolean).length) },
@@ -55,6 +57,8 @@ export function calculer(t: Toutes, debut: string, fin: string, aujourdhui: stri
     coran: lectures.length ? { repere: `${nomSourate(lectures.at(-1)!.sourate)}, verset ${lectures.at(-1)!.verset}`, rang: rang(lectures.at(-1)!.sourate, lectures.at(-1)!.verset), nombre: lectures.length } : null,
     /** Pages différentes confirmées comme lues. `null` : aucune. */
     pagesCoran: confirmees(pagesCoran(t), debut, fin).size || null,
+    /** Moments en famille ou en couple marqués comme réalisés. Un contact est déjà compté dans les échanges. */
+    moments: dedans(de<Suivi>(t, 'suivi')).filter((s) => s.champs.fait && moments.has(s.champs.evenementId)).length,
     echanges: dedans(de<Echange>(t, 'echange')).length,
     idees: de<Idee>(t, 'idee').filter((i) => { const j = jourDe(new Date(i.champs.creeLe)); return j >= debut && j <= fin; }).length,
   };

@@ -71,7 +71,7 @@ La couleur dit où l'on est. L'attribut `data-m` la pose sur une page, une carte
 | Famille | `#8a3f6b` | `#e3a3c6` | Vieux rose sur prune sombre dans les deux thèmes (`style/famille.css`), or discret, d'après la maquette du 24 décembre 2026 |
 | Projets | `#14607a` | `#83c6dd` | Bleu de nuit et or discret dans les deux thèmes (`style/projets.css`) : une carte par projet, avec sa prochaine étape, puis une page par projet |
 | Calendrier | `#83482d` | `#e0ae8d` | Le mois et le jour, côte à côte |
-| Bilans | `#3e4c93` | `#b1bcf5` | Une page de magazine, sans cartes |
+| Bilans | `#3e4c93` | `#b1bcf5` | Indigo de nuit et or discret dans les deux thèmes (`style/bilans.css`) : la période, un panneau par thème, puis les graphiques |
 
 - `--m` : textes, icônes et boutons actifs. `--m-doux` : fonds légers.
 - `--m-fond` et `--m-fond-2` : grands aplats, avec du texte blanc. `--m-eclat` : accents posés sur ces aplats.
