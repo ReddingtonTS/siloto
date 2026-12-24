@@ -28,20 +28,27 @@ jobs:
         run: |
           ORIGINE=http://localhost:$PORT SECRET_SESSION=secret-de-test-de-plus-de-32-caracteres CODE_INSTALLATION=installation-de-test nohup bash e2e/porte.sh > porte.log 2>&1 &
           for i in $(seq 90); do curl -fs "http://localhost:$PORT/api/etat" && exit 0; sleep 1; done; cat porte.log; exit 1
-      - name: Démarrer le téléphone simulé
+      - name: Préparer le téléphone simulé
+        timeout-minutes: 8
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-          (yes || true) | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null
-          echo no | avdmanager create avd -n telephone -k "$IMAGE" -d pixel_6
-          nohup emulator -avd telephone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > telephone.log 2>&1 &
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          timeout 400 adb wait-for-device
+          for d in cmdline-tools/latest/bin platform-tools emulator; do echo "$ANDROID_HOME/$d" >> "$GITHUB_PATH"; done
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          yes 2> /dev/null | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "$IMAGE" emulator platform-tools < /dev/null | grep -v '%'
+          avdmanager create avd -n telephone -k "$IMAGE" -d pixel_6 < /dev/null
+      - name: Démarrer le téléphone simulé
+        timeout-minutes: 6
+        run: |
+          ls -l /dev/kvm; emulator -list-avds
+          nohup emulator -avd telephone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > telephone.log 2>&1 < /dev/null &
+          for i in $(seq 150); do [ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null)" = 1 ] && echo "prêt après $i essais" && exit 0; sleep 2; done
+          tail -50 telephone.log; exit 1
       - run: node --import tsx e2e/android.ts
         env: { PHOTOS: photos, CODE_INSTALLATION: installation-de-test }
       - if: failure()
-        run: tail -50 porte.log telephone.log
+        run: for f in porte.log telephone.log; do echo "== $f"; tail -n 50 $f || true; done
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: photos, path: photos, retention-days: 3, if-no-files-found: ignore }
