@@ -177,6 +177,8 @@ adb('wait-for-device');
 await pret();
 await droits();
 console.log(`Android ${shell('getprop ro.build.version.release')}, WebView ${/versionName=(\S+)/.exec(shell('dumpsys package com.google.android.webview'))?.[1]}, SELinux ${shell('getenforce')}`);
+// L'émulateur s'arrête parfois en dessinant un écran chargé. Sans dessin, l'application vit normalement mais les photos sont vides.
+if (process.env.SANS_DESSIN) shell('setprop debug.hwui.drawing_enabled 0');
 essai(() => adb('uninstall', PAQUET));
 adb('install', '-r', APK);
 adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
