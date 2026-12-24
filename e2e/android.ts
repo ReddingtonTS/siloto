@@ -155,7 +155,7 @@ function chercher(aiguilles: Record<string, Buffer>) {
   return Object.entries(aiguilles).filter(([, b]) => tout.includes(b)).map(([n]) => n);
 }
 
-/** Deux moitiés, chacune sur un téléphone neuf : l'émulateur ne tient pas toujours le parcours entier. Sans PARTIE, tout s'enchaîne. */
+/** Trois parties, chacune sur un téléphone neuf : l'émulateur ne tient pas toujours le parcours entier. Sans PARTIE, tout s'enchaîne. */
 const PARTIE = process.env.PARTIE ?? '';
 const resultats: string[] = [];
 async function situation(nom: string, f: () => Promise<void>, partie = '') {
@@ -325,7 +325,7 @@ await situation('Déconnexion volontaire : mot de passe exigé, puis données re
   arreter();
   lancer();
   await accesDirect('Après reconnexion');
-}, '2');
+}, '3');
 
 await situation('Désinstallation, réinstallation : nouvelle authentification, appareil vide', async () => {
   adb('uninstall', PAQUET);
@@ -340,7 +340,7 @@ await situation('Désinstallation, réinstallation : nouvelle authentification, 
   await cliquer('Ouvrir Siloto');
   await voir('Bienvenue', 60);
   if ((await texte()).includes(PRENOM)) throw new Error('Des données sont restées.');
-}, '2');
+}, '3');
 
 prise!.close();
 console.log(`\n${resultats.join('\n')}`);

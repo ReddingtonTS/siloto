@@ -14,13 +14,13 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: { partie: [1, 2] }
+      matrix: { partie: [1, 2, 3], android: [35, 36] }
     env:
       PORT: 8792
       PORT_HTTPS: 8793
       APK: android/app/build/outputs/apk/debug/app-debug.apk
       ANDROID_AVD_HOME: /home/runner/avd
-      IMAGE: system-images;android-35;google_apis;x86_64
+      IMAGE: system-images;android-${{ matrix.android }};google_apis;x86_64
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
@@ -57,7 +57,7 @@ jobs:
       - run: node --import tsx e2e/android.ts
         env: { PARTIE: "${{ matrix.partie }}", PHOTOS: photos, CODE_INSTALLATION: installation-de-test }
       - if: failure()
-        run: pgrep -a qemu || echo absent; for f in porte.log tls.log telephone.log; do echo "== $f"; tail -n 50 $f || true; done
+        run: pgrep -a qemu || echo absent; free -m; sudo dmesg | tail -n 8; for f in porte.log tls.log telephone.log; do echo "== $f"; tail -n 50 $f || true; done
       - if: always()
         name: Photos, en texte
         run: for f in photos/*.png; do [ -f "$f" ] && echo "PHOTO $(basename "$f") $(base64 -w0 "$f")"; done; true
