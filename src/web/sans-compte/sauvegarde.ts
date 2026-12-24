@@ -85,6 +85,18 @@ export function reunirPages(ancienne: Champs, recente: Champs): Champs {
   const lue = recente.lue ?? ancienne.lue, creeLe = [ancienne.creeLe, recente.creeLe].map(String).sort()[0];
   return { ...recente, creeLe, ...(ancienne.parcourue || recente.parcourue ? { parcourue: true } : {}), ...(lue === undefined ? {} : { lue }) };
 }
+/** Une seule fiche par jour ou par période, avec le même identifiant sur tous les appareils : deux appareils peuvent l'avoir remplie chacun de leur côté. */
+const PAR_JOUR: TypeFiche[] = ['priere', 'mesure', 'jeune', 'rappelJeune', 'bilan'];
+/**
+ * Réunit deux fiches du même jour : ce qui n'a été noté que d'un côté est gardé. `null` est une réponse effacée, donc une saisie.
+ * Quand les deux diffèrent, la plus récente s'affiche et l'autre est rendue à part, pour être signalée.
+ */
+export function reunirJour(type: TypeFiche, ancienne: Champs, recente: Champs): { champs: Champs; ecartes: string[] } {
+  const champs = { ...ancienne, ...recente };
+  return verifierFiche(type, champs).ok ? { champs, ecartes: Object.keys(recente).filter((k) => k in ancienne && JSON.stringify(ancienne[k] ?? null) !== JSON.stringify(recente[k] ?? null)) } : { champs: recente, ecartes: Object.keys(ancienne) };
+}
+/** Ce qui porte un nom choisi par la personne, et qu'elle a pu créer sur chacun de ses appareils. */
+const NOMMES: TypeFiche[] = ['enveloppe', 'recurrent', 'coffre', 'velo', 'proche', 'projet'];
 const memes = (a: Champs, b: Champs) => { const c = Object.keys({ ...a, ...b }); return c.every((k) => a[k] === b[k]); };
 
 /** Ouvre une copie et contrôle ses fiches, sans rien écrire. */
@@ -144,7 +156,9 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
   let ajoutees = 0, remplacees = 0;
   /** Un appareil déjà utilisé garde son propre thème. */
   const neuf = !(await b.meta.get('nom'));
-  await b.transaction('rw', [b.fiches, b.meta, b.fichiers, b.ouvrages, b.livres, ...suivi(b)], async () => {
+  const cleNom = (f: { type: string; champs: Champs }) => `${f.type}:${String(f.champs.nom).trim().toLowerCase()}`, doubles = new Set<string>();
+  await b.transaction('rw', [b.fiches, b.meta, b.fichiers, b.ouvrages, b.livres, b.conflits, ...suivi(b)], async () => {
+    const noms = new Set((await b.fiches.where('type').anyOf(NOMMES).toArray()).filter((f) => !f.supprimeLe).map(cleNom));
     for (const f of contenu.data.fiches) {
       const ici = await b.fiches.get(f.id);
       const garder = !!ici && (ici.modifieLe ?? '') >= f.modifieLe;
@@ -156,7 +170,18 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
         await marquer(b, [f.id]);
         continue;
       }
+      if (ici && PAR_JOUR.includes(f.type) && ici.type === f.type && !ici.supprimeLe && !f.supprimeLe) {
+        const { champs, ecartes } = garder ? reunirJour(f.type, f.champs, ici.champs) : reunirJour(f.type, ici.champs, f.champs);
+        // Seule la version avec un compte sait montrer « À vérifier ».
+        if (b.synchro) for (const k of ecartes) await b.conflits.put({ id: `${f.id}:${k}`, ficheId: f.id, type: f.type, champ: k, valeurAppareil: ici.champs[k], valeurServeur: f.champs[k] });
+        if (memes(champs, ici.champs)) continue;
+        remplacees++;
+        await b.fiches.put({ ...ici, champs, modifieLe: garder ? ici.modifieLe! : f.modifieLe });
+        await marquer(b, [f.id]);
+        continue;
+      }
       if (garder) continue;
+      if (!ici && !f.supprimeLe && NOMMES.includes(f.type) && noms.has(cleNom(f))) doubles.add(String(f.champs.nom).trim());
       if (ici) remplacees++; else ajoutees++;
       await b.fiches.put({ ...f, versions: {}, rev: 0, purgee: false });
       await marquer(b, [f.id]);
@@ -169,7 +194,7 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
     if (!(await b.meta.get('nom'))) { await b.meta.put({ cle: 'nom', valeur: contenu.data.nom }); await marquer(b, [ID_NOM]); }
     await marquer(b, [...fichiers.map((f) => `fichier:${f.id}`), ...livresBiblio.map((l) => `livre:${l.id}`), ...ouvrages.map((o) => `ouvrage:${o.cle}`), ...carnets.map((c) => `carnet:${c.cle}`), ...inventaires.map((i) => `inventaire:${i.cle}`)]);
   });
-  return { ajoutees, remplacees, theme: neuf ? contenu.data.theme : undefined };
+  return { ajoutees, remplacees, ...(doubles.size ? { doubles: [...doubles] } : {}), theme: neuf ? contenu.data.theme : undefined };
 }
 
 /** Tableau lisible par Excel. `seulement` : ces champs, pour les fiches qui les ont tous. L'apostrophe empêche une saisie d'être prise pour une formule. */

@@ -1,3 +1,4 @@
+import { idJour } from '../src/partage/salat.ts';
 import 'fake-indexeddb/auto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -222,6 +223,32 @@ describe('synchronisation entre appareils', () => {
     await tel.ici((b) => reprendreCopie(b, copie, 'phrase de la copie'));
     await tel.synchro(); await pc.synchro();
     expect((await pc.fiche())!.champs.nom).toBe('Venu d’une copie');
+  });
+
+  it('réunit les copies de deux appareils remplis chacun de leur côté, sans perdre une prière ni une dépense', async () => {
+    const JOUR = idJour('2026-12-20'), D1 = '1b0f7a34-6a0c-4c50-9d3c-0d6f1d1f0a01', D2 = '2b0f7a34-6a0c-4c50-9d3c-0d6f1d1f0a02', B1 = '3b0f7a34-6a0c-4c50-9d3c-0d6f1d1f0a03', B2 = '4b0f7a34-6a0c-4c50-9d3c-0d6f1d1f0a04', creeLe = '2026-12-20T08:00:00.000Z';
+    const site = async (depense: string, budget: string, montantCentimes: number, prieres: object, le: string) => {
+      const b = new BaseLocale(`site-${n++}`, false);
+      await ecrire(b, 'mouvement', depense, 'modifier', { sens: 'depense', montantCentimes, jour: '2026-12-20', creeLe } as never, new Date(le));
+      await ecrire(b, 'enveloppe', budget, 'modifier', { nom: 'Courses', budgetCentimes: 30000, creeLe } as never, new Date(le));
+      await ecrire(b, 'priere', JOUR, 'modifier', { jour: '2026-12-20', ...prieres } as never, new Date(le));
+      return creerCopie(b, 'phrase de la copie');
+    };
+    const [a, z] = [await site(D1, B1, 1250, { fajr: 'faite', asr: 'faite', isha: 'faite' }, '2026-12-20T20:00:00Z'), await site(D2, B2, 990, { dhuhr: 'faite', asr: 'rattrapee', isha: null }, '2026-12-20T21:00:00Z')];
+    expect(await pc.ici((b) => reprendreCopie(b, a, 'phrase de la copie'))).toEqual({ ajoutees: 3, remplacees: 0 });
+    await pc.synchro(); await tel.synchro();
+    expect(await tel.ici((b) => reprendreCopie(b, z, 'phrase de la copie'))).toMatchObject({ ajoutees: 2, remplacees: 1, doubles: ['Courses'] });
+    await tel.synchro(); await pc.synchro();
+    for (const x of [pc, tel]) {
+      const f = await x.ici(async (b) => Object.fromEntries((await b.fiches.toArray()).map((y) => [y.id, y.champs])));
+      expect([f[D1]!.montantCentimes, f[D2]!.montantCentimes, Object.keys(f).length]).toEqual([1250, 990, 5]);
+      expect(f[JOUR]).toEqual({ jour: '2026-12-20', fajr: 'faite', dhuhr: 'faite', asr: 'rattrapee', isha: null });
+      expect('maghrib' in f[JOUR]!).toBe(false);
+    }
+    // Deux réponses différentes : la plus récente s'affiche, l'autre n'est pas perdue.
+    expect((await tel.conflits() as Conflit[]).map((c) => [c.champ, c.valeurAppareil, c.valeurServeur]).sort()).toEqual([['asr', 'faite', 'rattrapee'], ['isha', 'faite', null]]);
+    // Reprise une seconde fois, la même copie n'ajoute rien.
+    expect(await tel.ici((b) => reprendreCopie(b, z, 'phrase de la copie'))).toEqual({ ajoutees: 0, remplacees: 0 });
   });
 
   it('sépare les deux comptes', async () => {

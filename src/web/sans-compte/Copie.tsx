@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { TypeFiche } from '../../partage/types-fiches.ts';
 import { lireMeta, local } from '../base-locale.ts';
+import { lancerSynchro } from '../etat.ts';
 import { Icone } from '../icones.tsx';
 import { PROTEGEE } from '../mode.ts';
 import { choisirTheme, themeActuel } from '../theme.ts';
@@ -106,13 +107,14 @@ export function ReprendreCopie({ suite }: { suite?: () => void }) {
       const r = await reprendreCopie(local, texte, phrase);
       if (r.theme) choisirTheme(r.theme);
       f.reset();
-      setRetour(`Copie reprise : ${compte(r.ajoutees, 'élément ajouté', 'éléments ajoutés')}, ${compte(r.remplacees, 'mis à jour', 'mis à jour')}.`);
+      setRetour(`Copie reprise : ${compte(r.ajoutees, 'élément ajouté', 'éléments ajoutés')}, ${compte(r.remplacees, 'mis à jour', 'mis à jour')}.${r.doubles ? ` Ces noms existaient déjà et sont maintenant présents deux fois : ${r.doubles.join(', ')}. Gardez celui que vous voulez, puis supprimez l'autre.` : ''}`);
+      void lancerSynchro();
       suite?.();
     } catch (x) { setRetour(message(x)); } finally { setOccupe(false); }
   }
   return (
     <form className="carte" onSubmit={(e) => void envoi(e)}>
-      <p>Les éléments de la copie s'ajoutent à ceux de cet appareil. Si un élément existe des deux côtés, le plus récent est gardé.</p>
+      <p>Les éléments de la copie s'ajoutent à ceux de cet appareil. Si un élément existe des deux côtés, le plus récent est gardé.{PROTEGEE && ' Tout rejoint ensuite votre compte, donc vos autres appareils.'}</p>
       <label>Fichier de copie<input name="fichier" type="file" accept=".json,application/json" required /></label>
       <label>Phrase secrète de la copie<input name="phrase" type="password" required autoComplete="off" /></label>
       <div className="actions"><button className="bouton" disabled={occupe}>{occupe ? 'Lecture en cours' : 'Reprendre cette copie'}</button>

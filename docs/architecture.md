@@ -214,7 +214,7 @@ Essais : `tests/bibliotheque.test.ts` et `e2e/bibliotheque.spec.ts` utilisent de
 
 ## Version sans compte
 
-`src/web/sans-compte` remplace le serveur. Les fiches sont vérifiées par les mêmes schémas puis écrites dans IndexedDB, avec leur date de modification. Une copie est un fichier JSON chiffré (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). La reprise réunit les fiches et garde la plus récente, sauf pour les pages du Coran, réunies champ par champ (`docs/coran.md`).
+`src/web/sans-compte` remplace le serveur. Les fiches sont vérifiées par les mêmes schémas puis écrites dans IndexedDB, avec leur date de modification. Une copie est un fichier JSON chiffré (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). La reprise réunit les fiches et garde la plus récente, sauf pour les pages du Coran (`docs/coran.md`) et les fiches uniques par jour (prières, poids, jeûnes, bilans), réunies champ par champ : deux appareils ont pu les remplir chacun de leur côté. Dans la version protégée, deux valeurs différentes vont dans « À vérifier ». Un même nom de budget, d'échéance ou de projet créé sur deux appareils donne deux fiches, et l'écran le dit.
 
 Pour passer un jour à la version avec comptes, il faudra écrire la reprise d'une copie vers le serveur. Les identifiants et les schémas sont déjà communs.
 

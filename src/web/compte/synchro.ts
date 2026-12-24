@@ -21,7 +21,7 @@ export class SansCle extends Error {}
 export class VersionAncienne extends Error {}
 
 type Objet = { id: string; retire: true } | ({ id: string } & Version) | { id: typeof ID_NOM; nom: string } | Colis;
-const SANS_ARBITRAGE = /^(reglage|lectureOuvrage$|sessionRevision$)/;
+const SANS_ARBITRAGE = /^(reglage|lectureOuvrage$|sessionRevision$|versetMemo$|sourate$)/;
 const PAR_ENVOI = 100, OCTETS_PAR_ENVOI = 900_000;
 
 /** Tout ce que l'appareil avait déjà avant d'être relié au compte est à envoyer. Ensuite, chaque saisie se note elle-même. */
@@ -99,7 +99,7 @@ async function integrer(b: BaseLocale, recu: Objet, rev: number) {
   const base = s?.base && !('retire' in (s.base as object)) ? (s.base as Version) : undefined, ici = versionDe(f), { version, desaccords } = reunir(base, ici, la);
   await ecrire(version);
   const conflits: Conflit[] = desaccords.map((d) => ({ id: `${id}:${d.champ ?? ''}`, ficheId: id, type: la.type, champ: d.champ, valeurAppareil: d.ici, valeurServeur: d.la }));
-  // Un réglage ou une page ouverte n'est pas une saisie à arbitrer : le plus récent suffit.
+  // Un réglage, une page ouverte ou l'état d'un verset, confirmé à une date, n'est pas à arbitrer : le plus récent suffit.
   if (conflits.length && !SANS_ARBITRAGE.test(la.type)) await b.conflits.bulkPut(conflits);
   await suite(pareil(version.champs, la.champs) && version.supprimeLe === la.supprimeLe ? 0 : 1);
 }
