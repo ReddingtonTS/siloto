@@ -71,7 +71,7 @@ export async function saisir(type: TypeFiche, id: string, action: 'modifier' | '
   await (SANS_COMPTE ? ecrire : enregistrer)(local, type, id, action, champs);
   if (SANS_COMPTE && !PROTEGEE) return;
   clearTimeout(attente);
-  attente = setTimeout(() => void lancerSynchro(), 400);
+  attente = setTimeout(() => void lancerSynchro(), PROTEGEE ? 100 : 400);
 }
 
 /** Change une fiche d'après son contenu enregistré, et non d'après l'écran, qui peut avoir un instant de retard. `null` : rien à changer. */
@@ -98,11 +98,13 @@ export function useSynchroAutomatique(deconnecte: () => void, relier = () => {})
     // Une minute : assez vif entre deux appareils, et la base distante peut s'endormir dès que Siloto n'est plus affiché.
     const m = setInterval(lancer, PROTEGEE ? 20_000 : 60_000);
     addEventListener('online', lancer);
-    document.addEventListener('visibilitychange', lancer);
+    // En quittant l'écran aussi : ce qui vient d'être saisi ne doit pas attendre la prochaine ouverture.
+    const bascule = () => { if (PROTEGEE) void lancerSynchro(); else lancer(); };
+    document.addEventListener('visibilitychange', bascule);
     return () => {
       clearInterval(m);
       removeEventListener('online', lancer);
-      document.removeEventListener('visibilitychange', lancer);
+      document.removeEventListener('visibilitychange', bascule);
     };
   }, [deconnecte, relier]);
 }

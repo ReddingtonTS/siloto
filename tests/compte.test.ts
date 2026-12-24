@@ -251,6 +251,33 @@ describe('synchronisation entre appareils', () => {
     expect(await tel.ici((b) => reprendreCopie(b, z, 'phrase de la copie'))).toEqual({ ajoutees: 0, remplacees: 0 });
   });
 
+  it('ne perd aucune saisie, quels que soient l’ordre des envois et les coupures', async () => {
+    // Tirage reproductible : le même hasard à chaque passage.
+    let graine = Number(process.env.GRAINE ?? 7), cree = 0;
+    const hasard = () => (graine = (graine * 48271) % 2147483647) / 2147483647, trois = [tel, pc, await Appareil.neuf(c)], attendus = new Set<string>();
+    const noter = async (a: Appareil) => {
+      const id = `7d0f7a34-6a0c-4c50-9d3c-${String(++cree).padStart(12, '0')}`;
+      attendus.add(id);
+      await a.ecrire(id, { nom: `N ${cree}`, statut: 'actif', creeLe: '2026-12-24T08:00:00.000Z' }, '2026-12-24T08:00:00Z');
+    };
+    const agite = (a: Appareil, fond: number): Transport => ({ ...transport, echanger: async (d) => {
+      const autour = async () => { if (fond && hasard() < 0.5) { const x = trois.filter((y) => y !== a)[Math.floor(hasard() * 2)]!; await noter(x); await passer(x, fond - 1); } if (hasard() < 0.3) await noter(a); donnerCle(a.cle); };
+      await autour();
+      if (hasard() < 0.15) throw new Error('coupure');
+      const r = await transport.echanger(d);
+      if (hasard() < 0.15) throw new Error('coupure');
+      await autour();
+      return r;
+    } });
+    const passer = (a: Appareil, fond: number) => a.ici((b) => synchroniserCompte(b, agite(a, fond))).catch((e: Error) => { if (e.message !== 'coupure') throw e; });
+    for (let k = 0; k < 25; k++) { const a = trois[Math.floor(hasard() * 3)]!; await noter(a); await passer(a, 1); }
+    for (let k = 0; k < 2; k++) for (const a of trois) await a.synchro();
+    for (const a of trois) {
+      expect(new Set(await a.ici(async (b) => (await lireFiches(b, 'projet')).map((f) => f.id)))).toEqual(attendus);
+      expect(await a.conflits()).toEqual([]);
+    }
+  }, 60_000);
+
   it('sépare les deux comptes', async () => {
     await tel.ecrire(PROJET, { nom: 'À moi', statut: 'actif', creeLe: '2026-12-24T08:00:00.000Z' }, '2026-12-24T08:00:00Z');
     await tel.synchro();

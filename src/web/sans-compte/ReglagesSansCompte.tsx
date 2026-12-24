@@ -27,7 +27,7 @@ const TABLEAUX: [TypeFiche, string, string[]?][] = [['activite', 'Activités'], 
 
 /** Version protégée : qui peut ouvrir Siloto, en ligne et sur cet appareil. */
 function Protection({ surCodes }: { surCodes: (codes: string[]) => void }) {
-  const [erreur, setErreur] = useState('');
+  const [erreur, setErreur] = useState(''), attente = useEnAttente();
   return (
     <>
       <section className="section"><h2>Verrou de cet appareil</h2><div className="carte">
@@ -39,8 +39,9 @@ function Protection({ surCodes }: { surCodes: (codes: string[]) => void }) {
       <AccesCompte surCodes={surCodes} />
       <section className="section"><h2>Connexion de cet appareil</h2><div className="carte">
         <p>Se déconnecter ferme l'accès en ligne. Vos données restent dans votre compte et, chiffrées, sur cet appareil. Le mot de passe sera redemandé.</p>
+        {!!attente && <p className="discret">{attente > 1 ? `${attente} saisies ne sont pas encore parties. Elles restent sur cet appareil et partiront` : "Une saisie n'est pas encore partie. Elle reste sur cet appareil et partira"} à la prochaine connexion.</p>}
         {erreur && <p role="alert" className="alerte">{erreur}</p>}
-        <div className="actions"><button type="button" className="bouton" onClick={() => void envoyer('/deconnexion').then(allerConnexion, (e) => setErreur(messageErreur(e)))}>Se déconnecter</button></div>
+        <div className="actions"><button type="button" className="bouton" onClick={() => void Promise.race([lancerSynchro(), new Promise((r) => setTimeout(r, 5_000))]).then(() => envoyer('/deconnexion')).then(allerConnexion, (e) => setErreur(messageErreur(e)))}>Se déconnecter</button></div>
       </div></section>
     </>
   );

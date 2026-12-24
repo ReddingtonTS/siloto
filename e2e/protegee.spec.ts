@@ -297,7 +297,14 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
 
   await test.step('déconnexion volontaire : la clé gardée disparaît, même sans réseau', async () => {
     const { page } = pc;
+    // L'envoi échoue, puis la personne se déconnecte : la saisie attend ici et part à la connexion suivante.
+    await page.route('**/api/synchro', (r) => r.abort());
+    await noter(page, 'Pas encore parti');
+    await aller(page, 'Réglages');
+    await expect(page.getByText("Une saisie n'est pas encore partie")).toBeVisible();
     await page.getByRole('button', { name: 'Se déconnecter' }).click();
+    await expect(page).toHaveURL(/connexion/);
+    await page.unroute('**/api/synchro');
     await expect(page.getByRole('heading', { name: 'Connexion', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.cookie)).toBe('');
     await pc.contexte.setOffline(true);
@@ -322,7 +329,8 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await verrouille(tel.page);
     await deverrouiller(tel.page, NOUVEAU);
     await aller(tel.page, 'Projets');
-    await expect(tel.page.getByRole('article')).toHaveCount(4);
+    await expect(tel.page.getByRole('article')).toHaveCount(5);
+    await fiche(tel.page, 'Pas encore parti');
   });
 
   await test.step('navigateur entièrement fermé, puis rouvert : ni mot de passe ni connexion', async () => {
@@ -333,6 +341,8 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await entrer(p, NOUVEAU);
     await noter(p, 'Gardé après fermeture');
     await p.evaluate(() => navigator.serviceWorker.ready);
+    // Partie avant la fermeture : le téléphone la recevra. Fermé plus tôt, le navigateur l'enverrait à sa prochaine ouverture.
+    await synchronise(p);
     for (const sansReseau of [false, true]) {
       await c.close();
       c = await chromium.launchPersistentContext(dossier, options);
@@ -412,7 +422,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await verrouille(page);
     await deverrouiller(page, 'troisieme mot de passe');
     await aller(page, 'Projets');
-    await expect(page.getByRole('article')).toHaveCount(5);
+    await expect(page.getByRole('article')).toHaveCount(6);
   });
 
   await test.step('effacement d’un appareil : le compte garde tout, et le mot de passe le rend', async () => {
@@ -427,7 +437,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await page.getByRole('button', { name: 'Continuer' }).click();
     await expect(page.getByRole('heading', { name: /^Bon(jour|soir) Camille$/ })).toBeVisible();
     await noter(page, 'Après effacement');
-    await expect(page.getByRole('article')).toHaveCount(6);
+    await expect(page.getByRole('article')).toHaveCount(7);
     // L'ordinateur, resté ouvert, continue de recevoir après le changement de mot de passe.
     await aller(pc.page, 'Projets');
     await synchronise(page);
@@ -445,7 +455,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
   await test.step('rien de lisible ni aucun mot de passe n’est jamais parti', async () => {
     const tout = [...tel.envois, ...pc.envois, ...autre.envois];
     expect(tout.every((e) => /^\/api\/(motdepasse|connexion|secours|codes|synchro|trousseau|morceaux|appareils|deconnexion|second)/.test(e)), tout.join('\n').slice(0, 2000)).toBe(true);
-    expect(tout.join()).not.toMatch(/Camille|Sacha|étagères|hors ligne|Noté sur|Version d|fermeture|effacement|quatre mots|cinq autres|encore un autre|troisieme|mauvais mot|phrase de la copie/);
+    expect(tout.join()).not.toMatch(/Camille|Sacha|étagères|hors ligne|Noté sur|Pas encore|Version d|fermeture|effacement|quatre mots|cinq autres|encore un autre|troisieme|mauvais mot|phrase de la copie/);
     // Une simple lecture pourrait aussi porter une donnée : chaque adresse demandée est celle d'un fichier de Siloto ou de la connexion.
     const lues = [...tel.adresses, ...pc.adresses, ...autre.adresses], fichier = /^\/($|index\.html$|assets\/|connexion\/|coran\/|pdfjs\/|api\/|workbox-[\w-]+\.js$|(sw|theme|rappels-sw|verrou-sw|registerSW)\.js$|manifest\.webmanifest$|icone)/;
     expect(lues.filter((a) => { const u = new URL(a); return u.origin !== new URL(baseURL!).origin || !fichier.test(u.pathname) || /[^\w=&.-]/.test(u.search.slice(1)); })).toEqual([]);
