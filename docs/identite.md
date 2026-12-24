@@ -23,6 +23,7 @@ Les valeurs sont dans `src/web/style/jetons.css`. Aucun autre fichier ne devrait
 ## Accueil et navigation
 
 L'accueil porte trois choses, dans cet ordre : le jour, les prières, le programme. Aucun raccourci ni bloc ne s'y ajoute.
+Le nom Siloto et son dôme restent dans la barre latérale ; en haut de l'accueil, les dates partagent la première ligne avec le menu et la cloche.
 
 - Sapin profond et or dans les deux thèmes, un peu plus lumineux en clair : `--scene`, `--scene-2`, `--scene-bas`, `--or`, `--creme`, `--sauge`, `--liseret`.
 - Icônes en contour, trait de 1,6, toujours or, sans fond ni relief. Cartes translucides (`.verriere`), liseré discret.

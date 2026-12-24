@@ -27,10 +27,9 @@ export function Accueil({ nom }: { nom: string }) {
       <header className="ciel">
         <Paysage moment={momentDe(maintenant, reglage)} />
         <a className="rond nu bouton-menu" href="#/plus" aria-label="Menu"><Icone nom="tiroir" taille={28} /></a>
-        <div className="enseigne"><Logo taille={52} /><span>Siloto</span></div>
         <Notifications t={t} aujourdhui={aujourdhui} />
         <div className="dates">
-          <p className="date"><Icone nom="calendrier" taille={26} /><span>{dateDe(aujourdhui).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></p>
+          <p className="date"><Icone nom="calendrier" taille={26} /><span>{dateDe(aujourdhui).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(/ (?=\d)/g, '\u00a0')}</span></p>
           <p className="hegire"><Icone nom="lune" taille={20} /><span>{dateHegirienne(aujourdhui)} <span lang="ar">هـ</span></span></p>
         </div>
       </header>
