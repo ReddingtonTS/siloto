@@ -83,8 +83,13 @@ test('rubriques retirées : rien de perdu, aucun lien mort, le reste intact', as
     await aller(page, 'Planning');
     const venir = page.getByRole('region', { name: 'À venir' });
     await expect(venir).toContainText('Passeport');
-    await expect(venir.getByRole('link')).toHaveCount(0);
+    await venir.getByRole('button', { name: /Passeport/ }).click();
+    await expect(boite).toContainText('Échéance du document');
+    await expect(boite.getByRole('link')).toHaveCount(0);
+    await boite.getByRole('button', { name: 'Fermer' }).click();
     for (const t of ['Rouler plus', 'Régler le vélo']) await expect(page.getByRole('main')).not.toContainText(t);
+    await expect(page.getByRole('region', { name: 'Mes habitudes' })).toContainText('Marcher dix minutes');
+    await page.getByRole('link', { name: 'Voir toutes les habitudes' }).click();
     const marche = page.getByRole('article', { name: 'Marcher dix minutes' });
     await expect(marche).toContainText('2 fois sur 30 jours');
     await marche.getByRole('button', { name: /^Marcher/ }).click();
@@ -92,6 +97,7 @@ test('rubriques retirées : rien de perdu, aucun lien mort, le reste intact', as
     await boite.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await marche.getByRole('button', { name: 'Reprendre' }).click();
     await expect(marche).toContainText('2 fois sur 30 jours');
+    await page.getByRole('link', { name: 'Revenir au Planning' }).click();
     await photo(page, 'n2-planning');
     await page.getByRole('region', { name: 'Jour choisi' }).getByRole('button', { name: 'Ajouter' }).click();
     await expect(boite.getByLabel('Titre')).toBeVisible();

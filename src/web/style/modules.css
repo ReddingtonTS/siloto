@@ -15,7 +15,6 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 .mosaique .memorisee, .legende .memorisee { background: var(--m); color: var(--carte); box-shadow: none; } .mosaique .enCours, .legende .enCours { background: color-mix(in srgb, var(--ble) 48%, var(--carte)); color: var(--encre); box-shadow: none; } .mosaique .aRevoir, .legende .aRevoir { background: color-mix(in srgb, var(--argile) 34%, var(--carte)); color: var(--encre); box-shadow: none; }
 .sourates { gap: 8px; } .sourates > * { padding: 12px 14px; border-radius: 17px; } .sourates .arabe { font-size: 23px; line-height: 1.3; color: var(--m); flex: none !important; }
 .quiz { padding: 24px; } .religion form.carte { max-width: 680px; } .boites { display: inline-flex; gap: 3px; margin-right: 9px; vertical-align: middle; } .boites b { width: 12px; height: 6px; border-radius: 3px; background: var(--trait); } .boites .ok { background: var(--m); }
-.mois { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; } .mois > .discret { font-size: 13px; padding-bottom: 4px; } .mois button { min-height: 50px; padding: 0; border-radius: 14px; font-weight: 600; font-variant-numeric: tabular-nums; display: grid; place-content: center; justify-items: center; gap: 4px; transition: background .15s; } .mois button:hover:not(:disabled) { background: var(--m-doux); } .mois .autre { color: var(--discret); font-weight: 420; opacity: .72; } .mois [aria-current] { box-shadow: inset 0 0 0 2px var(--m); color: var(--m); } .mois [aria-pressed='true'] { background: var(--m); color: var(--carte); }
 
 .objectif-pages { display: grid; gap: 7px; } .objectif-pages p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
 #coran { scroll-margin-top: 70px; } #coran .carte { align-content: start; align-self: start; } .provenance { display: grid; gap: 10px; } .provenance + .provenance { padding-top: 14px; border-top: 1px solid var(--trait); } .provenance dt { font-size: 14px; color: var(--discret); } .provenance code { font: 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
@@ -37,10 +36,6 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 /* Habitudes, dans le planning */
 .cases { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; } .cases button { display: grid; justify-items: center; gap: 6px; padding: 8px 0; border-radius: 14px; font-size: 13px; font-weight: 580; color: var(--discret); text-transform: capitalize; } .cases button:hover { background: var(--m-doux); } .cases i { width: 34px; height: 34px; border-radius: 12px; display: grid; place-items: center; background: var(--creux); box-shadow: inset 0 0 0 1.5px var(--trait); transition: background .16s, transform .2s var(--elan); } .cases [aria-pressed='true'] { color: var(--m); } .cases [aria-pressed='true'] i { background: var(--m); color: var(--carte); box-shadow: none; transform: scale(1.05); }
 
-/* Calendrier */
-.points { display: flex; gap: 3px; height: 6px; } .points i { width: 6px; height: 6px; border-radius: 50%; background: var(--m); } [aria-pressed='true'] .points i { background: var(--carte); }
-.suite > li { padding: 9px 0; }
-
 /* Bilans : une page de magazine */
 .titre-periode h2 { font-size: clamp(26px, 5vw, 40px); font-weight: 720; letter-spacing: -.03em; } .rapport { display: grid; gap: 0 34px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); } .rapport section { padding: 20px 0 22px; border-top: 3px solid var(--m); } .rapport h3 { display: flex; align-items: center; gap: 9px; color: var(--m); margin-bottom: 10px; } .rapport dl > div { display: grid; grid-template-columns: minmax(92px, 1fr) 2fr; gap: 2px 14px; align-items: baseline; padding: 10px 0; } .rapport dl > div + div { border-top: 1px solid var(--trait); } .rapport dt { font-weight: 560; } .rapport .chiffre { font-size: 21px; line-height: 1.25; letter-spacing: -.02em; } .rapport .rien { color: var(--discret); } .rapport .discret { grid-column: 2; }
 
@@ -54,8 +49,7 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 
 @media (max-width: 420px) { .themes strong { font-size: 13.5px; } .themes strong, .themes small { padding: 0 1px; } .prieres .choix button { padding: 0 11px; } .rapport dl > div { grid-template-columns: 1fr; } .rapport .discret { grid-column: 1; } }
 @media (min-width: 720px) {
-  .lutrin { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); padding: 34px 38px; gap: 34px; } .agenda { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } .mois button { min-height: 62px; } .suite { display: grid; grid-template-columns: 1fr 1fr; column-gap: 34px; } .suite > li:nth-child(2) { border-top: 0 !important; }
+  .lutrin { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); padding: 34px 38px; gap: 34px; }
    .onglets { gap: 9px; } .apercu-theme { height: 116px; }
 }
-@media (min-width: 720px) and (max-width: 1000px) { .agenda { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 1100px) { .kanban { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); } }

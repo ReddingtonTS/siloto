@@ -1,0 +1,43 @@
+/* Planning, d'après la maquette du 24 décembre 2026. Le fond, l'en-tête, les panneaux et les boîtes sont ceux de sport.css (classe page-sport). */
+.page-planning [data-c] { --c: #cfdcae; } .page-planning [data-c='religion'] { --c: #f3bb45; } .page-planning [data-c='sport'] { --c: #8be59a; } .page-planning [data-c='famille'] { --c: #f0a8bd; } .page-planning [data-c='finances'] { --c: #b9a8f5; }
+.page-planning .titre-s p { font-size: 15px; } .page-planning .titre-s > div { flex: 1 1 120px; } .page-planning .panneau h2 { overflow-wrap: normal; }
+.haut-p, .bas-p { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.haut-p > .panneau { grid-template-rows: auto 1fr; }
+
+/* Le mois */
+.pas-p { display: flex; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--liseret); } .pas-p button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 99px; color: var(--or); }
+.page-planning .titre-s > .bouton { border-radius: 99px; padding: 0 16px; }
+.mois-p { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; align-content: space-between; text-align: center; font-variant-numeric: tabular-nums; } .mois-p > span { padding: 4px 0; font-size: 14px; font-weight: 600; color: var(--sauge); }
+.mois-p button { min-width: 0; min-height: 46px; padding: 0; display: grid; place-content: center; justify-items: center; gap: 3px; border-radius: 13px; font-size: 16.5px; font-weight: 560; } .mois-p button > span { display: flex; gap: 3px; height: 6px; } .mois-p i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+.mois-p [aria-current] { box-shadow: inset 0 0 0 1.5px var(--or); } .mois-p [aria-pressed='true'] { background: linear-gradient(#ffd27a, var(--or)); color: #17261c; } .mois-p [aria-pressed='true'] i { background: #17261c; }
+.hegire-p { font-size: 13.5px; color: var(--sauge); }
+
+/* Une ligne : la catégorie se lit dans le texte, la couleur ne fait que l'accompagner */
+.ligne-p { min-height: 68px; } .ligne-p .pastille-s { color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 34%, transparent); } .ligne-p > svg { color: var(--c); }
+.heure-p { flex: none; padding: 5px 11px; border-radius: 99px; font-size: 14.5px; font-weight: 640; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.jour-p { flex: none; width: 50px; min-height: 52px; display: grid; align-content: center; justify-items: center; border-radius: 14px; font-size: 12.5px; font-weight: 600; line-height: 1.2; color: var(--creme); background: linear-gradient(150deg, #5a4522, #3b331c); } .jour-p strong { font-size: 19px; line-height: 1.1; }
+.bas-p ul > li + li, .operations-p > li + li { border-top: 1px solid var(--trait); }
+
+/* À venir et habitudes : deux panneaux sur téléphone, un seul cadre dès que la place le permet */
+.avenir-p, .habitudes-p { border-radius: 24px; padding: 14px 16px; background: linear-gradient(165deg, color-mix(in srgb, var(--scene-2) 82%, transparent), color-mix(in srgb, var(--scene) 76%, transparent) 60%); box-shadow: inset 0 0 0 1.5px var(--liseret); }
+.avenir-p { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; } .tete-p { display: contents; } .tete-p h2 { grid-area: 1 / 1; } .tete-p small { display: none; } .avenir-p > .lien-p { grid-area: 1 / 2; } .avenir-p .filtres-p, .liste-p { grid-column: 1 / -1; }
+.filtres-p { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .page-planning .filtres-p .bouton { min-height: 44px; padding: 0 6px; gap: 6px; border-radius: 99px; font-size: 14px; } .filtres-p svg { width: 17px; } .page-planning .filtres-p [aria-pressed='true'] { background: linear-gradient(#ffd27a, var(--or)); color: #17261c; } .page-planning .filtres-p [aria-pressed='true'] svg { color: #17261c; }
+.lien-p { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 10px 0 16px; border-radius: 99px; color: var(--creme); font-size: 15px; font-weight: 600; text-decoration: none; box-shadow: inset 0 0 0 1px var(--liseret); } .lien-p svg { color: var(--or); }
+.habitudes-p { display: grid; gap: 10px; align-content: start; } .habitudes-p li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; } .habitudes-p label { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; font-weight: 560; overflow-wrap: anywhere; } .habitudes-p input { flex: none; } .page-planning .habitudes-p input:checked { background-color: var(--vert-s); border-color: var(--vert-s); } .fois-p { flex: none; font-weight: 640; font-variant-numeric: tabular-nums; }
+.operations-p > li { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 0; } .operations-p b { flex: none; font-variant-numeric: tabular-nums; }
+
+.detail-p { display: grid; gap: 12px; }
+
+/* Le bouton du retour à aujourd'hui passe avant les flèches, qui restent ainsi en place d'un mois à l'autre. */
+@media (max-width: 1299px) { .retour-p.ici { display: none; } .pas-p { order: 1; } .page-planning .titre-s > .retour-p { padding: 0 12px; } }
+@media (max-width: 759px) { .avenir-p .ligne-p, .page-planning > .panneau .ligne-p { gap: 10px; } .avenir-p .pastille-s, .page-planning > .panneau .pastille-s { width: 26px; background: none; box-shadow: none; } .avenir-p .heure-p, .page-planning > .panneau .heure-p { padding: 0; box-shadow: none; } }
+@media (hover: hover) { .mois-p button:not([aria-pressed='true']):hover, .pas-p button:hover, .lien-p:hover { background: rgb(190 205 130 / .14); } }
+@media (max-width: 380px) { .page-planning .habitudes .carte { padding-inline: 8px; } .page-planning .cases { gap: 2px; } .ligne-p { gap: 9px; } .ligne-p .pastille-s { width: 42px; } .heure-p { padding: 4px 8px; font-size: 13.5px; } .page-planning .filtres-p .bouton { font-size: 13px; } .filtres-p svg { display: none; } .avenir-p .pastille-s { display: none; } }
+@media (min-width: 760px) {
+  .haut-p { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .haut-p, .bas-p { gap: 16px; } .haut-p > .panneau { padding: 18px; }
+  .bas-p { grid-template-columns: minmax(0, 1fr) 268px; border-radius: 24px; padding: 18px; background: linear-gradient(165deg, color-mix(in srgb, var(--scene-2) 82%, transparent), color-mix(in srgb, var(--scene) 76%, transparent) 60%); box-shadow: inset 0 0 0 1.5px var(--liseret), 0 18px 34px -20px rgb(0 20 14 / .85); }
+  .avenir-p { display: contents; } .tete-p { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; } .tete-p small { display: inline; font-size: 15px; font-weight: 500; } .page-planning .bas-p h2 { font-size: 21px; }
+  .avenir-p .filtres-p { display: flex; flex-wrap: wrap; } .page-planning > .filtres-p { display: flex; } .page-planning .filtres-p .bouton { padding: 0 14px; font-size: 14.5px; }
+  .liste-p { grid-area: 2 / 1; } .avenir-p > .lien-p { grid-area: 3 / 1; } .habitudes-p { grid-area: 2 / 2 / 4 / 3; }
+}
+@media (min-width: 1100px) { .bas-p { grid-template-columns: minmax(0, 1fr) 320px; } .haut-p > .panneau { padding: 20px 24px; } .mois-p button { min-height: 48px; } }

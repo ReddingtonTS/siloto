@@ -76,6 +76,7 @@ Essais : `tests/compte.test.ts` utilise la vraie porte et une base D1 locale, av
 ## Modules qui réunissent les autres
 
 - `src/partage/agenda.ts` calcule les dates de tous les modules pour le calendrier et l'accueil, et écrit les fichiers `.ics`. Rien n'est recopié : une échéance reste dans son module.
+- `src/partage/planning.ts` range ces dates par catégorie et ajoute les rappels datés de Religion et de Famille. Les échéances d'un même jour y sont réunies à l'affichage seulement, versements et paiements à part ; un montant absent est signalé, jamais compté pour zéro. Un événement se modifie dans le Planning, tout le reste dans son module d'origine. Les événements quotidiens restent hors des listes à venir et se voient en touchant une date.
 - `src/partage/recherche.ts` dit ce qui se cherche pour chaque type. Un nouveau type y ajoute une ligne.
 - `src/partage/bilans.ts` compte ce qui a été noté. `null` veut dire que rien n'a été noté, et chaque chiffre partiel dit ce qui lui manque.
 - `src/web/formulaire.tsx` fabrique les formulaires simples à partir d'une liste de champs.
@@ -113,7 +114,7 @@ Objectifs, Idées, Documents, Noter vite, Vue d'ensemble et Corps n'ont plus de 
 
 | Fiches | Ce qu'elles deviennent |
 | --- | --- |
-| `habitude`, `pointage` | Toujours utilisées par l'accueil et les bilans. Elles se gèrent dans le Planning (`Habitudes.tsx`), s'il en existe au moins une |
+| `habitude`, `pointage` | Toujours utilisées par l'accueil et les bilans. Le Planning montre la semaine en cours ; elles se gèrent sur `#/calendrier/habitudes` (`Habitudes.tsx`) |
 | `objectif`, `avancee`, leurs `etape` | Archivés : ni planning, ni programme, ni recherche |
 | `idee` | Archivées. Seul leur nombre reste dans les bilans d'une période qui en contient |
 | `document` et `fichiers` | Archivés. L'échéance reste une date du planning et de la cloche, sans lien vers le document |

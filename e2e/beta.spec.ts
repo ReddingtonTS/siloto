@@ -59,7 +59,8 @@ test('famille, projets, calendrier et recherche', async ({ browser }) => {
     await boite(page).getByLabel('Rappel').selectOption({ label: 'Une heure avant' });
     await enregistrer(page);
     const choisi = region(page, 'Jour choisi');
-    await expect(choisi).toContainText('12 h 30, Moment en famille');
+    await expect(choisi).toContainText('Famille · Moment en famille');
+    await expect(choisi).toContainText('12 h 30');
     await expect(region(page, 'À venir')).toContainText('Anniversaire de Sacha');
     await expect(region(page, 'À venir')).toContainText('Arroser');
     await expect(region(page, 'À venir')).not.toContainText('Semer');
