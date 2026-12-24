@@ -15,6 +15,7 @@ jobs:
     env:
       PORT: 8792
       APK: android/app/build/outputs/apk/debug/app-debug.apk
+      ANDROID_AVD_HOME: /home/runner/avd
       IMAGE: system-images;android-35;google_apis;x86_64
     steps:
       - uses: actions/checkout@v4
@@ -37,13 +38,15 @@ jobs:
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           yes 2> /dev/null | sdkmanager --licenses > /dev/null || true
           sdkmanager --install "$IMAGE" emulator platform-tools < /dev/null | grep -v '%'
+          mkdir -p "$ANDROID_AVD_HOME"
           avdmanager create avd -n telephone -k "$IMAGE" -d pixel_6 < /dev/null
       - name: Démarrer le téléphone simulé
         timeout-minutes: 6
         run: |
           ls -l /dev/kvm; emulator -list-avds
           nohup emulator -avd telephone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > telephone.log 2>&1 < /dev/null &
-          for i in $(seq 150); do [ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null)" = 1 ] && echo "prêt après $i essais" && exit 0; sleep 2; done
+          e=$!
+          for i in $(seq 150); do kill -0 $e || break; [ "$(timeout 5 adb shell getprop sys.boot_completed 2> /dev/null)" = 1 ] && echo "prêt après $i essais" && exit 0; sleep 2; done
           tail -50 telephone.log; exit 1
       - run: node --import tsx e2e/android.ts
         env: { PHOTOS: photos, CODE_INSTALLATION: installation-de-test }
