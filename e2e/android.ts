@@ -177,8 +177,6 @@ adb('wait-for-device');
 await pret();
 await droits();
 console.log(`Android ${shell('getprop ro.build.version.release')}, WebView ${/versionName=(\S+)/.exec(shell('dumpsys package com.google.android.webview'))?.[1]}, SELinux ${shell('getenforce')}`);
-// L'émulateur s'arrête parfois en dessinant un écran chargé. Sans dessin, l'application vit normalement mais les photos sont vides.
-if (process.env.SANS_DESSIN) shell('setprop debug.hwui.drawing_enabled 0');
 essai(() => adb('uninstall', PAQUET));
 adb('install', '-r', APK);
 adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
@@ -324,7 +322,8 @@ await situation('Déconnexion volontaire : mot de passe exigé, puis données re
   await saisir('Mot de passe', MOT);
   await cliquer('Ouvrir Siloto');
   await voir('Accueil', 60);
-  arreter();
+  // Fermée net, à peine ouverte : la session toute neuve doit déjà être écrite.
+  shell(`am force-stop ${PAQUET}`);
   lancer();
   await accesDirect('Après reconnexion');
 }, '3');

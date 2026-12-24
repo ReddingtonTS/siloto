@@ -179,6 +179,9 @@ public final class Principale extends Activity {
         public void onPageStarted(WebView v, String url, Bitmap icone) { echec = false; }
 
         @Override
+        public void onPageFinished(WebView v, String url) { CookieManager.getInstance().flush(); }
+
+        @Override
         public void onReceivedError(WebView v, WebResourceRequest q, WebResourceError e) {
             if (q.isForMainFrame() && !echec) { echec = true; v.post(Principale.this::injoignable); }
         }
@@ -227,7 +230,11 @@ public final class Principale extends Activity {
         };
         try {
             switch (d.optString("action")) {
-                case "sceller": r.rendre(true, Coffre.sceller(d.getString("donnees"))); break;
+                case "sceller":
+                    // La clé est confiée juste après la connexion : la session s'écrit en même temps, avant toute fermeture.
+                    CookieManager.getInstance().flush();
+                    r.rendre(true, Coffre.sceller(d.getString("donnees")));
+                    break;
                 case "ouvrir": r.rendre(true, Coffre.ouvrir(d.getString("donnees"))); break;
                 case "oublier": Coffre.oublier(); r.rendre(true, null); break;
                 case "enregistrer": enregistrer(d.getString("nom"), d.getString("type"), r); break;
@@ -304,7 +311,7 @@ public final class Principale extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        // Sans cela, une session toute neuve pourrait se perdre si le téléphone s'éteint juste après.
+        // Android n'écrit les cookies que de temps en temps : la session prolongée ne doit pas se perdre à la fermeture.
         CookieManager.getInstance().flush();
     }
 
