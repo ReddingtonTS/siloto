@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { dateDe, jourDe } from '../../../partage/salat.ts';
 import { doublonDe, estVelo, veloCertain, velosPour } from '../../../partage/sport.ts';
 import type { Activite, Discipline, Velo } from '../../../partage/types-fiches.ts';
@@ -13,28 +13,68 @@ import { rendreFichier } from './fichiers.ts';
 export const PROPOSEES: Discipline[] = ['vtt', 'veloRoute', 'renforcement', 'football', 'autre'];
 export const NOMS_CHOIX: Record<Discipline, string> = { ...NOMS_SPORT, vtt: 'Vélo VTT', renforcement: 'Renforcement musculaire' };
 
-export function LigneActivite({ a, ouvrir }: { a: F<Activite>; ouvrir: Ouvrir }) {
-  const c = a.champs;
+/** Le menu d'une activité. Il se ferme au premier appui ailleurs, ou avec Échap. */
+function Actions({ nom, modifier, supprimer }: { nom: string; modifier: () => void; supprimer: () => void }) {
+  const [ouvert, setOuvert] = useState(false), boite = useRef<HTMLSpanElement>(null), bouton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!ouvert) return;
+    const ailleurs = (e: PointerEvent) => { if (!boite.current?.contains(e.target as Node)) setOuvert(false); };
+    const echap = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOuvert(false); bouton.current?.focus(); } };
+    document.addEventListener('pointerdown', ailleurs);
+    document.addEventListener('keydown', echap);
+    boite.current?.querySelector<HTMLButtonElement>('.menu-s button')?.focus();
+    return () => { document.removeEventListener('pointerdown', ailleurs); document.removeEventListener('keydown', echap); };
+  }, [ouvert]);
+  const faire = (f: () => void) => () => { setOuvert(false); f(); };
   return (
-    <li><button type="button" className="ligne-s" onClick={() => ouvrir({ quoi: 'activite', fiche: a })}>
-      <span className="pastille-s"><Icone nom={ICONES_SPORT[c.sport]} taille={24} /></span>
-      <span className="corps-s"><strong>{nomActivite(c)}</strong><small>{quand(c.jour)}{c.titre && c.sport !== 'autre' ? `, ${NOMS_SPORT[c.sport]}` : ''}</small></span>
-      <span className="mesure-s">{c.distanceM != null && <strong>{km(c.distanceM)}</strong>}{c.dureeS != null && (c.distanceM != null ? <small>{duree(c.dureeS)}</small> : <strong>{duree(c.dureeS)}</strong>)}{c.distanceM == null && c.dureeS == null && <small>Non renseigné</small>}</span>
-      <Icone nom="apres" taille={20} />
-    </button></li>
+    <span className="actions-ligne" ref={boite}>
+      <button ref={bouton} type="button" className="points-s" aria-label={`Actions pour ${nom}`} aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}><Icone nom="options" taille={22} /></button>
+      {ouvert && <span className="menu-s" role="group" aria-label={`Que faire de ${nom}`}><button type="button" onClick={faire(modifier)}><Icone nom="modifier" taille={20} />Modifier</button><button type="button" onClick={faire(supprimer)}><Icone nom="corbeille" taille={20} />Supprimer</button></span>}
+    </span>
   );
 }
 
-export function Historique({ d, ouvrir }: { d: Donnees; ouvrir: Ouvrir }) {
-  const [combien, setCombien] = useState(40), mois = new Map<string, F<Activite>[]>();
-  for (const a of d.activites.slice(0, combien)) { const m = a.champs.jour.slice(0, 7); mois.set(m, [...(mois.get(m) ?? []), a]); }
+/** `supprimer` ajoute le menu de l'activité au bout de la ligne. */
+export function LigneActivite({ a, ouvrir, supprimer }: { a: F<Activite>; ouvrir: Ouvrir; supprimer?: ((id: string) => void) | undefined }) {
+  const c = a.champs, nom = c.titre || (c.sport === 'vtt' ? 'Sortie VTT' : c.sport === 'veloRoute' ? 'Sortie route' : NOMS_SPORT[c.sport]), modifier = () => ouvrir({ quoi: 'activite', fiche: a });
   return (
-    <section className="section" aria-label="Toutes les activités">
-      <h2>Toutes les activités</h2>
-      {d.pret && !d.activites.length && <Vide>Vos activités apparaîtront ici.</Vide>}
-      {[...mois].map(([m, l]) => <section key={m} className="panneau"><h3>{dateDe(`${m}-01`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</h3><ul>{l.map((a) => <LigneActivite key={a.id} a={a} ouvrir={ouvrir} />)}</ul></section>)}
-      {d.activites.length > combien && <button type="button" className="bouton" onClick={() => setCombien(combien + 60)}>Voir plus</button>}
-    </section>
+    <li className="activite-s"><button type="button" className="ligne-s" onClick={modifier}>
+      <span className="pastille-s"><Icone nom={estVelo(c.sport) ? 'sport' : ICONES_SPORT[c.sport]} taille={24} /></span>
+      <span className="corps-s"><strong>{nom}</strong><small>{quand(c.jour)}{c.titre && c.sport !== 'autre' ? `, ${NOMS_SPORT[c.sport]}` : ''}</small></span>
+      <span className="mesure-s">{c.distanceM != null && <strong>{km(c.distanceM)}</strong>}{c.dureeS != null && (c.distanceM != null ? <small>{duree(c.dureeS)}</small> : <strong>{duree(c.dureeS)}</strong>)}{c.distanceM == null && c.dureeS == null && <small>Non renseigné</small>}</span>
+      {!supprimer && <Icone nom="apres" taille={20} />}
+    </button>{supprimer && <Actions nom={nom} modifier={modifier} supprimer={() => supprimer(a.id)} />}</li>
+  );
+}
+
+const FAMILLES = [['', 'Toutes'], ['velo', 'Vélo'], ['renforcement', 'Renforcement'], ['football', 'Football'], ['autre', 'Autre']] as const;
+const familleDe = (s: Discipline) => (estVelo(s) ? 'velo' : s === 'renforcement' || s === 'football' ? s : 'autre');
+const nomMois = (m: string) => dateDe(`${m}-01`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }).replace(/^./, (x) => x.toUpperCase());
+
+/** Toutes les activités, saisies ou importées. Les filtres ne changent que l'affichage. */
+export function Historique({ d, ouvrir, supprimer }: { d: Donnees; ouvrir: Ouvrir; supprimer: (id: string) => void }) {
+  const [combien, setCombien] = useState(40), [famille, setFamille] = useState(''), [periode, setPeriode] = useState('');
+  const connus = [...new Set(d.activites.map((a) => a.champs.jour.slice(0, 7)))].sort().reverse(), annees = [...new Set(connus.map((m) => m.slice(0, 4)))];
+  const l = d.activites.filter((a) => (!famille || familleDe(a.champs.sport) === famille) && a.champs.jour.startsWith(periode)), mois = new Map<string, F<Activite>[]>();
+  for (const a of l.slice(0, combien)) { const m = a.champs.jour.slice(0, 7); mois.set(m, [...(mois.get(m) ?? []), a]); }
+  // La période choisie reste proposée même si sa dernière activité vient d'être supprimée.
+  const options = periode.length === 7 && !connus.includes(periode) ? [periode, ...connus] : connus, ans = periode.length === 4 && !annees.includes(periode) ? [periode, ...annees] : annees;
+  return (
+    <>
+      <div className="filtres-s">
+        <div className="filtres" role="group" aria-label="Type d’activité">{FAMILLES.map(([k, n]) => <button key={k} type="button" className="bouton" aria-pressed={famille === k} onClick={() => { setFamille(k); setCombien(40); }}>{n}</button>)}</div>
+        <select aria-label="Période" value={periode} onChange={(e) => { setPeriode(e.target.value); setCombien(40); }}>
+          <option value="">Toutes les périodes</option>
+          <optgroup label="Par année">{ans.map((a) => <option key={a} value={a}>Année {a}</option>)}</optgroup>
+          <optgroup label="Par mois">{options.map((m) => <option key={m} value={m}>{nomMois(m)}</option>)}</optgroup>
+        </select>
+      </div>
+      <section className="section" aria-label="Liste des activités">
+        {d.pret && !l.length && <Vide>{d.activites.length ? 'Aucune activité ne correspond à ces filtres.' : 'Vos activités apparaîtront ici.'}</Vide>}
+        {[...mois].map(([m, x]) => <section key={m} className="panneau"><h2>{nomMois(m)}</h2><ul>{x.map((a) => <LigneActivite key={a.id} a={a} ouvrir={ouvrir} supprimer={supprimer} />)}</ul></section>)}
+        {l.length > combien && <button type="button" className="bouton" onClick={() => setCombien(combien + 60)}>Voir plus</button>}
+      </section>
+    </>
   );
 }
 

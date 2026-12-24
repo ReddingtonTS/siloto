@@ -247,7 +247,7 @@ test('salat et sport, hors ligne', async ({ browser }) => {
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     const foot = page.getByRole('region', { name: 'Activités récentes' }).getByRole('listitem').filter({ hasText: 'Football' });
     await expect(foot).toContainText('Non renseigné');
-    await foot.getByRole('button').click();
+    await foot.getByRole('button', { name: /^Football/ }).click();
     await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
     await expect(foot).toHaveCount(0);
     await page.getByRole('button', { name: 'Annuler' }).click();

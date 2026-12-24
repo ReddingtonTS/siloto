@@ -68,6 +68,7 @@ test('vélos, sorties, import, entretiens, sauvegarde et hors ligne', async ({ b
     await expect(velo(page, 'Vélo bleu')).toContainText('1 040 km');
     await expect(velo(page, 'Vélo vert')).toContainText('400,5 km');
     await seance(page, 'renforcement', { Minutes: '45' });
+    await page.clock.setFixedTime(new Date(MAINTENANT.getTime() + 60_000));
     await seance(page, 'autre', { 'Nom de l’activité': 'Natation', Minutes: '30' });
     await expect(region(page, 'Activités récentes')).toContainText('Natation');
   });
@@ -138,18 +139,18 @@ test('vélos, sorties, import, entretiens, sauvegarde et hors ligne', async ({ b
 
   await test.step('essais 10 et 11 : corriger ou supprimer une ancienne sortie recalcule tout', async () => {
     await page.goto('./#/sport/activites');
-    const ligne = region(page, 'Toutes les activités').getByRole('button', { name: /Sortie de mai/ });
+    const ligne = region(page, 'Liste des activités').getByRole('button', { name: /^Sortie de mai/ });
     await ligne.click();
     await boite(page).getByLabel('Distance (km)').fill('25');
     await enregistrer(page);
-    await rubrique(page, 'Mes vélos');
+    await page.goto('./#/sport/velos');
     await expect(velo(page, 'Vélo bleu')).toContainText('1 065 km');
     await page.goto('./#/sport/activites');
     await ligne.click();
     await expect(boite(page).getByLabel('Date')).toHaveValue('2025-05-10');
     await bouton(page, 'Supprimer').click();
     await expect(ligne).toHaveCount(0);
-    await rubrique(page, 'Mes vélos');
+    await page.goto('./#/sport/velos');
     await expect(velo(page, 'Vélo bleu')).toContainText('1 040 km');
     await rubrique(page, 'Mes statistiques');
     await bouton(page, 'Année précédente').click();
@@ -242,7 +243,7 @@ test('vélos, sorties, import, entretiens, sauvegarde et hors ligne', async ({ b
     await expect(velo(p, 'Vélo vert')).toContainText('Entretien dans 70 km');
     await expect(velo(p, 'Vélo bleu')).toContainText('1 050 km');
     await p.goto('./#/sport/activites');
-    await region(p, 'Toutes les activités').getByRole('button', { name: /Ancienne sortie/ }).click();
+    await region(p, 'Liste des activités').getByRole('button', { name: /^Ancienne sortie/ }).click();
     const rendu = p.waitForEvent('download');
     await bouton(p, 'Récupérer ce fichier').click();
     expect(readFileSync(await (await rendu).path()).equals(ancien.buffer)).toBe(true);
@@ -309,6 +310,80 @@ test('poids : chaque pesée compte, aucune n’est additionnée', async ({ brows
   expect(problemes).toEqual([]);
 });
 
+test('accueil Sport et historique séparé : trois activités, filtres, correction, suppression et recalcul', async ({ browser }) => {
+  const { page, problemes } = await commencer(browser);
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.clock.setFixedTime(MAINTENANT);
+  const a = (n: number, sport: string, jour: string, distanceM: number | null, dureeS: number, x = {}): [string, string, object] => [id(n), 'activite', { sport, jour, distanceM, dureeS, veloId: sport === 'vtt' ? id(1) : sport === 'veloRoute' ? id(2) : null, creeLe, ...x }];
+  await deposer(page, [
+    [id(1), 'velo', { nom: 'VTT', genre: 'vtt', departM: 180_000, creeLe }], [id(2), 'velo', { nom: 'Route', genre: 'veloRoute', departM: 460_000, creeLe }], [id(3), 'planEntretien', { veloId: id(1), nom: 'Chaîne', intervalleM: 300_000, creeLe }],
+    a(10, 'vtt', '2026-12-22', 16_400, 3_960, { empreinte: 'ab'.repeat(32), fichierNom: 'sortie.gpx' }), a(11, 'renforcement', '2026-12-19', null, 2_700), a(12, 'football', '2026-12-15', null, 4_800), a(13, 'vtt', '2026-12-10', 52_000, 9_000), a(14, 'veloRoute', '2026-11-23', 28_600, 6_000), a(15, 'autre', '2025-07-04', null, 1_800, { titre: 'Natation' }),
+  ]);
+  await aller(page, 'Sport');
+  const recentes = region(page, 'Activités récentes'), liste = region(page, 'Liste des activités').getByRole('listitem'), stats = region(page, 'Statistiques du mois');
+
+  await test.step('l’accueil garde ses blocs, dans leur ordre, et trois activités', async () => {
+    await expect(recentes.getByRole('listitem')).toHaveCount(3);
+    const blocs = await page.getByRole('main').evaluate((m) => [...m.querySelectorAll('.cartes-s > *, .accueil-s > *')].map((e) => e.getAttribute('aria-label')));
+    expect(blocs).toEqual(['Vélo', 'Renforcement', 'Mon poids', 'Mes vélos', 'Activités récentes', 'Évolution du poids', 'Statistiques du mois']);
+    await expect(velo(page, 'VTT')).toContainText('248,4 km');
+    await expect(velo(page, 'VTT')).toContainText('Entretien dans 51,6 km');
+  });
+  await test.step('« Voir tout » ouvre une page à part, avec tout, manuel ou importé', async () => {
+    await recentes.getByRole('link', { name: 'Voir tout' }).click();
+    await expect(page.getByRole('heading', { name: 'Historique des activités', level: 1 })).toBeVisible();
+    await expect(region(page, 'Rubriques de Sport')).toHaveCount(0);
+    await expect(liste).toHaveCount(6);
+  });
+  await test.step('filtrer par type et par période', async () => {
+    const periode = page.getByLabel('Période', { exact: true });
+    for (const [n, combien] of [['Vélo', 3], ['Renforcement', 1], ['Football', 1], ['Autre', 1]] as const) { await bouton(page, n).click(); await expect(liste).toHaveCount(combien); }
+    await bouton(page, 'Vélo').click();
+    await periode.selectOption('2026-12');
+    await expect(liste).toHaveCount(2);
+    await bouton(page, 'Autre').click();
+    await expect(page.getByText('Aucune activité ne correspond à ces filtres.')).toBeVisible();
+    await periode.selectOption('2025');
+    await expect(liste).toHaveCount(1);
+    await bouton(page, 'Toutes').click();
+    await periode.selectOption('');
+    await expect(liste).toHaveCount(6);
+  });
+  await test.step('modifier par le menu recalcule vélo, échéance et statistiques', async () => {
+    await liste.nth(3).getByRole('button', { name: 'Actions pour Sortie VTT' }).click();
+    await page.keyboard.press('Escape');
+    await expect(bouton(page, 'Modifier')).toHaveCount(0);
+    await liste.nth(3).getByRole('button', { name: 'Actions pour Sortie VTT' }).click();
+    await photo(page, 'sport-menu');
+    await bouton(page, 'Modifier').click();
+    await boite(page).getByLabel('Distance (km)').fill('60');
+    await enregistrer(page);
+    await expect(liste.nth(3)).toContainText('60 km');
+    await page.getByRole('link', { name: 'Revenir à Sport' }).click();
+    await expect(velo(page, 'VTT')).toContainText('256,4 km');
+    await expect(velo(page, 'VTT')).toContainText('Entretien dans 43,6 km');
+    await expect(stats).toContainText('76,4 km');
+  });
+  await test.step('supprimer recalcule aussi, et « Annuler » remet tout', async () => {
+    await recentes.getByRole('link', { name: 'Voir tout' }).click();
+    await liste.first().getByRole('button', { name: 'Actions pour Sortie VTT' }).click();
+    await bouton(page, 'Supprimer').click();
+    await expect(liste).toHaveCount(5);
+    await page.getByRole('link', { name: 'Revenir à Sport' }).click();
+    await expect(velo(page, 'VTT')).toContainText('240 km');
+    await expect(velo(page, 'VTT')).toContainText('Entretien dans 60 km');
+    await expect(velo(page, 'Route')).toContainText('488,6 km');
+    await expect(stats).toContainText('60 km');
+    await expect(recentes.getByRole('listitem')).toHaveCount(3);
+    await recentes.getByRole('button', { name: 'Actions pour Renforcement' }).click();
+    await bouton(page, 'Supprimer').click();
+    await expect(recentes).not.toContainText('Renforcement');
+    await bouton(page, 'Annuler').click();
+    await expect(recentes).toContainText('Renforcement');
+  });
+  expect(problemes).toEqual([]);
+});
+
 const FICHES: [string, string, object][] = [
   [id(1), 'velo', { nom: 'Vélo vert au nom plutôt long', genre: 'vtt', departM: 12_345_600, creeLe }], [id(2), 'velo', { nom: 'Vélo bleu', creeLe }],
   [id(4), 'planEntretien', { veloId: id(1), nom: 'Révision générale', intervalleM: 500_000, creeLe }],
@@ -325,18 +400,19 @@ for (const [nom, width, height] of [['telephone-320', 320, 640], ['telephone-390
     await deposer(page, FICHES);
     for (const a of ['sport', 'sport/activites', 'sport/velos', `sport/velos/${id(1)}`, 'sport/poids', 'sport/statistiques', 'sport/ajouter']) {
       await page.goto(`./#/${a}`);
-      await expect(page.getByRole('heading', { name: 'Sport', level: 1 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: a === 'sport/activites' ? 'Historique des activités' : 'Sport', level: 1 })).toBeVisible();
       if (a === 'sport/ajouter') await boite(page).getByLabel('Type d’activité').selectOption('vtt');
       if (a === 'sport') await expect(region(page, 'Mon poids')).toContainText('7 kg perdus');
       const souci = await page.evaluate(() => {
         const vus = [...document.querySelectorAll<HTMLElement>('.page-sport button, .page-sport a, .page-sport select, .page-sport input:not([type=checkbox])')].filter((e) => e.getClientRects().length);
         return {
           deborde: document.documentElement.scrollWidth > innerWidth,
+          brises: [...document.querySelectorAll<HTMLElement>('.page-sport :is(h1, .titre-s h2, .bouton, .onglets-s span)')].filter((e) => { const t = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), r = document.createRange(); for (let n; (n = t.nextNode());) for (const m of n.textContent!.matchAll(/\S+/g)) { r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) return true; } return false; }).map((e) => e.textContent),
           coupes: [...document.querySelectorAll<HTMLElement>('.page-sport :is(h2, strong, small, p, span, b, dd, button, a)')].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
           petits: vus.filter((e) => { const r = e.getBoundingClientRect(); return r.height < 40 || r.width < 40; }).map((e) => `${e.textContent || e.getAttribute('aria-label')} ${Math.round(e.getBoundingClientRect().height)}`),
         };
       });
-      expect(souci, `${a} ${nom}`).toEqual({ deborde: false, coupes: [], petits: [] });
+      expect(souci, `${a} ${nom}`).toEqual({ deborde: false, brises: [], coupes: [], petits: [] });
       await photo(page, `${a.replaceAll('/', '-').slice(0, 22)}-${nom}`);
     }
     expect(problemes).toEqual([]);

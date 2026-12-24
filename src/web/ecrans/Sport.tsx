@@ -32,7 +32,17 @@ function Carte({ nom, icone, valeur, notes, vers }: { nom: string; icone: NomIco
   return <a className="carte-s" href={vers} aria-label={nom}><Icone nom={icone} taille={38} /><span><span>{nom}</span><strong className="valeur-s">{valeur}</strong><small>{notes}</small></span><Icone nom="apres" taille={20} /></a>;
 }
 
-function VueEnsemble({ d, ouvrir }: { d: Donnees; ouvrir: Ouvrir }) {
+function Ajouts({ ouvrir, importer }: { ouvrir: Ouvrir; importer: () => void }) {
+  return (
+    <div className="actions-s">
+      <button type="button" className="bouton principal" onClick={() => ouvrir({ quoi: 'activite' })}><Icone nom="plus" />Ajouter une séance</button>
+      <button type="button" className="bouton" onClick={importer}><Icone nom="importer" />Importer GPX ou FIT</button>
+    </div>
+  );
+}
+
+/** L'accueil de Sport, d'après la maquette validée : ces blocs, dans cet ordre. L'ensemble des activités est sur sa propre page. */
+function VueEnsemble({ d, ouvrir, importer, supprimer }: { d: Donnees; ouvrir: Ouvrir; importer: () => void; supprimer: (id: string) => void }) {
   const mois = jourDe(new Date()).slice(0, 7), { velo, renforcement } = statistiques(d.activites, `${mois}-01`, `${mois}-31`);
   return (
     <>
@@ -41,11 +51,12 @@ function VueEnsemble({ d, ouvrir }: { d: Donnees; ouvrir: Ouvrir }) {
         <Carte nom="Renforcement" icone="renforcement" vers="#/sport/statistiques" valeur={renforcement.nombre ? pluriel(renforcement.nombre, 'séance') : 'Rien de noté'} notes={renforcement.dureeS !== null ? `${duree(renforcement.dureeS)} ce mois${renforcement.sansDuree ? `, dont ${renforcement.sansDuree} sans durée` : ''}` : 'Ce mois-ci'} />
         <CartePoids d={d} ouvrir={ouvrir} />
       </div>
-      <div className="colonnes moities">
+      <div className="colonnes moities accueil-s">
         <ListeVelos d={d} ouvrir={ouvrir} />
         <section className="panneau" aria-label="Activités récentes">
-          <div className="titre-s"><Icone nom="heure" taille={26} /><h2>Activités récentes</h2>{d.activites.length > 0 && <a className="lien-suite" href="#/sport/activites">Voir tout<Icone nom="apres" taille={18} /></a>}</div>
-          {d.pret && !d.activites.length ? <Vide>Vos activités apparaîtront ici.</Vide> : <ul>{d.activites.slice(0, 4).map((a) => <LigneActivite key={a.id} a={a} ouvrir={ouvrir} />)}</ul>}
+          <div className="titre-s"><Icone nom="heure" taille={26} /><h2>Activités récentes</h2>{d.activites.length > 0 && <a className="lien-suite tout-s" href="#/sport/activites">Voir tout<Icone nom="apres" taille={18} /></a>}</div>
+          {d.pret && !d.activites.length ? <Vide>Vos activités apparaîtront ici.</Vide> : <ul>{d.activites.slice(0, 3).map((a) => <LigneActivite key={a.id} a={a} ouvrir={ouvrir} supprimer={supprimer} />)}</ul>}
+          <Ajouts ouvrir={ouvrir} importer={importer} />
         </section>
         <EvolutionPoids mesures={d.mesures} pret={d.pret} detail />
         <MoisSport d={d} />
@@ -61,25 +72,22 @@ export function Sport({ adresse }: { adresse: string }) {
   const ouvrir = (o: Ouvert) => { setMessage(''); setOuvert(o); };
   const supprimer = (type: 'activite' | 'velo' | 'entretien' | 'planEntretien', texte: string) => (id: string) => { fermer(); void effacement.effacer(type, id, texte); };
   const choisirFichiers = () => fichier.current?.click();
-  const page = partie === 'activites' ? '' : partie;
+  const page = partie === 'ajouter' ? '' : partie, supprimerActivite = supprimer('activite', 'Activité supprimée');
   return (
     <main className="page page-sport">
-      <header className="entete-s">
+      {page === 'activites' ? <header className="entete-h"><a href="#/sport" aria-label="Revenir à Sport"><Icone nom="avant" taille={26} /></a><h1>Historique des activités</h1></header> : <><header className="entete-s">
         <Paysage moment={momentDe(maintenant, reglage)} />
-        <div className="nom-s"><span className="rond-s"><Icone nom="sport" taille={30} /></span><h1>Sport</h1></div>
+        <div className="nom-s"><span className="rond-s"><Icone nom="sport" taille={30} /></span><h1>Sport</h1>{page === '' && <span className="vue-s">Vue d’ensemble</span>}</div>
         {t && <Notifications t={t} aujourdhui={jourDe(maintenant)} />}
-        <p>Mes activités, mes vélos, mon poids et ma progression.</p>
+        <p>Suivre mes activités, mes vélos, mon poids et ma progression.</p>
       </header>
-      <section className="onglets-s" aria-label="Rubriques de Sport">{PARTIES.map(([p, nom, icone]) => <a key={p} href={`#/sport${p ? `/${p}` : ''}`} aria-current={page === p || (p === '' && page === 'ajouter') ? 'page' : undefined}><Icone nom={icone} taille={24} /><span>{nom}</span></a>)}</section>
+      <section className="onglets-s" aria-label="Rubriques de Sport">{PARTIES.map(([p, nom, icone]) => <a key={p} href={`#/sport${p ? `/${p}` : ''}`} aria-current={page === p ? 'page' : undefined}><Icone nom={icone} taille={24} /><span>{nom}</span></a>)}</section></>}
       <input ref={fichier} type="file" multiple accept=".gpx,.fit,application/gpx+xml,application/octet-stream" aria-label="Fichiers GPX ou FIT" hidden onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; if (l.length) ouvrir({ quoi: 'import', fichiers: l }); }} />
-      {page !== 'poids' && page !== 'statistiques' && <div className="actions-s">
-        <button type="button" className="bouton principal" onClick={() => ouvrir({ quoi: 'activite' })}><Icone nom="plus" />Ajouter une séance</button>
-        <button type="button" className="bouton" onClick={choisirFichiers}><Icone nom="importer" />Importer GPX ou FIT</button>
-      </div>}
+      {page === 'velos' && <Ajouts ouvrir={ouvrir} importer={choisirFichiers} />}
       {message && <p role="status" className="message-s"><Icone nom="valide" />{message}</p>}
-      {partie === 'activites' ? <Historique d={d} ouvrir={ouvrir} /> : page === 'velos' ? (detail ? <FicheVelo key={detail} id={detail} d={d} ouvrir={ouvrir} /> : <ListeVelos d={d} ouvrir={ouvrir} />) : page === 'poids' ? <PagePoids d={d} ouvrir={ouvrir} /> : page === 'statistiques' ? <PageStatistiques d={d} /> : <VueEnsemble d={d} ouvrir={ouvrir} />}
+      {page === 'activites' ? <Historique d={d} ouvrir={ouvrir} supprimer={supprimerActivite} /> : page === 'velos' ? (detail ? <FicheVelo key={detail} id={detail} d={d} ouvrir={ouvrir} /> : <ListeVelos d={d} ouvrir={ouvrir} />) : page === 'poids' ? <PagePoids d={d} ouvrir={ouvrir} /> : page === 'statistiques' ? <PageStatistiques d={d} /> : <VueEnsemble d={d} ouvrir={ouvrir} importer={choisirFichiers} supprimer={supprimerActivite} />}
 
-      {ouvert?.quoi === 'activite' && (ouvert.fiche || d.pret) && <SaisieActivite fiche={ouvert.fiche} d={d} fermer={fermer} importer={choisirFichiers} supprimer={supprimer('activite', 'Activité supprimée')} />}
+      {ouvert?.quoi === 'activite' && (ouvert.fiche || d.pret) && <SaisieActivite fiche={ouvert.fiche} d={d} fermer={fermer} importer={choisirFichiers} supprimer={supprimerActivite} />}
       {ouvert?.quoi === 'import' && <Import fichiers={ouvert.fichiers} d={d} fermer={fermer} fini={(m) => { fermer(); setMessage(m); }} />}
       {ouvert?.quoi === 'velo' && <SaisieVelo fiche={ouvert.fiche} fermer={fermer} supprimer={supprimer('velo', 'Vélo supprimé')} />}
       {ouvert?.quoi === 'plan' && <SaisiePlan velo={ouvert.velo} fiche={ouvert.fiche} d={d} fermer={fermer} supprimer={supprimer('planEntretien', 'Entretien retiré du suivi')} />}
