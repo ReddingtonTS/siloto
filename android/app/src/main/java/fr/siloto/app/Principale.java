@@ -115,14 +115,13 @@ public final class Principale extends Activity {
         setContentView(l);
     }
 
-    /** « https://exemple.fr/page » devient « https://exemple.fr ». Rien d'autre que https, sauf l'ordinateur local dans la version de test. */
+    /** « https://exemple.fr/page » devient « https://exemple.fr ». Rien d'autre que https. */
     static String origineDe(String t) {
         Uri u = Uri.parse(t.contains("://") ? t : "https://" + t);
         String h = u.getHost();
         if (h == null || h.isEmpty() || u.getUserInfo() != null) return null;
-        boolean essai = BuildConfig.DEBUG && "http".equals(u.getScheme()) && "localhost".equals(h);
-        if (!"https".equals(u.getScheme()) && !essai) return null;
-        return u.getScheme() + "://" + h.toLowerCase(java.util.Locale.ROOT) + (u.getPort() == -1 ? "" : ":" + u.getPort());
+        if (!"https".equalsIgnoreCase(u.getScheme())) return null;
+        return "https://" + h.toLowerCase(java.util.Locale.ROOT) + (u.getPort() == -1 ? "" : ":" + u.getPort());
     }
 
     private boolean chezSiloto(Uri u) { return origine.equals(origineDe(u.toString())); }

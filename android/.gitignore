@@ -3,3 +3,5 @@ build/
 local.properties
 *.jks
 *.keystore
+# Certificat d'essai, voir e2e/android-certificat.sh
+app/src/debug/

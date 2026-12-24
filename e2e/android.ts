@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { setTimeout as attendreMs } from 'node:timers/promises';
 import { LIGNE_CONFIANCE } from '../src/web/verrou/chiffrement.ts';
 
-const PAQUET = 'fr.siloto.app', APK = process.env.APK!, PORT = process.env.PORT ?? '8792', PHOTOS = process.env.PHOTOS, LIEN = '9223', CODE = '1234';
+const PAQUET = 'fr.siloto.app', APK = process.env.APK!, PORT = process.env.PORT_HTTPS ?? '8793', PHOTOS = process.env.PHOTOS, LIEN = '9223', CODE = '1234';
 const MOT = 'quatre mots sans lien', TEMOIN = 'Etageres du salon', HORS_LIGNE = 'Note prise sans reseau', PRENOM = 'Camille';
 
 const brut = (...a: string[]) => execFileSync('adb', a, { maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -166,7 +166,7 @@ let cle = Buffer.alloc(0);
 await situation('Première connexion, adresse et mot de passe saisis une fois', async () => {
   lancer();
   await toucherAndroid(/^https:\/\/…$/);
-  shell(`input text http://localhost:${PORT}`);
+  shell(`input text https://localhost:${PORT}`);
   photo('adresse');
   shell('input keyevent 111');
   await toucherAndroid(/^Continuer$/);
@@ -317,7 +317,7 @@ await situation('Désinstallation, réinstallation : nouvelle authentification, 
   adb('install', APK);
   lancer();
   await toucherAndroid(/^https:\/\/…$/);
-  shell(`input text http://localhost:${PORT}`);
+  shell(`input text https://localhost:${PORT}`);
   shell('input keyevent 111');
   await toucherAndroid(/^Continuer$/);
   await brancher();

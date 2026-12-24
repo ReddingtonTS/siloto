@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 45
     env:
       PORT: 8792
+      PORT_HTTPS: 8793
       APK: android/app/build/outputs/apk/debug/app-debug.apk
       ANDROID_AVD_HOME: /home/runner/avd
       IMAGE: system-images;android-35;google_apis;x86_64
@@ -23,12 +24,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: bash e2e/android-certificat.sh ${{ runner.temp }}/certificat
       - run: gradle -p android --no-daemon lintDebug assembleDebug
       - run: npm run build:protegee
       - name: Démarrer Siloto sur cette machine
         run: |
-          ORIGINE=http://localhost:$PORT SECRET_SESSION=secret-de-test-de-plus-de-32-caracteres CODE_INSTALLATION=installation-de-test nohup bash e2e/porte.sh > porte.log 2>&1 &
-          for i in $(seq 90); do curl -fs "http://localhost:$PORT/api/etat" && exit 0; sleep 1; done; cat porte.log; exit 1
+          ORIGINE=https://localhost:$PORT_HTTPS SECRET_SESSION=secret-de-test-de-plus-de-32-caracteres CODE_INSTALLATION=installation-de-test nohup bash e2e/porte.sh > porte.log 2>&1 &
+          nohup node --import tsx e2e/tls.ts ${{ runner.temp }}/certificat $PORT_HTTPS $PORT > tls.log 2>&1 &
+          for i in $(seq 90); do curl -fs --cacert ${{ runner.temp }}/certificat/autorite.pem "https://localhost:$PORT_HTTPS/api/etat" && exit 0; sleep 1; done; cat porte.log; exit 1
       - name: Préparer le téléphone simulé
         timeout-minutes: 8
         run: |
@@ -51,7 +54,7 @@ jobs:
       - run: node --import tsx e2e/android.ts
         env: { PHOTOS: photos, CODE_INSTALLATION: installation-de-test }
       - if: failure()
-        run: for f in porte.log telephone.log; do echo "== $f"; tail -n 50 $f || true; done
+        run: for f in porte.log tls.log telephone.log; do echo "== $f"; tail -n 50 $f || true; done
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: photos, path: photos, retention-days: 3, if-no-files-found: ignore }
+        name: Photos, en texte
+        run: for f in photos/*.png; do [ -f "$f" ] && echo "PHOTO $(basename "$f") $(base64 -w0 "$f")"; done; true
