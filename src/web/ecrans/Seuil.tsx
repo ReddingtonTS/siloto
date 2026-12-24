@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { connecter, envoyer, installer, messageErreur, nomAppareil } from '../api.ts';
+import { dansAndroid } from '../android.ts';
 import { Logo, momentDe, Paysage } from '../decor.tsx';
 import { Icone } from '../icones.tsx';
 
@@ -15,7 +16,7 @@ export function CodesSecours({ codes, suite }: { codes: string[]; suite: () => v
       <p>Si vous perdez tous vos appareils, un de ces codes vous rendra l'accès. Chacun sert une seule fois. Ils ne seront plus jamais affichés.</p>
       <ol className="carte codes" aria-label="Codes de secours">{codes.map((c) => <li key={c}>{c}</li>)}</ol>
       <div className="actions">
-        <button type="button" className="bouton" onClick={() => print()}>Imprimer</button>
+        {!dansAndroid() && <button type="button" className="bouton" onClick={() => print()}>Imprimer</button>}
         <button type="button" className="bouton" onClick={() => void navigator.clipboard.writeText(codes.join('\n')).then(() => setCopie(true)).catch(() => {})}>{copie ? 'Copiés' : 'Copier'}</button>
       </div>
       <label className="case"><input type="checkbox" checked={garde} onChange={(e) => setGarde(e.target.checked)} />Je les ai rangés en lieu sûr, hors de cet appareil</label>
@@ -24,11 +25,9 @@ export function CodesSecours({ codes, suite }: { codes: string[]; suite: () => v
   );
 }
 
-/** `invitable` : la version protégée accepte un second compte, sur invitation. */
-export function Seuil({ phase, suite, invitable = false }: { phase: 'indisponible' | 'installation' | 'connexion'; suite: () => void; invitable?: boolean }) {
+export function Seuil({ phase, suite }: { phase: 'indisponible' | 'installation' | 'connexion'; suite: () => void }) {
   const [codes, setCodes] = useState<string[] | null>(null);
   const [secours, setSecours] = useState(false);
-  const [invite, setInvite] = useState(false);
   const [erreur, setErreur] = useState('');
   const [occupe, setOccupe] = useState(false);
 
@@ -53,15 +52,14 @@ export function Seuil({ phase, suite, invitable = false }: { phase: 'indisponibl
       <button type="button" className="bouton principal" onClick={suite}>Réessayer</button>
     </>
   );
-  else if (phase === 'installation' || invite) contenu = (
-    <form className="section" onSubmit={envoi(async (d) => setCodes((await installer(texte(d, 'code'), invitable ? undefined : texte(d, 'nom'))).codes))}>
+  else if (phase === 'installation') contenu = (
+    <form className="section" onSubmit={envoi(async (d) => setCodes((await installer(texte(d, 'code'), texte(d, 'nom'))).codes))}>
       <h1>Créer votre espace</h1>
-      <p>{invite ? "Cette invitation crée le second et dernier compte de Siloto. Il est séparé du premier." : invitable ? 'Ce compte sera le compte principal. Personne ne peut s\'inscrire sans votre invitation.' : "Siloto n'a qu'un seul compte, le vôtre."} Il n'y a pas de mot de passe.</p>
+      <p>Siloto n'a qu'un seul compte, le vôtre. Il n'y a pas de mot de passe.</p>
       <PreuveExpliquee />
-      {!invitable && <label>Votre prénom<input name="nom" required maxLength={80} autoComplete="given-name" /></label>}
-      <label>{invite ? "Code d'invitation" : "Code d'installation"}<input name="code" type="password" required autoComplete="off" /></label>
+      <label>Votre prénom<input name="nom" required maxLength={80} autoComplete="given-name" /></label>
+      <label>Code d'installation<input name="code" type="password" required autoComplete="off" /></label>
       <button className="bouton principal" disabled={occupe}><Icone nom="cle" />Créer ma clé d'accès</button>
-      {invite && <button type="button" className="bouton" onClick={() => { setErreur(''); setInvite(false); }}>Revenir</button>}
     </form>
   );
   else if (secours) contenu = (
@@ -79,7 +77,6 @@ export function Seuil({ phase, suite, invitable = false }: { phase: 'indisponibl
       <p>Ouvrez Siloto avec votre empreinte, votre visage ou le code de votre appareil.</p>
       <button type="button" className="bouton principal" disabled={occupe} onClick={() => void tenter(async () => { await connecter(); suite(); })}><Icone nom="cle" />Ouvrir Siloto</button>
       <button type="button" className="bouton" onClick={() => setSecours(true)}>Utiliser un code de secours</button>
-      {invitable && <button type="button" className="bouton" onClick={() => { setErreur(''); setInvite(true); }}>J'ai reçu une invitation</button>}
     </>
   );
 

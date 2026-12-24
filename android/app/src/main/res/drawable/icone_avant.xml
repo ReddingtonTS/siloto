@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android rogne le tour de l'image : le dessin tient dans la partie toujours visible. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/icone_image" android:inset="16.7%" />

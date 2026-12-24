@@ -1,3 +1,5 @@
+import { cle } from '../derivation.ts';
+import { dansAndroid, demanderAndroid } from '../android.ts';
 import { z } from 'zod';
 import { TYPES_FICHES, verifierFiche, type Champs, type Don, type Mouvement, type TypeFiche } from '../../partage/types-fiches.ts';
 import { carnet } from '../../partage/dons.ts';
@@ -56,10 +58,7 @@ function versBase64(o: Uint8Array): string {
 }
 const depuisBase64 = (t: string) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 
-export async function cle(phrase: string, sel: BufferSource, iterations: number) {
-  const brute = await crypto.subtle.importKey('raw', new TextEncoder().encode(phrase.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: sel, iterations }, brute, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-}
+export { cle };
 
 /** SHA-256 en hexadécimal. */
 export const empreinte = async (o: BufferSource) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', o))].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -210,9 +209,20 @@ export async function tableauFinances(b: BaseLocale): Promise<string> {
   return enCsv([...tetes, ...[...new Set(lignes.flatMap(Object.keys))].filter((k) => !tetes.includes(k)).sort()], lignes);
 }
 
+/** L'application Android demande où ranger le fichier, puis le reçoit par morceaux : une copie avec des livres peut être lourde. */
+async function enregistrerAndroid(f: File) {
+  try { await demanderAndroid('enregistrer', { nom: f.name, type: f.type.split(';')[0]! }); } catch { throw new ErreurCopie("Enregistrement annulé : aucune copie n'a été enregistrée."); }
+  const MORCEAU = 384 * 1024;
+  try {
+    for (let i = 0; i < f.size; i += MORCEAU) await demanderAndroid('morceau', { donnees: versBase64(new Uint8Array(await f.slice(i, i + MORCEAU).arrayBuffer())) });
+    await demanderAndroid('morceau', { fin: 'oui' });
+  } catch { throw new ErreurCopie("Le fichier n'a pas pu être écrit en entier. Ne le gardez pas, et recommencez."); }
+}
+
 /** Sur téléphone, propose le partage (Fichiers, Drive…) quand il accepte ce fichier. Sinon, téléchargement. */
 export async function remettre(nom: string, contenu: BlobPart, type: string) {
   const fichier = new File([contenu], nom, { type });
+  if (dansAndroid()) return enregistrerAndroid(fichier);
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [fichier] })) {
     try {
       return await navigator.share({ files: [fichier] });

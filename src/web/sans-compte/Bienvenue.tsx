@@ -21,7 +21,7 @@ export function Bienvenue({ suite }: { suite: () => void }) {
           <button type="button" className="bouton" onClick={() => setReprise(false)}>Revenir</button>
         </> : <>
           <h1>Bienvenue</h1>
-          <p>{PROTEGEE ? 'Siloto garde tout sur cet appareil, chiffré avec votre phrase. Vos données ne sont pas envoyées sur Internet.' : "Siloto garde tout sur cet appareil. Rien n'est envoyé sur Internet et aucun compte n'est nécessaire."}</p>
+          <p>{PROTEGEE ? 'Siloto garde tout sur cet appareil, chiffré. Vos données ne sont pas envoyées sur Internet.' : "Siloto garde tout sur cet appareil. Rien n'est envoyé sur Internet et aucun compte n'est nécessaire."}</p>
           <form className="section" onSubmit={(e) => void envoi(e)}>
             <label>Votre prénom<input name="nom" required maxLength={80} pattern=".*\S.*" autoComplete="given-name" /></label>
             <button className="bouton principal">Commencer</button>

@@ -10,13 +10,15 @@ import type { DBCore, DBCoreCursor, DBCoreTable, Middleware } from 'dexie';
 let cle: Uint8Array | null = null;
 export const donnerCle = (c: Uint8Array | null) => { cle = c; };
 export const estOuvert = () => cle !== null;
-/** Seulement pour traverser un rafraîchissement (`rafraichir.ts`). */
+/** Seulement pour rouvrir sans phrase (`rafraichir.ts` et `confiance.ts`). */
 export const cleOuverte = () => cle;
 
 /** Ligne qui garde la clé, elle-même chiffrée par la phrase. */
 export const LIGNE_VERROU = 'verrou';
+/** Ligne d'un appareil qui reste ouvert (`confiance.ts`). */
+export const LIGNE_CONFIANCE = 'confiance';
 /** Lues avant l'ouverture, donc écrites telles quelles. `compteAppareil` est un numéro tiré au hasard. */
-const LIBRES: unknown[] = [LIGNE_VERROU, 'compteAppareil'];
+const LIBRES: unknown[] = [LIGNE_VERROU, LIGNE_CONFIANCE, 'compteAppareil'];
 
 type Ligne = Record<string, unknown>;
 interface Chiffree extends Ligne { _c: Uint8Array<ArrayBuffer>[] }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nom">Siloto</string>
+    <string name="adresse_titre">Adresse de Siloto</string>
+    <string name="adresse_aide">Collez l\'adresse de votre Siloto. Elle ne sera demandée qu\'une fois.</string>
+    <string name="adresse_exemple">https://…</string>
+    <string name="continuer">Continuer</string>
+    <string name="adresse_refusee">Cette adresse n\'est pas valable. Elle commence par https://</string>
+    <string name="injoignable">Siloto est injoignable. Vérifiez votre connexion et l\'adresse, puis réessayez.</string>
+    <string name="reessayer">Réessayer</string>
+    <string name="changer_adresse">Changer l\'adresse</string>
+    <string name="webview_ancienne">Mettez à jour « Android System WebView » et Chrome dans le Play Store, puis rouvrez Siloto.</string>
+    <color name="fond">#E8EEE8</color>
+    <color name="encre">#12261F</color>
+    <color name="sapin">#1A4337</color>
+</resources>

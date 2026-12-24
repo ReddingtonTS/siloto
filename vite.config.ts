@@ -60,7 +60,9 @@ export default defineConfig(({ mode }): UserConfig => {
           ],
         },
         // L'API n'est jamais mise en cache : les données hors ligne vivent dans la base de l'appareil.
-        workbox: { globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'], navigateFallback: `${base}index.html`, navigateFallbackDenylist: [/^\/(api|connexion)\//], cleanupOutdatedCaches: true, importScripts: ['rappels-sw.js', ...(protegee ? ['verrou-sw.js'] : [])] },
+        workbox: { globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'], navigateFallback: `${base}index.html`, navigateFallbackDenylist: [/^\/(api|connexion)\//], cleanupOutdatedCaches: true,
+          // Sans cela, une mise à jour attendrait que toutes les fenêtres de Siloto soient fermées.
+          ...(protegee ? { skipWaiting: true, clientsClaim: true } : {}), importScripts: ['rappels-sw.js', ...(protegee ? ['verrou-sw.js'] : [])] },
       }),
     ],
     server: { port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8787' } },

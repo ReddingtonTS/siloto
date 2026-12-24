@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getPlatformProxy } from 'wrangler';
 import { entretenir, ESSAIS_MAX, reseau, type BaseAcces, type Porte } from '../src/api/porte/acces.ts';
@@ -14,12 +14,12 @@ let base: BaseAcces, app: ReturnType<typeof creerPorte>, porte: Porte, heure: nu
 beforeAll(async () => {
   hebergeur = await getPlatformProxy<{ ACCES: BaseAcces }>({ configPath: 'wrangler.protegee.jsonc', persist: false });
   base = hebergeur.env.ACCES;
-  const sql = readFileSync('porte/0001_acces.sql', 'utf8').replace(/^--.*$/gm, '');
+  const sql = readdirSync('porte').sort().map((f) => readFileSync(`porte/${f}`, 'utf8')).join('\n').replace(/^--.*$/gm, '');
   await base.batch(sql.split(';').map((s) => s.trim()).filter(Boolean).map((s) => base.prepare(s)));
 });
 afterAll(() => hebergeur.dispose());
 beforeEach(async () => {
-  await base.batch(['cles', 'codes', 'sessions', 'invitations', 'comptes', 'defis', 'tentatives', 'journal'].map((t) => base.prepare(`DELETE FROM ${t}`)));
+  await base.batch(['motsdepasse', 'cles', 'codes', 'sessions', 'invitations', 'comptes', 'defis', 'tentatives', 'journal'].map((t) => base.prepare(`DELETE FROM ${t}`)));
   await base.prepare("INSERT INTO comptes VALUES (1, 'AAAA', 0)").run();
   heure = Date.parse('2026-12-24T08:00:00Z');
   remis = [];
@@ -81,11 +81,11 @@ describe('porte', () => {
 
 describe('accès', () => {
   it('refuse toute action sans session, ou venue d’un autre site', async () => {
-    for (const c of ['/codes', '/cles/options', '/cles', '/cles/supprimer', '/appareils/deconnecter', '/deconnexion', '/second/inviter', '/second/annuler', '/second/retirer']) expect((await poster(c)).status, c).toBe(401);
+    for (const c of ['/codes', '/cles/options', '/cles', '/cles/supprimer', '/appareils/deconnecter', '/deconnexion', '/motdepasse', '/second/inviter', '/second/annuler', '/second/retirer']) expect((await poster(c)).status, c).toBe(401);
     expect((await lire('/api/securite')).status).toBe(401);
     const { cookie } = await ouvrir();
     expect((await poster('/deconnexion', {}, { cookie, origin: 'https://ailleurs.test' })).status).toBe(403);
-    expect(await (await lire('/api/etat')).json()).toEqual({ installe: true, connecte: false });
+    expect(await (await lire('/api/etat')).json()).toEqual({ installe: true, connecte: false, sel: expect.stringMatching(/^[0-9a-f]{32}$/) });
   });
 
   it('protège le cookie, ne garde que des empreintes, et un code ne sert qu’une fois', async () => {
@@ -106,6 +106,19 @@ describe('accès', () => {
     expect((await lire('/', { cookie: a.cookie })).status).toBe(401);
     await entretenir(porte);
     expect((await base.prepare('SELECT * FROM sessions').all()).results).toEqual([]);
+  });
+
+  it('reste connecté tant que Siloto sert au moins une fois tous les 90 jours', async () => {
+    const { cookie } = await ouvrir('Téléphone');
+    for (const jours of [1, 60, 60, 89, 89]) {
+      heure += jours * 86_400_000;
+      const r = await lire('/api/etat', { cookie }), entete = r.headers.getSetCookie().find((x) => x.startsWith('__Host-siloto='))!;
+      expect((await r.json()) as unknown).toMatchObject({ connecte: true });
+      expect(entete).toContain(`${cookie};`);
+      for (const x of ['Max-Age=7776000', 'HttpOnly', 'Secure', 'SameSite=Strict']) expect(entete).toContain(x);
+    }
+    expect((await lire('/api/etat')).headers.getSetCookie()).toEqual([]);
+    expect((await lire('/api/etat', { cookie: '__Host-siloto=faux' })).headers.getSetCookie()).toEqual([]);
   });
 
   it('redemande une preuve d’identité et garde toujours une clé', async () => {
@@ -295,6 +308,52 @@ describe('clé d’accès : la preuve est vérifiée en ligne', () => {
     expect(await compte(biscuit(await poster('/secours', { code: deux.codes[0], appareil: 'X' }), '__Host-siloto')!)).toBe(sien);
   });
 
+  it('mot de passe : crée le compte, reconnecte, se change, et seule son empreinte est gardée', async () => {
+    await base.prepare('DELETE FROM comptes').run();
+    const A = 'A'.repeat(43), B = 'B'.repeat(43), C = 'C'.repeat(43), creer = (code: string, preuve: string) => poster('/motdepasse/installation', { code, preuve, appareil: 'Essai' });
+    const entrer = (preuve: string, cookie = '') => poster('/motdepasse/connexion', { preuve, appareil: 'Essai' }, { cookie });
+    expect(await code(await creer('mauvais', A))).toBe('code_invalide');
+    expect(await code(await creer('installation-de-test', 'un mot de passe en clair'))).toBe('demande_invalide');
+    const r = await creer('installation-de-test', A), cookie = biscuit(r, '__Host-siloto')!;
+    expect(((await r.json()) as { codes: string[] }).codes).toHaveLength(10);
+    expect(await code(await creer('installation-de-test', B))).toBe('code_invalide');
+    expect(JSON.stringify((await base.prepare('SELECT * FROM motsdepasse').all()).results)).not.toContain(A);
+    expect(await code(await entrer(B))).toBe('mot_de_passe_invalide');
+    expect((await lire('/', { cookie: biscuit(await entrer(A), '__Host-siloto')! })).status).toBe(200);
+    // Changer demande une preuve récente, que le mot de passe actuel donne.
+    heure += 11 * 60_000;
+    expect(await code(await poster('/motdepasse', { preuve: B }, { cookie }))).toBe('preuve_requise');
+    expect(await code(await entrer(B, cookie))).toBe('mot_de_passe_invalide');
+    expect((await entrer(A, cookie)).status).toBe(200);
+    expect((await poster('/motdepasse', { preuve: B }, { cookie })).status).toBe(200);
+    expect([(await entrer(A)).status, (await entrer(B)).status]).toEqual([401, 200]);
+    // Le second compte ne peut pas prendre le même, et n'ouvre jamais le premier.
+    const { code: invitation } = (await (await poster('/second/inviter', {}, { cookie })).json()) as { code: string };
+    expect(await code(await creer(invitation, B))).toBe('mot_de_passe_refuse');
+    const autre = biscuit(await creer(invitation, C), '__Host-siloto')!;
+    expect(await code(await entrer(B, autre))).toBe('mot_de_passe_invalide');
+    expect((await poster('/second/retirer', {}, { cookie })).status).toBe(200);
+    expect((await entrer(C)).status).toBe(401);
+  });
+
+  it('un compte ancien pose son premier mot de passe avec sa seule session, puis peut se passer de clé', async () => {
+    const { cookie } = await ouvrir();
+    await uneCle('k');
+    heure += 5 * 86_400_000;
+    expect((await (await lire('/api/etat', { cookie })).json()) as unknown).toMatchObject({ connecte: true, motDePasse: false });
+    expect((await poster('/motdepasse', { preuve: 'A'.repeat(43) }, { cookie })).status).toBe(200);
+    expect((await (await lire('/api/etat', { cookie })).json()) as unknown).toMatchObject({ motDePasse: true });
+    expect(await code(await poster('/motdepasse', { preuve: 'B'.repeat(43) }, { cookie }))).toBe('preuve_requise');
+    await poster('/motdepasse/connexion', { preuve: 'A'.repeat(43), appareil: 'X' }, { cookie });
+    expect((await poster('/cles/supprimer', { id: 'k' }, { cookie })).status).toBe(200);
+  });
+
+  it('bloque les mots de passe essayés à répétition', async () => {
+    const statuts: number[] = [];
+    for (let i = 0; i <= ESSAIS_MAX; i++) statuts.push((await poster('/motdepasse/connexion', { preuve: 'Z'.repeat(43), appareil: 'X' })).status);
+    expect(statuts).toEqual([...Array<number>(ESSAIS_MAX).fill(401), 429]);
+  });
+
   it('ne demande, ne garde et ne nomme jamais la personne', async () => {
     await base.prepare('DELETE FROM comptes').run();
     expect(await code(await poster('/installation/options', { code: 'installation-de-test', nom: 'Camille' }))).toBe('demande_invalide');
@@ -304,7 +363,7 @@ describe('clé d’accès : la preuve est vérifiée en ligne', () => {
     // Toute colonne ajoutée fait échouer cet essai : elle doit être justifiée ici et dans docs/securite.md.
     expect(Object.fromEntries(results.map((x) => [x.t, x.c]))).toEqual({
       cles: 'id,compte,clePublique,compteur,transports,nom,creeLe,utiliseeLe', codes: 'empreinte,compte,utiliseLe', comptes: 'id,identifiant,creeLe', defis: 'empreinte,expireLe',
-      invitations: 'id,empreinte,expireLe', journal: 'id,compte,action,detail,le', sessions: 'id,compte,cle,empreinte,appareil,creeLe,vueLe,prouveeLe,expireLe', tentatives: 'provenance,nombre,finLe',
+      invitations: 'id,empreinte,expireLe', journal: 'id,compte,action,detail,le', motsdepasse: 'compte,empreinte,modifieLe', sel: 'id,valeur', sessions: 'id,compte,cle,empreinte,appareil,creeLe,vueLe,prouveeLe,expireLe', tentatives: 'provenance,nombre,finLe',
     });
   });
 });

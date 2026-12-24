@@ -21,6 +21,8 @@ const DUREE_PASSE = 10 * 60_000;
 export const estPublic = (chemin: string) => /^\/connexion\/(assets\/[\w-]+(\.[\w-]+)+)?$/.test(chemin) || /^\/(manifest\.webmanifest|icone(-\d+)?\.(png|svg))$/.test(chemin);
 
 const nom = z.string().trim().min(1).max(80);
+/** 32 octets tirés du mot de passe par l'appareil. Un mot de passe envoyé tel quel serait refusé. */
+const preuve = z.string().regex(/^[\w-]{43}$/);
 const reponse = z.looseObject({ id: z.string().max(2000), response: z.looseObject({}) });
 
 async function lire<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {
@@ -59,8 +61,10 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
   });
 
   api.get('/etat', async (c) => {
-    const [installe, s] = await Promise.all([acces.estInstalle(p), session(c)]), moi = s && (await acces.lireCompte(p, s.compte));
-    return c.json({ installe, connecte: !!s, compte: moi?.identifiant });
+    const [installe, sel, s] = await Promise.all([acces.estInstalle(p), acces.lireSel(p), session(c)]), moi = s && (await acces.lireCompte(p, s.compte));
+    // Demandé à chaque ouverture : le cookie repart alors pour 90 jours, comme la session. Sans cela, le navigateur l'effacerait 90 jours après la connexion.
+    if (s) setCookie(c, SESSION, getCookie(c, SESSION)!, { ...cookie, maxAge: acces.DUREE_SESSION / 1000 });
+    return c.json({ installe, connecte: !!s, compte: moi?.identifiant, sel, motDePasse: s ? await acces.aMotDePasse(p, s.compte) : undefined });
   });
   api.post('/installation/options', async (c) => {
     const d = await lire(c, z.strictObject({ code: z.string().max(200) }));
@@ -73,6 +77,18 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
     const r = await acces.limiter(p, adresse(c), () => acces.installer(p, { ...d, reponse: d.reponse as unknown as RegistrationResponseJSON, jeton: getCookie(c, DEFI) }));
     garderSession(c, r.jeton);
     return c.json({ codes: r.codes });
+  });
+  api.post('/motdepasse/installation', async (c) => {
+    const d = await lire(c, z.strictObject({ code: z.string().max(200), appareil: nom, preuve }));
+    const r = await acces.limiter(p, adresse(c), () => acces.installerParMotDePasse(p, d));
+    garderSession(c, r.jeton);
+    return c.json({ codes: r.codes });
+  });
+  api.post('/motdepasse/connexion', async (c) => {
+    const d = await lire(c, z.strictObject({ appareil: nom, preuve })), ouverte = await session(c);
+    const jeton = await acces.limiter(p, adresse(c), () => acces.connecterParMotDePasse(p, { ...d, session: ouverte }));
+    if (jeton) garderSession(c, jeton);
+    return c.json({ ok: true });
   });
   api.post('/connexion/options', async (c) => {
     const r = await optionsConnexion(p);
@@ -111,6 +127,10 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
     return c.json({ ok: true });
   });
   api.get('/securite', async (c) => c.json(await acces.securite(p, c.get('session'))));
+  api.post('/motdepasse', async (c) => {
+    await acces.changerMotDePasse(p, c.get('session'), (await lire(c, z.strictObject({ preuve }))).preuve);
+    return c.json({ ok: true });
+  });
   api.post('/cles/options', async (c) => {
     prouver(c);
     const r = await acces.optionsAjout(p, c.get('session').compte);

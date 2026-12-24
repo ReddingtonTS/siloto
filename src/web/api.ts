@@ -1,3 +1,4 @@
+import { dansAndroid } from './android.ts';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 
 export class ErreurReseau extends Error {}
@@ -28,15 +29,14 @@ export const envoyer = async <T,>(chemin: string, corps: unknown = {}) => (await
 
 export function nomAppareil(ua = navigator.userAgent): string {
   const systeme = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'cet appareil';
-  const nav = /Edg/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Navigateur';
+  const nav = dansAndroid() ? 'Application' : /Edg/.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Navigateur';
   return `${nav} sur ${systeme}`;
 }
 
 type OptionsCreation = Parameters<typeof startRegistration>[0]['optionsJSON'];
 type OptionsLecture = Parameters<typeof startAuthentication>[0]['optionsJSON'];
 
-/** `nom` : seulement pour la version avec comptes. La version protégée n'envoie aucun prénom. */
-export async function installer(code: string, nom?: string) {
+export async function installer(code: string, nom: string) {
   const optionsJSON = await envoyer<OptionsCreation>('/installation/options', { code, nom });
   return envoyer<{ codes: string[] }>('/installation', { code, nom, appareil: nomAppareil(), reponse: await startRegistration({ optionsJSON }) });
 }
@@ -46,13 +46,16 @@ export async function connecter() {
   await envoyer('/connexion', { appareil: nomAppareil(), reponse: await startAuthentication({ optionsJSON }) });
 }
 
-/** Les actions sensibles redemandent la clé d'accès si la dernière preuve date de plus de dix minutes. */
+let confirmer: () => Promise<void> = connecter;
+/** Dans la version protégée, l'identité se confirme avec le mot de passe. */
+export const confirmerAvec = (f?: () => Promise<void>) => { confirmer = f ?? connecter; };
+/** Les actions sensibles redemandent de confirmer son identité si la dernière preuve date de plus de dix minutes. */
 export async function avecPreuve<T>(faire: () => Promise<T>): Promise<T> {
   try {
     return await faire();
   } catch (e) {
     if (!(e instanceof ErreurServeur) || e.code !== 'preuve_requise') throw e;
-    await connecter();
+    await confirmer();
     return faire();
   }
 }

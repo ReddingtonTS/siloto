@@ -5,8 +5,9 @@ import { BaseLocale, lireFiches, viderAppareil } from '../src/web/base-locale.ts
 import { ecrire, purger } from '../src/web/sans-compte/fiches.ts';
 import { creerCopie, empreinte, reprendreCopie, verifierCopie } from '../src/web/sans-compte/sauvegarde.ts';
 import { cleOuverte, donnerCle, estOuvert } from '../src/web/verrou/chiffrement.ts';
+import { cleDeConfiance, garderOuvert, oublierConfiance, resteOuvert, sorteDAppareil } from '../src/web/verrou/confiance.ts';
 import { rouvrir } from '../src/web/verrou/rafraichir.ts';
-import { changerPhrase, creerVerrou, ouvrirVerrou } from '../src/web/verrou/verrou.ts';
+import { creerVerrou, ouvrirVerrou, remplacerPhrase } from '../src/web/verrou/verrou.ts';
 
 const PHRASE = 'quatre mots sans lien', id = '7d0f7a34-6a0c-4c50-9d3c-0d6f1d1f0a01', livre = '7d0f7a34-6a0c-4c50-9d3c-0d6f1d1f0a02';
 let n = 0, nom: string, b: BaseLocale;
@@ -22,7 +23,29 @@ async function brute() {
 }
 const texte = (o: unknown) => JSON.stringify(o, (_, v: unknown) => (v instanceof Uint8Array ? new TextDecoder('latin1').decode(v) : v instanceof ArrayBuffer ? new TextDecoder('latin1').decode(new Uint8Array(v)) : v));
 
+/** Ce qu'offre chaque appareil : le navigateur, ses cookies, et le lien avec l'application Android. */
+const biscuits = new Map<string, string>();
+const keystore = { cle: crypto.getRandomValues(new Uint8Array(32)), presente: true };
+Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+  get cookie() { return [...biscuits].map(([k, v]) => `${k}=${v}`).join('; '); },
+  set cookie(t: string) { const [paire, ...reste] = t.split('; '), i = paire!.indexOf('='); if (reste.includes('Max-Age=0')) biscuits.delete(paire!.slice(0, i)); else biscuits.set(paire!.slice(0, i), paire!.slice(i + 1)); },
+} });
+function simuler(sorte: 'android' | 'trousseau' | 'cookie' | null) {
+  biscuits.clear();
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: sorte === 'trousseau' ? { vendor: 'Apple Computer, Inc.', maxTouchPoints: 5 } : { vendor: 'Google Inc.', maxTouchPoints: sorte === 'cookie' ? 0 : 5, userAgentData: { platform: sorte === 'cookie' ? 'Windows' : 'Android', mobile: sorte !== 'cookie', brands: [{ brand: 'Chromium' }] } } });
+  keystore.presente = true;
+  const xor = (t: string) => Buffer.from(Buffer.from(t, 'base64').map((x, i) => x ^ keystore.cle[i % 32]!)).toString('base64');
+  const pont = { onmessage: null as ((e: { data: string }) => void) | null, postMessage(m: string) {
+    const { n, action, donnees } = JSON.parse(m) as { n: number; action: string; donnees?: string };
+    if (action === 'oublier') keystore.presente = false;
+    if (action === 'sceller') keystore.presente = true;
+    queueMicrotask(() => pont.onmessage!({ data: JSON.stringify({ n, ok: keystore.presente || action === 'oublier', valeur: donnees && xor(donnees) }) }));
+  } };
+  Object.assign(globalThis, { SilotoAndroid: sorte === 'android' ? pont : undefined });
+}
+
 beforeEach(async () => {
+  simuler(null);
   donnerCle(null);
   b = new BaseLocale(nom = `verrou-${n++}`, true);
   await creerVerrou(b, PHRASE);
@@ -56,22 +79,22 @@ describe('données chiffrées sur l’appareil', () => {
     donnerCle(null);
     await expect(b.fiches.toArray()).rejects.toThrow('verrouillé');
     await expect(ecrire(b, 'mouvement', livre, 'modifier', depense)).rejects.toThrow('verrouillé');
-    await expect(ouvrirVerrou(b, 'une autre phrase longue')).rejects.toThrow('pas la bonne');
+    await expect(ouvrirVerrou(b, 'une autre phrase longue')).rejects.toThrow('pas le bon');
     await expect(b.fiches.toArray()).rejects.toThrow('verrouillé');
     await ouvrirVerrou(b, PHRASE);
     expect(await b.fiches.count()).toBe(1);
     expect((await lireFiches(b, 'mouvement'))[0]!.champs.montantCentimes).toBe(4321);
   });
 
-  it('change de phrase sans toucher aux données', async () => {
+  it('change de mot de passe sans toucher aux données', async () => {
     const avant = (await brute()).fiches;
-    await expect(changerPhrase(b, 'pas la bonne phrase', 'une nouvelle phrase longue')).rejects.toThrow('pas la bonne');
-    await expect(changerPhrase(b, PHRASE, 'courte')).rejects.toThrow('12 caractères');
-    await changerPhrase(b, PHRASE, 'une nouvelle phrase longue');
+    await expect(remplacerPhrase(b, 'trop court')).rejects.toThrow('15 caractères');
+    await remplacerPhrase(b, 'un nouveau mot de passe');
     expect((await brute()).fiches).toEqual(avant);
     donnerCle(null);
-    await expect(ouvrirVerrou(b, PHRASE)).rejects.toThrow('pas la bonne');
-    await ouvrirVerrou(b, 'une nouvelle phrase longue');
+    await expect(remplacerPhrase(b, 'un nouveau mot de passe')).rejects.toThrow('verrouillé');
+    await expect(ouvrirVerrou(b, PHRASE)).rejects.toThrow('pas le bon');
+    await ouvrirVerrou(b, 'un nouveau mot de passe');
     expect((await lireFiches(b, 'mouvement'))[0]!.champs).toEqual(depense);
   });
 
@@ -84,6 +107,50 @@ describe('données chiffrées sur l’appareil', () => {
     donnerCle(null);
     const vide = new BaseLocale(`verrou-${n++}`, true);
     expect(await rouvrir(vide, cle)).toBe(false);
+  });
+
+  it.each(['trousseau', 'cookie', 'android'] as const)('se souvient de l’appareil (%s), sans clé lisible, puis plus après oubli', async (sorte) => {
+    simuler(sorte);
+    const cle = cleOuverte()!.slice();
+    expect(await cleDeConfiance(b)).toBeNull();
+    expect(await garderOuvert(b)).toBe(true);
+    const ligne = (await b.meta.get('confiance'))!.valeur as { garde?: CryptoKey; scelle?: { donnees: ArrayBuffer }; android?: string };
+    if (ligne.garde) expect(ligne.garde.extractable).toBe(false);
+    const garde = ligne.android ? Buffer.from(ligne.android, 'base64') : Buffer.from(ligne.scelle!.donnees);
+    expect(garde.includes(Buffer.from(cle))).toBe(false);
+    // La seule clé du navigateur ne suffit pas quand le système n'en garde qu'une moitié ailleurs.
+    if (sorte === 'cookie') { const c = document.cookie; biscuits.clear(); expect(await cleDeConfiance(b)).toBeNull(); document.cookie = c; }
+    donnerCle(null);
+    expect(await rouvrir(b, await cleDeConfiance(b))).toBe(true);
+    expect((await lireFiches(b, 'mouvement'))[0]!.champs).toEqual(depense);
+    await remplacerPhrase(b, 'un nouveau mot de passe');
+    donnerCle(null);
+    expect(await rouvrir(b, await cleDeConfiance(b))).toBe(true);
+    expect(await creerCopie(b, 'phrase de la copie')).not.toContain('confiance');
+    await oublierConfiance(b);
+    donnerCle(null);
+    expect([await resteOuvert(b), await rouvrir(b, await cleDeConfiance(b)), biscuits.size]).toEqual([false, false, 0]);
+    await expect(garderOuvert(b)).rejects.toThrow('verrouillé');
+  });
+
+  it('ne garde rien là où la clé serait lisible, ni après un effacement complet', async () => {
+    simuler(null);
+    expect(await garderOuvert(b)).toBe(false);
+    expect(await resteOuvert(b)).toBe(false);
+    simuler('trousseau');
+    await garderOuvert(b);
+    await viderAppareil(b, true);
+    expect(await resteOuvert(b)).toBe(false);
+  });
+
+  it('reconnaît chaque appareil', () => {
+    const c = (platform: string, mobile: boolean, maxTouchPoints = 0, brand = 'Chromium') => sorteDAppareil({ vendor: 'Google Inc.', maxTouchPoints, userAgentData: { platform, mobile, brands: [{ brand }] } }, false);
+    expect(sorteDAppareil({ vendor: 'Apple Computer, Inc.', maxTouchPoints: 5 }, false)).toBe('trousseau');
+    expect([c('Windows', false), c('Windows', false, 10), c('macOS', false), c('Linux', false)]).toEqual(Array(4).fill('cookie'));
+    // Téléphone, tablette, téléphone qui demande la version pour ordinateur, autre moteur.
+    expect([c('Android', true, 5), c('Android', false, 5), c('Linux', false, 5), c('Windows', false, 0, 'Autre')]).toEqual(Array(4).fill(null));
+    expect(sorteDAppareil({ vendor: '', maxTouchPoints: 0 }, false)).toBeNull();
+    expect(sorteDAppareil({ vendor: 'Google Inc.', maxTouchPoints: 5 }, true)).toBe('android');
   });
 
   it('ne remplace jamais un verrou existant', async () => {

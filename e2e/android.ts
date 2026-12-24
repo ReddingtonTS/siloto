@@ -1,0 +1,332 @@
+/**
+ * Les situations de tous les jours dans l'application Android, sur un téléphone simulé et relié par « adb » (données fictives).
+ * L'écran est lu et commandé par le lien de débogage de la version de test. Siloto tourne sur l'ordinateur, par « e2e/porte.sh ».
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { setTimeout as attendreMs } from 'node:timers/promises';
+import { LIGNE_CONFIANCE } from '../src/web/verrou/chiffrement.ts';
+
+const PAQUET = 'fr.siloto.app', APK = process.env.APK!, PORT = process.env.PORT ?? '8792', PHOTOS = process.env.PHOTOS, LIEN = '9223', CODE = '1234';
+const MOT = 'quatre mots sans lien', TEMOIN = 'Etageres du salon', HORS_LIGNE = 'Note prise sans reseau', PRENOM = 'Camille';
+
+const brut = (...a: string[]) => execFileSync('adb', a, { maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'pipe'] });
+const adb = (...a: string[]) => brut(...a).toString().trim();
+const shell = (c: string) => adb('shell', c);
+const essai = (f: () => string) => { try { return f(); } catch { return ''; } };
+
+async function jusqua<T>(quoi: string, f: () => T | Promise<T>, secondes = 40): Promise<NonNullable<T>> {
+  const fin = Date.now() + secondes * 1000;
+  let derniere: unknown;
+  while (Date.now() < fin) {
+    try { const v = await f(); if (v) return v; } catch (e) { derniere = e; }
+    await attendreMs(400);
+  }
+  throw new Error(`Attendu en vain : ${quoi}${derniere instanceof Error ? ` (${derniere.message})` : ''}`);
+}
+
+/* ---- La page, par le lien de débogage ---- */
+let prise: WebSocket | null = null, numero = 0;
+const reponses = new Map<number, (r: { result?: { result?: { value?: unknown }; exceptionDetails?: { exception?: { description?: string } } }; error?: { message: string } }) => void>();
+/** Valeurs de 32 octets que la page a mises en texte : la dernière est la clé des données, confiée à Android. */
+const vues: string[] = [];
+async function brancher() {
+  prise?.close();
+  prise = await jusqua('la page de Siloto', async () => {
+    const pid = essai(() => shell(`pidof ${PAQUET}`));
+    if (!pid) return null;
+    adb('forward', `tcp:${LIEN}`, `localabstract:webview_devtools_remote_${pid}`);
+    const pages = await (await fetch(`http://127.0.0.1:${LIEN}/json`)).json() as { type: string; webSocketDebuggerUrl: string }[];
+    const p = pages.find((x) => x.type === 'page');
+    if (!p) return null;
+    const w = new WebSocket(p.webSocketDebuggerUrl);
+    await new Promise((oui, non) => { w.onopen = oui; w.onerror = () => non(new Error('lien refusé')); });
+    w.onmessage = (e) => { const r = JSON.parse(String(e.data)) as { id?: number; method?: string; params?: { payload?: string } }; if (r.method === 'Runtime.bindingCalled') vues.push(r.params!.payload!); if (r.id) { reponses.get(r.id)?.(r as never); reponses.delete(r.id); } };
+    return w;
+  }, 90);
+}
+async function commande(method: string, params: object) {
+  const id = ++numero;
+  const r = await new Promise<Parameters<NonNullable<ReturnType<typeof reponses.get>>>[0]>((oui, non) => {
+    const t = setTimeout(() => { reponses.delete(id); non(new Error(`Sans réponse : ${method}`)); }, 15_000);
+    reponses.set(id, (x) => { clearTimeout(t); oui(x); });
+    prise!.send(JSON.stringify({ id, method, params }));
+  });
+  if (r.error) throw new Error(r.error.message);
+  return r;
+}
+async function dans<T>(expression: string): Promise<T> {
+  const r = await commande('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'erreur dans la page');
+  return r.result?.result?.value as T;
+}
+const j = JSON.stringify;
+const texte = () => dans<string>('document.body.innerText');
+const voir = (t: string, secondes?: number) => jusqua(`« ${t} » à l'écran`, async () => (await texte()).includes(t), secondes);
+const cliquer = (nom: string) => jusqua(`le bouton « ${nom} »`, () => dans<boolean>(`(() => {
+  const b = [...document.querySelectorAll('button, a, summary')].find((x) => (x.innerText.trim() === ${j(nom)} || x.getAttribute('aria-label') === ${j(nom)}) && !x.disabled && x.checkVisibility());
+  b?.click(); return !!b; })()`));
+/** Saisie réelle, au clavier, dans le champ qui porte ce libellé. */
+async function saisir(libelle: string, valeur: string, bouton?: string) {
+  await jusqua(`le champ « ${libelle} »`, () => dans<boolean>(`(() => {
+    const racine = ${bouton ? `[...document.querySelectorAll('form')].find((f) => [...f.querySelectorAll('button')].some((b) => b.innerText.trim() === ${j(bouton)}))` : 'document'};
+    const l = [...(racine?.querySelectorAll('label') ?? [])].find((x) => x.innerText.trim().startsWith(${j(libelle)}));
+    const c = l?.control; if (!c) return false; c.focus(); c.select?.(); return document.activeElement === c; })()`));
+  await commande('Input.insertText', { text: valeur });
+}
+const mdpDemande = () => dans<boolean>(`!!document.querySelector('input[type=password]')`);
+const aller = (ecran: string) => dans(`location.hash = ${j(`#/${ecran}`)}`);
+
+async function noter(nom: string) {
+  await aller('projets');
+  await cliquer('Nouveau projet');
+  await saisir('Nom du projet', nom);
+  await cliquer('Enregistrer');
+  await voir(nom);
+}
+
+/* ---- Le téléphone ---- */
+const lancer = () => shell(`am start -W -n ${PAQUET}/.Principale`);
+const arreter = () => { shell('input keyevent 3'); shell('sleep 2'); shell(`am force-stop ${PAQUET}`); };
+const reseau = (oui: boolean) => {
+  shell(`cmd connectivity airplane-mode ${oui ? 'disable' : 'enable'}`);
+  if (oui) adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`); else adb('reverse', '--remove-all');
+};
+function photo(nom: string) {
+  if (!PHOTOS) return;
+  mkdirSync(PHOTOS, { recursive: true });
+  writeFileSync(`${PHOTOS}/android-${nom}.png`, brut('exec-out', 'screencap', '-p'));
+}
+/** Boutons d'Android lui-même, hors de la page. */
+const toucherAndroid = (nom: RegExp) => jusqua(`la commande Android ${nom}`, () => {
+  shell('uiautomator dump /data/local/tmp/ecran.xml');
+  for (const n of shell('cat /data/local/tmp/ecran.xml').match(/<node [^>]*>/g) ?? []) {
+    if (!nom.test(/ text="([^"]*)"/.exec(n)?.[1] ?? '')) continue;
+    const [, a, b, c, d] = /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(n)!.map(Number);
+    shell(`input tap ${(a! + c!) / 2} ${(b! + d!) / 2}`);
+    return true;
+  }
+  return false;
+}, 60);
+const verrouEcran = () => /(mDreamingLockscreen|isKeyguardShowing|mKeyguardShowing|showing)=true/.test(shell('dumpsys window policy; dumpsys window | grep -i keyguard'));
+async function deverrouillerEcran() {
+  await jusqua('le téléphone déverrouillé', async () => {
+    shell('input keyevent 224; wm dismiss-keyguard');
+    await attendreMs(1500);
+    shell(`input text ${CODE}; input keyevent 66`);
+    await attendreMs(2000);
+    return !verrouEcran();
+  }, 90);
+}
+const pret = () => jusqua('Android démarré', () => essai(() => shell('getprop sys.boot_completed')) === '1', 400);
+
+/** Siloto doit s'ouvrir seul, avec ses données. */
+async function accesDirect(situation: string, attendu = TEMOIN) {
+  await brancher();
+  await voir('Projets', 60);
+  if (await mdpDemande()) throw new Error(`${situation} : mot de passe redemandé.`);
+  await aller('projets');
+  await voir(attendu);
+  if (await mdpDemande()) throw new Error(`${situation} : mot de passe redemandé.`);
+}
+
+/** Tout ce que l'application a écrit sur le téléphone, lu avec les droits du système. */
+function chercher(aiguilles: Record<string, Buffer>) {
+  const tout = brut('exec-out', `tar c -C /data/data ${PAQUET} 2>/dev/null`);
+  if (tout.length < 100_000) throw new Error(`Dossier de l'application illisible (${tout.length} octets).`);
+  return Object.entries(aiguilles).filter(([, b]) => tout.includes(b)).map(([n]) => n);
+}
+
+const resultats: string[] = [];
+async function situation(nom: string, f: () => Promise<void>) {
+  const debut = Date.now();
+  try {
+    await f();
+    resultats.push(`RÉUSSI  ${nom} (${Math.round((Date.now() - debut) / 1000)} s)`);
+    console.log(resultats.at(-1));
+  } catch (e) {
+    photo('echec');
+    console.log(`ÉCHEC   ${nom}\n${essai(() => shell(`logcat -d -t 80 | grep -iE "siloto|chromium|AndroidRuntime"`))}`);
+    if (prise) console.log('Écran :', (await texte().catch(() => '')).slice(0, 800));
+    throw e;
+  }
+}
+
+adb('wait-for-device');
+await pret();
+adb('root');
+await attendreMs(3000);
+adb('wait-for-device');
+console.log(`Android ${shell('getprop ro.build.version.release')}, WebView ${/versionName=(\S+)/.exec(shell('dumpsys package com.google.android.webview'))?.[1]}, SELinux ${shell('getenforce')}`);
+essai(() => adb('uninstall', PAQUET));
+adb('install', '-r', APK);
+adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
+
+let cle = Buffer.alloc(0);
+await situation('Première connexion, adresse et mot de passe saisis une fois', async () => {
+  lancer();
+  await toucherAndroid(/^https:\/\/…$/);
+  shell(`input text http://localhost:${PORT}`);
+  photo('adresse');
+  shell('input keyevent 111');
+  await toucherAndroid(/^Continuer$/);
+  await brancher();
+  await voir('Créer votre espace', 60);
+  // Retient la clé des données au passage, pour vérifier ensuite qu'elle n'est écrite nulle part.
+  await commande('Runtime.enable', {});
+  await commande('Runtime.addBinding', { name: 'temoin' });
+  await dans(`(() => { const b = btoa; window.btoa = (t) => { if (t.length === 32) temoin(b(t)); return b(t); }; })()`);
+  await saisir("Code d'installation", process.env.CODE_INSTALLATION ?? 'installation-de-test');
+  await saisir('Votre mot de passe', MOT);
+  await saisir('Le même, encore une fois', MOT);
+  photo('creation');
+  await cliquer('Créer mon compte');
+  await voir('Vos codes de secours', 90);
+  await dans(`document.querySelector('input[type=checkbox]').click()`);
+  await cliquer('Continuer');
+  await voir('Bienvenue', 90);
+  // Android rend la clé qu'il protège : c'est bien celle qui a été vue passer.
+  const rendue = await dans<string>(`(async () => {
+    const d = await new Promise((oui) => { const r = indexedDB.open('siloto'); r.onsuccess = () => oui(r.result); });
+    const c = await new Promise((oui) => { const r = d.transaction('meta').objectStore('meta').get(${j(LIGNE_CONFIANCE)}); r.onsuccess = () => oui(r.result); });
+    d.close();
+    return new Promise((oui) => { SilotoAndroid.onmessage = (e) => oui(JSON.parse(e.data).valeur); SilotoAndroid.postMessage(JSON.stringify({ n: 9999, action: 'ouvrir', donnees: c.valeur.android })); });
+  })()`);
+  if (!rendue || vues.at(-1) !== rendue) throw new Error('La clé témoin n’est pas celle des données.');
+  cle = Buffer.from(rendue, 'base64');
+  if (await mdpDemande()) throw new Error('Mot de passe demandé une seconde fois.');
+  await saisir('Votre prénom', PRENOM);
+  await cliquer('Commencer');
+  await voir(PRENOM);
+  await noter(TEMOIN);
+  await dans(`navigator.serviceWorker.ready.then(() => true)`);
+  photo('projets');
+});
+
+await situation('Fermeture complète, puis réouverture (deux fois)', async () => {
+  for (let i = 0; i < 2; i++) { arreter(); lancer(); await accesDirect('Réouverture'); }
+});
+
+await situation('Verrouillage du téléphone avec un code, puis déverrouillage', async () => {
+  shell(`locksettings set-pin ${CODE}`);
+  for (const ferme of [false, true]) {
+    if (ferme) arreter();
+    shell('input keyevent 223');
+    await jusqua('le téléphone verrouillé', verrouEcran);
+    if (!ferme) photo('verrouille');
+    await attendreMs(8000);
+    await deverrouillerEcran();
+    if (ferme) lancer();
+    await accesDirect('Déverrouillage');
+  }
+});
+
+await situation('Redémarrage réel du téléphone', async () => {
+  const avant = shell('cat /proc/sys/kernel/random/boot_id');
+  adb('reboot');
+  await attendreMs(15_000);
+  adb('wait-for-device');
+  await pret();
+  adb('root');
+  await attendreMs(3000);
+  adb('wait-for-device');
+  if (shell('cat /proc/sys/kernel/random/boot_id') === avant) throw new Error('Le téléphone n’a pas redémarré.');
+  adb('reverse', `tcp:${PORT}`, `tcp:${PORT}`);
+  await attendreMs(10_000);
+  await deverrouillerEcran();
+  lancer();
+  await accesDirect('Redémarrage');
+});
+
+await situation('Dix jours sans ouverture (horloge du téléphone avancée)', async () => {
+  arreter();
+  shell('settings put global auto_time 0');
+  const avant = Number(shell('date +%s'));
+  shell(`date @${avant + 10 * 86_400}`);
+  if (Number(shell('date +%s')) < avant + 9 * 86_400) throw new Error('L’horloge n’a pas avancé.');
+  shell('input keyevent 224');
+  if (verrouEcran()) await deverrouillerEcran();
+  lancer();
+  await accesDirect('Dix jours');
+});
+
+await situation('Hors ligne : réouverture, lecture et saisie', async () => {
+  arreter();
+  reseau(false);
+  lancer();
+  await accesDirect('Hors ligne');
+  if (await dans<boolean>(`fetch('/api/etat', { cache: 'no-store' }).then(() => true, () => false)`)) throw new Error('Le réseau répond encore.');
+  await noter(HORS_LIGNE);
+  photo('hors-ligne');
+  arreter();
+  lancer();
+  await accesDirect('Hors ligne', HORS_LIGNE);
+  reseau(true);
+  arreter();
+  lancer();
+  await accesDirect('Retour du réseau', HORS_LIGNE);
+});
+
+await situation('Copie chiffrée enregistrée dans Téléchargements', async () => {
+  await aller('reglages');
+  await saisir('Phrase secrète', 'phrase de la copie', 'Créer la copie');
+  await saisir('La même phrase, encore une fois', 'phrase de la copie', 'Créer la copie');
+  await cliquer('Créer la copie');
+  await toucherAndroid(/^(Save|SAVE|Enregistrer|ENREGISTRER)$/);
+  const fichier = await jusqua('le fichier de copie', () => essai(() => shell('ls /sdcard/Download/*siloto* /sdcard/Documents/*siloto* 2>/dev/null')).split('\n')[0]);
+  await attendreMs(3000);
+  const copie = JSON.parse(brut('exec-out', `cat '${fichier}'`).toString()) as { format: string };
+  if (copie.format !== 'siloto-copie' || JSON.stringify(copie).includes(TEMOIN)) throw new Error('Copie incorrecte.');
+  photo('copie');
+});
+
+await situation('Rien de lisible dans le dossier de l’application', async () => {
+  // Un texte témoin, volontairement en clair, prouve que la recherche voit bien ce dossier.
+  await dans(`localStorage.setItem('temoin-visible', 'texte-visible-expres')`);
+  await attendreMs(8000);
+  arreter();
+  const vus = chercher({
+    temoin: Buffer.from('texte-visible-expres'), 'clé des données': cle, 'clé des données (base64)': Buffer.from(cle.toString('base64')), 'clé des données (hexa)': Buffer.from(cle.toString('hex')),
+    'mot de passe': Buffer.from(MOT), fiche: Buffer.from(TEMOIN), 'fiche hors ligne': Buffer.from(HORS_LIGNE), prénom: Buffer.from(PRENOM),
+    'mot de passe (utf-16)': Buffer.from(MOT, 'utf16le'), 'fiche (utf-16)': Buffer.from(TEMOIN, 'utf16le'),
+  });
+  if (vus.join() !== 'temoin') throw new Error(`Trouvé en clair : ${vus.join(', ') || 'pas même le témoin'}.`);
+  lancer();
+  await accesDirect('Après la recherche');
+});
+
+await situation('Déconnexion volontaire : mot de passe exigé, puis données retrouvées', async () => {
+  await aller('reglages');
+  await cliquer('Se déconnecter');
+  await voir('Bon retour');
+  arreter();
+  lancer();
+  await brancher();
+  await voir('Bon retour', 60);
+  photo('deconnexion');
+  await saisir('Mot de passe', MOT);
+  await cliquer('Ouvrir Siloto');
+  await voir('Projets', 60);
+  arreter();
+  lancer();
+  await accesDirect('Après reconnexion');
+});
+
+await situation('Désinstallation, réinstallation : nouvelle authentification, appareil vide', async () => {
+  adb('uninstall', PAQUET);
+  adb('install', APK);
+  lancer();
+  await toucherAndroid(/^https:\/\/…$/);
+  shell(`input text http://localhost:${PORT}`);
+  shell('input keyevent 111');
+  await toucherAndroid(/^Continuer$/);
+  await brancher();
+  await voir('Bon retour', 60);
+  await saisir('Mot de passe', MOT);
+  await cliquer('Ouvrir Siloto');
+  await voir('Bienvenue', 60);
+  if ((await texte()).includes(PRENOM)) throw new Error('Des données sont restées.');
+});
+
+prise!.close();
+console.log(`\n${resultats.join('\n')}`);

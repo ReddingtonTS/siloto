@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Demandée seulement si la personne calcule ses horaires de prière à partir de sa position. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <!-- Aucune sauvegarde ni transfert par Google : un nouveau téléphone redemande le mot de passe. -->
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/transfert"
+        android:fullBackupContent="false"
+        android:icon="@mipmap/icone"
+        android:label="@string/nom"
+        android:theme="@style/Siloto"
+        android:usesCleartextTraffic="false">
+        <activity
+            android:name=".Principale"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|fontScale"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

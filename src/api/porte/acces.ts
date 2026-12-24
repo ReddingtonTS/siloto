@@ -87,6 +87,46 @@ export async function installer(p: Porte, e: { code: string; reponse: Registrati
   return { codes: c.codes, jeton: s.jeton };
 }
 
+/* ---- Mot de passe ---- */
+
+/** Sel public, le même pour tous les appareils : sans lui, un nouvel appareil ne pourrait pas tirer la même clé du mot de passe. */
+export const lireSel = async (p: Porte) => (await r(p, 'SELECT valeur FROM sel WHERE id = 1').first<{ valeur: string }>())?.valeur ?? null;
+export const aMotDePasse = async (p: Porte, compte: number) => (await r(p, 'SELECT compte FROM motsdepasse WHERE compte = ?', compte).first()) !== null;
+const poser = async (p: Porte, compte: number, preuve: string) => r(p, 'INSERT INTO motsdepasse (compte, empreinte, modifieLe) VALUES (?1, ?2, ?3) ON CONFLICT (compte) DO UPDATE SET empreinte = ?2, modifieLe = ?3', compte, await empreinte(preuve), le(p));
+/** Deux comptes ne peuvent pas avoir le même : c'est lui qui dit lequel s'ouvre. */
+const dejaPris = { motsdepasse: new ErreurApi(409, 'mot_de_passe_refuse', 'Ce mot de passe ne peut pas être utilisé. Choisissez-en un autre.') };
+
+export async function installerParMotDePasse(p: Porte, e: { code: string; preuve: string; appareil: string }) {
+  const compte = await placeOuverte(p, e.code), s = await ouvrirSession(p, compte, e.appareil, null), c = await renouvelerCodes(p, compte);
+  await ensemble(p, [
+    r(p, 'INSERT INTO comptes (id, identifiant, creeLe) VALUES (?, ?, ?)', compte, aleatoire(32), le(p)),
+    r(p, 'DELETE FROM invitations WHERE id = ?', compte),
+    await poser(p, compte, e.preuve), ...c.requetes, s.requete, noter(p, compte, 'compte.cree', e.appareil),
+    ...(compte === INVITE ? [noter(p, PRINCIPAL, 'invitation.acceptee')] : []),
+  ], { comptes: placePrise(), ...dejaPris });
+  return { codes: c.codes, jeton: s.jeton };
+}
+
+/** Avec une session ouverte, renouvelle seulement la preuve d'identité ; sinon ouvre une session. */
+export async function connecterParMotDePasse(p: Porte, e: { preuve: string; appareil: string; session: Session | null }) {
+  const m = await r(p, 'SELECT compte FROM motsdepasse WHERE empreinte = ?', await empreinte(e.preuve)).first<{ compte: number }>();
+  // Même réponse dans les deux cas : elle ne dit pas que ce mot de passe est celui de l'autre compte.
+  if (!m || (e.session && e.session.compte !== m.compte)) throw new ErreurApi(401, 'mot_de_passe_invalide', "Ce mot de passe n'est pas le bon.");
+  if (e.session) {
+    await r(p, 'UPDATE sessions SET prouveeLe = ? WHERE id = ?', le(p), e.session.id).run();
+    return null;
+  }
+  const s = await ouvrirSession(p, m.compte, e.appareil, null);
+  await ensemble(p, [s.requete, noter(p, m.compte, 'connexion.motdepasse', e.appareil)]);
+  return s.jeton;
+}
+
+/** Le premier mot de passe d'un compte ancien se pose avec la seule session. Ensuite, il faut une preuve récente. */
+export async function changerMotDePasse(p: Porte, s: Session, preuve: string) {
+  if (!preuveRecente(p, s) && (await aMotDePasse(p, s.compte))) throw new ErreurApi(403, 'preuve_requise', 'Confirmez votre identité pour continuer.');
+  await ensemble(p, [await poser(p, s.compte, preuve), noter(p, s.compte, 'motdepasse.change')], dejaPris);
+}
+
 /* ---- Second compte, géré par le compte principal ---- */
 
 const reserve = (s: Session) => { if (s.compte !== PRINCIPAL) throw new ErreurApi(403, 'reserve', 'Seul le compte principal peut faire cela.'); };
@@ -108,7 +148,7 @@ export async function annulerInvitation(p: Porte, s: Session) {
 /** Retire l'accès en ligne. Les données de cette personne sont sur ses appareils : elles y restent. */
 export async function retirerInvite(p: Porte, s: Session) {
   reserve(s);
-  await ensemble(p, [...['sessions', 'cles', 'codes', 'journal'].map((t) => r(p, `DELETE FROM ${t} WHERE compte = ?`, INVITE)), r(p, 'DELETE FROM comptes WHERE id = ?', INVITE), noter(p, s.compte, 'compte.retire')]);
+  await ensemble(p, [...['sessions', 'cles', 'codes', 'motsdepasse', 'journal'].map((t) => r(p, `DELETE FROM ${t} WHERE compte = ?`, INVITE)), r(p, 'DELETE FROM comptes WHERE id = ?', INVITE), noter(p, s.compte, 'compte.retire')]);
 }
 
 export async function optionsAjout(p: Porte, compte: number) {
@@ -125,8 +165,8 @@ export async function ajouterCle(p: Porte, compte: number, e: { nom: string; rep
 
 /** Une clé supprimée ferme aussi les sessions qu'elle a ouvertes : un appareil perdu ne garde pas son accès. */
 export async function supprimerCle(p: Porte, s: Session, id: string) {
-  // La condition est dans la suppression : deux demandes simultanées ne peuvent pas retirer les deux dernières clés.
-  const cle = await r(p, 'DELETE FROM cles WHERE id = ?1 AND compte = ?2 AND (SELECT count(*) FROM cles WHERE compte = ?2) > 1 RETURNING nom', id, s.compte).first<{ nom: string }>();
+  // La condition est dans la suppression : deux demandes simultanées ne peuvent pas retirer les deux dernières clés. Avec un mot de passe, aucune clé n'est nécessaire.
+  const cle = await r(p, 'DELETE FROM cles WHERE id = ?1 AND compte = ?2 AND ((SELECT count(*) FROM cles WHERE compte = ?2) > 1 OR EXISTS (SELECT 1 FROM motsdepasse WHERE compte = ?2)) RETURNING nom', id, s.compte).first<{ nom: string }>();
   if (cle) return void (await p.base.batch([r(p, 'DELETE FROM sessions WHERE cle = ? AND compte = ? AND id <> ?', id, s.compte, s.id), noter(p, s.compte, 'cle.supprimee', cle.nom)]));
   if (await r(p, 'SELECT id FROM cles WHERE id = ? AND compte = ?', id, s.compte).first()) throw new ErreurApi(409, 'derniere_cle', "C'est votre seule clé d'accès. Ajoutez-en une autre avant de la supprimer.");
   throw new ErreurApi(404, 'introuvable', "Cette clé d'accès n'existe plus.");
@@ -214,6 +254,7 @@ const date = (n: number | null) => (n === null ? null : new Date(n).toISOString(
 
 export async function securite(p: Porte, actuelle: Session) {
   const moi = actuelle.compte;
+  const motDePasse = await aMotDePasse(p, moi);
   const [cles, appareils, codes, journal, invites, invitations] = await p.base.batch<never>([
     r(p, 'SELECT id, nom, creeLe, utiliseeLe FROM cles WHERE compte = ? ORDER BY creeLe', moi), r(p, 'SELECT id, appareil, creeLe, vueLe FROM sessions WHERE compte = ? AND expireLe > ? ORDER BY vueLe DESC', moi, le(p)),
     r(p, 'SELECT count(*) AS n FROM codes WHERE compte = ? AND utiliseLe IS NULL', moi), r(p, 'SELECT id, action, detail, le FROM journal WHERE compte = ? ORDER BY le DESC LIMIT 30', moi),
@@ -223,6 +264,7 @@ export async function securite(p: Porte, actuelle: Session) {
   return {
     cles: cles.results.map((k) => ({ ...k, creeLe: date(k.creeLe), utiliseeLe: date(k.utiliseeLe) })),
     appareils: appareils.results.map((a) => ({ id: a.id, appareil: a.appareil, creeLe: date(a.creeLe), vueLe: date(a.vueLe), actuel: a.id === actuelle.id })),
+    motDePasse,
     codesRestants: codes.results[0]!.n,
     journal: journal.results.map((j) => ({ ...j, le: date(j.le) })),
     // Le compte invité ne voit rien de l'autre, et le principal voit seulement que le second compte existe.

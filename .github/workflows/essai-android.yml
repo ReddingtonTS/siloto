@@ -1,0 +1,47 @@
+# Compile l'application Android et la met à l'essai sur un téléphone simulé, avec des données fictives. Rien n'est publié ni mis en ligne.
+name: Essai Android
+on:
+  push:
+    branches: [essai-android]
+permissions:
+  contents: read
+concurrency:
+  group: essai-android
+  cancel-in-progress: true
+jobs:
+  essai:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PORT: 8792
+      APK: android/app/build/outputs/apk/debug/app-debug.apk
+      IMAGE: system-images;android-35;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: gradle -p android --no-daemon lintDebug assembleDebug
+      - run: npm run build:protegee
+      - name: Démarrer Siloto sur cette machine
+        run: |
+          ORIGINE=http://localhost:$PORT SECRET_SESSION=secret-de-test-de-plus-de-32-caracteres CODE_INSTALLATION=installation-de-test nohup bash e2e/porte.sh > porte.log 2>&1 &
+          for i in $(seq 90); do curl -fs "http://localhost:$PORT/api/etat" && exit 0; sleep 1; done; cat porte.log; exit 1
+      - name: Démarrer le téléphone simulé
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          (yes || true) | sdkmanager --install "$IMAGE" emulator platform-tools > /dev/null
+          echo no | avdmanager create avd -n telephone -k "$IMAGE" -d pixel_6
+          nohup emulator -avd telephone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > telephone.log 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          timeout 400 adb wait-for-device
+      - run: node --import tsx e2e/android.ts
+        env: { PHOTOS: photos, CODE_INSTALLATION: installation-de-test }
+      - if: failure()
+        run: tail -50 porte.log telephone.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: photos, path: photos, retention-days: 3, if-no-files-found: ignore }

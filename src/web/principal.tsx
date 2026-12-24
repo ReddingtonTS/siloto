@@ -5,6 +5,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { Application } from './Application.tsx';
+import { PROTEGEE } from './mode.ts';
 import { FiletErreur } from './FiletErreur.tsx';
 import './style/jetons.css';
 import './style/base.css';
@@ -20,5 +21,10 @@ import './style/revisions.css';
 import './style/bibliotheque.css';
 import './style/finances.css';
 
-registerSW({ immediate: true });
+/** Une mise à jour recharge la page, mais jamais pendant une saisie. */
+const recharger = () => {
+  if (document.querySelector('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '')) setTimeout(recharger, 1_000);
+  else location.reload();
+};
+registerSW({ immediate: true, ...(PROTEGEE ? { onNeedReload: recharger } : {}) });
 createRoot(document.getElementById('racine')!).render(<StrictMode><FiletErreur><Application /></FiletErreur></StrictMode>);

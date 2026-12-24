@@ -10,7 +10,8 @@ import { PROTEGEE } from '../mode.ts';
 import { donnerCle } from '../verrou/chiffrement.ts';
 import { allerConnexion } from '../verrou/session.ts';
 import { verrouiller as verrouillerSiloto } from '../verrou/rafraichir.ts';
-import { ChangerPhrase } from '../verrou/Verrou.tsx';
+import { oublierConfiance } from '../verrou/confiance.ts';
+import { ChangerMotDePasse, ResterOuvert } from '../verrou/Verrou.tsx';
 import { verrouiller } from './coffre.ts';
 import { HorsLigne } from '../coran/HorsLigne.tsx';
 import { AnciennesRubriques } from './AnciennesRubriques.tsx';
@@ -27,13 +28,14 @@ function Protection({ surCodes }: { surCodes: (codes: string[]) => void }) {
   return (
     <>
       <section className="section"><h2>Verrou de cet appareil</h2><div className="carte">
-        <p>Siloto se verrouille à la fermeture, mais pas quand vous rafraîchissez la page. Il se verrouille aussi après 15 minutes en arrière-plan ou 30 minutes sans geste.</p>
-        <div className="actions"><button type="button" className="bouton" onClick={verrouillerSiloto}>Verrouiller maintenant</button></div>
-        <details><summary>Changer la phrase</summary><ChangerPhrase /></details>
+        <ResterOuvert />
+        <div className="actions"><button type="button" className="bouton" onClick={() => void oublierConfiance(local).then(verrouillerSiloto)}>Verrouiller maintenant</button></div>
+        <p className="discret">Verrouiller redemande le mot de passe, une fois.</p>
+        <details><summary>Changer le mot de passe</summary><ChangerMotDePasse /></details>
       </div></section>
       <AccesCompte surCodes={surCodes} />
       <section className="section"><h2>Connexion de cet appareil</h2><div className="carte">
-        <p>Se déconnecter ferme l'accès en ligne. Vos données restent ici, chiffrées, et s'ouvriront après une nouvelle connexion.</p>
+        <p>Se déconnecter ferme l'accès en ligne. Vos données restent ici, chiffrées. Le mot de passe sera redemandé.</p>
         {erreur && <p role="alert" className="alerte">{erreur}</p>}
         <div className="actions"><button type="button" className="bouton" onClick={() => void envoyer('/deconnexion').then(allerConnexion, (e) => setErreur(messageErreur(e)))}>Se déconnecter</button></div>
       </div></section>
@@ -68,7 +70,7 @@ export function ReglagesSansCompte({ efface }: { efface: () => void }) {
       <AnciennesRubriques />
       <section className="section"><h2>Confidentialité</h2><div className="carte creuse">
         {PROTEGEE
-          ? <p>Vos données restent dans le navigateur de cet appareil, chiffrées avec votre phrase. Le serveur ne connaît ni votre prénom ni vos fiches. Il garde vos clés d'accès, le type de vos appareils et la date de vos connexions, le temps nécessaire pour vous reconnaître. Effacer les données du navigateur efface aussi Siloto.</p>
+          ? <p>Vos données restent dans le navigateur de cet appareil, chiffrées. Le serveur ne reçoit jamais votre mot de passe. Il ne connaît ni votre prénom ni vos fiches. Il garde une empreinte pour reconnaître votre mot de passe, vos clés d'accès, le type de vos appareils et la date de vos connexions, le temps nécessaire pour vous reconnaître. Effacer les données du navigateur efface aussi Siloto.</p>
           : <p>Vos données restent dans le navigateur de cet appareil. Une personne qui déverrouille l'appareil peut les lire, sauf le contenu des documents conservés, qui reste chiffré. Effacer les données du navigateur efface aussi Siloto.</p>}
         {confirmer && <p className="alerte">Tout sera effacé de cet appareil, définitivement. Seule une copie permettra de retrouver vos données.</p>}
         <div className="actions">

@@ -1,8 +1,9 @@
 import type { BaseLocale } from '../base-locale.ts';
-import { cle as cleDePhrase } from '../sans-compte/sauvegarde.ts';
-import { donnerCle, LIGNE_VERROU } from './chiffrement.ts';
+import { cle as cleDePhrase } from '../derivation.ts';
+import { cleOuverte, donnerCle, LIGNE_VERROU } from './chiffrement.ts';
 
-export const LONGUEUR_MIN = 12;
+/** Pour un nouveau mot de passe. Une phrase plus courte, choisie avant, ouvre toujours. */
+export const LONGUEUR_MIN = 15;
 const ITERATIONS = 600_000;
 /** Message destiné à la personne. */
 export class ErreurVerrou extends Error {}
@@ -17,7 +18,7 @@ export const aUnVerrou = async (b: BaseLocale) => (await lire(b)) !== undefined;
 
 /** La phrase ne chiffre que la clé des données : changer de phrase ne réécrit donc aucune donnée. */
 async function enregistrer(b: BaseLocale, phrase: string, donnees: Uint8Array<ArrayBuffer>) {
-  if (phrase.length < LONGUEUR_MIN) throw new ErreurVerrou(`La phrase doit contenir au moins ${LONGUEUR_MIN} caractères.`);
+  if (phrase.length < LONGUEUR_MIN) throw new ErreurVerrou(`Le mot de passe doit contenir au moins ${LONGUEUR_MIN} caractères.`);
   const sel = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const cle = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: cadre }, await cleDePhrase(phrase, sel, ITERATIONS), donnees);
   await b.meta.put({ cle: LIGNE_VERROU, valeur: { iterations: ITERATIONS, sel, iv, cle } satisfies Verrou });
@@ -25,23 +26,28 @@ async function enregistrer(b: BaseLocale, phrase: string, donnees: Uint8Array<Ar
 
 async function retrouver(b: BaseLocale, phrase: string) {
   const v = await lire(b);
-  if (!v) throw new ErreurVerrou('Aucune phrase n’est enregistrée sur cet appareil.');
+  if (!v) throw new ErreurVerrou('Aucun mot de passe n’est enregistré sur cet appareil.');
   try {
     return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: v.iv, additionalData: cadre }, await cleDePhrase(phrase, v.sel, v.iterations), v.cle));
   } catch {
-    throw new ErreurVerrou('Cette phrase n’est pas la bonne.');
+    throw new ErreurVerrou('Ce mot de passe n’est pas le bon.');
   }
 }
 
 export async function creerVerrou(b: BaseLocale, phrase: string) {
   // Remplacer un verrou rendrait illisible tout ce qu'il protège.
-  if (await aUnVerrou(b)) throw new ErreurVerrou('Une phrase existe déjà sur cet appareil.');
+  if (await aUnVerrou(b)) throw new ErreurVerrou('Un mot de passe existe déjà sur cet appareil.');
   const donnees = crypto.getRandomValues(new Uint8Array(32));
   await enregistrer(b, phrase, donnees);
   donnerCle(donnees);
 }
 export const ouvrirVerrou = async (b: BaseLocale, phrase: string) => donnerCle(await retrouver(b, phrase));
-export const changerPhrase = async (b: BaseLocale, ancienne: string, nouvelle: string) => enregistrer(b, nouvelle, await retrouver(b, ancienne));
+/** Siloto doit être ouvert. Les données ne sont pas réécrites. */
+export async function remplacerPhrase(b: BaseLocale, nouvelle: string) {
+  const cle = cleOuverte();
+  if (!cle) throw new ErreurVerrou('Siloto est verrouillé.');
+  await enregistrer(b, nouvelle, new Uint8Array(cle));
+}
 
 /** À appeler une fois l'appareil ouvert par sa phrase : c'est elle, et non le compte, qui prouve que ces données sont les siennes. */
 export const lierCompte = (b: BaseLocale, compte: string) => b.meta.put({ cle: LIGNE_COMPTE, valeur: compte });
@@ -49,7 +55,7 @@ export const compteLie = async (b: BaseLocale) => (await b.meta.get(LIGNE_COMPTE
 
 const HORS_ECRAN = 15 * 60_000, SANS_GESTE = 30 * 60_000;
 
-/** Verrouille après 15 minutes en arrière-plan, ou 30 minutes sans toucher l'écran. Une récitation en cours n'est pas interrompue. */
+/** Signale 15 minutes en arrière-plan, ou 30 minutes sans toucher l'écran. Une récitation en cours n'est pas interrompue. */
 export function surveiller(verrouiller: () => void) {
   let geste = Date.now(), cache = 0;
   const verifier = () => {

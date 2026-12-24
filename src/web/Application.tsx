@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ErreurReseau, lire } from './api.ts';
 import { lireMeta, local } from './base-locale.ts';
 import { Accueil } from './ecrans/Accueil.tsx';
@@ -23,10 +23,11 @@ import { ReglagesSansCompte } from './sans-compte/ReglagesSansCompte.tsx';
 import { Logo, Motif } from './decor.tsx';
 import { PROTEGEE } from './mode.ts';
 import { estOuvert } from './verrou/chiffrement.ts';
+import { cleDeConfiance, resteOuvert } from './verrou/confiance.ts';
 import { confierAuDepart, reprendreCle, rouvrir, verrouiller } from './verrou/rafraichir.ts';
 import { allerConnexion, verifierSession } from './verrou/session.ts';
 import { aUnVerrou, compteLie, lierCompte, surveiller } from './verrou/verrou.ts';
-import { Verrou } from './verrou/Verrou.tsx';
+import { ChoisirMotDePasse, Proteger, Verrou } from './verrou/Verrou.tsx';
 import { Bascule } from './ecrans/Apparence.tsx';
 import { Icone } from './icones.tsx';
 import { adresseActuelle, BARRE, livreOuvert, MENU, moduleDe, ouvrageOuvert, revisionOuverte, sourateOuverte } from './modules.ts';
@@ -38,23 +39,28 @@ const LecteurCours = lazy(() => import('./ecrans/cours/LecteurCours.tsx'));
 
 const LecteurLivre = lazy(() => import('./ecrans/bibliotheque/LecteurLivre.tsx'));
 
-type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'proteger' | 'verrouille' | 'ouvert';
+type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'proteger' | 'verrouille' | 'choisir' | 'ouvert';
 
 export function Application() {
   const [phase, setPhase] = useState<Phase>('chargement');
   const [nom, setNom] = useState('');
   /** Compte connecté, quand le réseau a permis de le vérifier. */
-  const [compte, setCompte] = useState<{ id?: string; autre: boolean }>({ autre: false });
+  const [compte, setCompte] = useState<{ id?: string; autre: boolean; motDePasse?: boolean }>({ autre: false });
+
+  /** Un compte d'avant le mot de passe en choisit un, une fois ses données ouvertes. */
+  const aChoisir = useRef(false);
 
   const verifier = useCallback(async () => {
     if (PROTEGEE && !estOuvert()) {
-      // La connexion reste vérifiée à chaque rafraîchissement : seule la phrase n'est pas redemandée.
+      // La connexion reste vérifiée à chaque rafraîchissement : seul le mot de passe n'est pas redemandé, ni après une fermeture si l'appareil s'en souvient.
       const [s, cle] = await Promise.all([verifierSession(), reprendreCle()]);
       if (s.etat === 'fermee') return allerConnexion();
       const lie = await compteLie(local), autre = !!s.compte && !!lie && lie !== s.compte;
-      setCompte({ id: s.compte, autre });
-      if (autre || !(await rouvrir(local, cle))) return setPhase((await aUnVerrou(local)) ? 'verrouille' : 'proteger');
+      setCompte({ id: s.compte, autre, motDePasse: s.motDePasse });
+      aChoisir.current = !autre && s.motDePasse === false;
+      if (autre || !((await rouvrir(local, cle)) || (await rouvrir(local, await cleDeConfiance(local))))) return setPhase((await aUnVerrou(local)) ? 'verrouille' : 'proteger');
     }
+    if (aChoisir.current) return setPhase('choisir');
     if (SANS_COMPTE) {
       const prenom = await lireMeta<string>(local, 'nom');
       setNom(prenom ?? '');
@@ -82,7 +88,7 @@ export function Application() {
     // Au retour dans Siloto, une déconnexion faite depuis un autre appareil prend effet.
     const retour = () => { if (!document.hidden) void verifierSession().then((s) => { if (s.etat === 'fermee') allerConnexion(); }); };
     document.addEventListener('visibilitychange', retour);
-    const arreter = surveiller(verrouiller);
+    const arreter = surveiller(() => void resteOuvert(local).then((oui) => { if (!oui) verrouiller(); }));
     return () => { arreter(); document.removeEventListener('visibilitychange', retour); };
   }, [phase]);
   // Dès que la clé existe, écran de bienvenue compris.
@@ -91,7 +97,10 @@ export function Application() {
 
   if (phase === 'chargement') return null;
   if (phase === 'ouvert') return <><RappelsJeune /><Ouverte nom={nom} deconnecte={deconnecte} efface={() => void verifier()} /></>;
-  if (phase === 'proteger' || phase === 'verrouille') return <Verrou nouveau={phase === 'proteger'} autre={compte.autre} suite={() => void (compte.id ? lierCompte(local, compte.id) : Promise.resolve()).then(verifier)} />;
+  const deverrouille = () => { if (phase !== 'verrouille') aChoisir.current = false; void (compte.id ? lierCompte(local, compte.id) : Promise.resolve()).then(verifier); };
+  if (phase === 'verrouille') return <Verrou autre={compte.autre} suite={deverrouille} />;
+  if (phase === 'proteger') return <Proteger existe={compte.motDePasse === true} suite={deverrouille} />;
+  if (phase === 'choisir') return <ChoisirMotDePasse suite={deverrouille} />;
   if (SANS_COMPTE) return <Bienvenue suite={() => void verifier()} />;
   return <Seuil phase={phase} suite={() => void verifier()} />;
 }

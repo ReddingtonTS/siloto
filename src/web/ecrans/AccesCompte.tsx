@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ajouterCle, avecPreuve, envoyer, lire, messageErreur } from '../api.ts';
+import { dansAndroid } from '../android.ts';
+import { Boite } from '../composants.tsx';
+import { entrer } from '../connexion/motdepasse.ts';
+import { ajouterCle, avecPreuve, confirmerAvec, envoyer, lire, messageErreur } from '../api.ts';
 
 interface Securite {
   cles: { id: string; nom: string; creeLe: string; utiliseeLe: string | null }[];
   appareils: { id: string; appareil: string; vueLe: string; actuel: boolean }[];
+  /** Absent dans la version avec comptes. */
+  motDePasse?: boolean;
   codesRestants: number;
   /** Pour le compte principal de la version protégée. */
   second?: { compte: { creeLe: string } | null; invitationJusquA: string | null };
@@ -11,7 +16,7 @@ interface Securite {
 }
 
 const ACTIONS: Record<string, string> = {
-  'compte.cree': 'Compte créé', 'connexion.cle': "Connexion par clé d'accès", 'connexion.secours': 'Connexion par code de secours', deconnexion: 'Déconnexion',
+  'compte.cree': 'Compte créé', 'connexion.cle': "Connexion par clé d'accès", 'connexion.secours': 'Connexion par code de secours', 'connexion.motdepasse': 'Connexion par mot de passe', 'motdepasse.change': 'Mot de passe changé', deconnexion: 'Déconnexion',
   'appareil.deconnecte': 'Appareil déconnecté', 'cle.ajoutee': "Clé d'accès ajoutée", 'cle.supprimee': "Clé d'accès supprimée", 'codes.renouveles': 'Codes de secours renouvelés',
   'invitation.creee': 'Invitation créée', 'invitation.annulee': 'Invitation annulée', 'invitation.acceptee': 'Second compte créé', 'compte.retire': 'Second compte retiré', 'essais.bloques': 'Essais de connexion répétés, bloqués',
   export: 'Données exportées', 'fiche.supprimee': 'Fiche mise à la corbeille', 'fiche.restauree': 'Fiche restaurée', 'corbeille.videe': 'Corbeille vidée',
@@ -40,6 +45,20 @@ function SecondCompte({ s, agir, confirmer, apresConfirmation }: { s: NonNullabl
   );
 }
 
+/** Confirmer son identité avec le mot de passe, avant une action sensible. */
+function Confirmation({ fini }: { fini: (e?: Error) => void }) {
+  const [erreur, setErreur] = useState('');
+  return (
+    <Boite titre="Confirmer votre identité" fermer={() => fini(Object.assign(new Error(), { name: 'AbortError' }))}>
+      <form className="section" onSubmit={(e) => { e.preventDefault(); setErreur(''); entrer(String(new FormData(e.currentTarget).get('motdepasse'))).then(() => fini(), (x) => setErreur(messageErreur(x))); }}>
+        <label>Mot de passe<input name="motdepasse" type="password" required autoComplete="current-password" autoFocus /></label>
+        {erreur && <p role="alert" className="alerte">{erreur}</p>}
+        <button className="bouton principal">Confirmer</button>
+      </form>
+    </Boite>
+  );
+}
+
 export type Agir = (faire: () => Promise<unknown>, succes?: string) => void;
 
 /** Clés d'accès, codes de secours, appareils connectés et opérations récentes. `children` se place avant les opérations. */
@@ -50,6 +69,12 @@ export function AccesCompte({ surCodes, children }: { surCodes: (codes: string[]
 
   const relire = useCallback(() => lire<Securite>('/securite').then(setS, (e) => setMessage(messageErreur(e))), []);
   useEffect(() => void relire(), [relire]);
+  const [demande, setDemande] = useState<{ fini: (e?: Error) => void } | null>(null), avecMotDePasse = s?.motDePasse === true;
+  useEffect(() => {
+    if (!avecMotDePasse) return;
+    confirmerAvec(() => new Promise((oui, non) => setDemande({ fini: (e) => { setDemande(null); if (e) non(e); else oui(); } })));
+    return () => confirmerAvec();
+  }, [avecMotDePasse]);
   const agir: Agir = (faire, succes = '') => void (async () => {
     setMessage('');
     setConfirmer(null);
@@ -60,14 +85,16 @@ export function AccesCompte({ surCodes, children }: { surCodes: (codes: string[]
 
   return (
     <>
+      {demande && <Confirmation fini={demande.fini} />}
       {message && <p role="alert" className="alerte">{message}</p>}
       {s && <>
-        <section className="section"><h2>Clés d'accès</h2><div className="carte">
+        {(s.cles.length > 0 || !dansAndroid()) && <section className="section"><h2>Clés d'accès</h2><div className="carte">
+          {s.motDePasse && <p>Facultatif : une clé d'accès ouvre aussi votre compte sur un nouvel appareil, sans remplacer le mot de passe.</p>}
           {s.cles.map((k) => <div className="ligne" key={k.id}><div><strong>{k.nom}</strong><p className="discret">{k.utiliseeLe ? `Utilisée le ${quand(k.utiliseeLe)}` : `Ajoutée le ${quand(k.creeLe)}`}</p></div>
-            {s.cles.length > 1 && <button type="button" className="bouton" onClick={apresConfirmation(k.id, () => agir(() => avecPreuve(() => envoyer('/cles/supprimer', { id: k.id })), "Clé d'accès supprimée."))}>{confirmer === k.id ? 'Confirmer' : 'Supprimer'}</button>}</div>)}
-          {s.cles.length === 1 && <p className="discret">Ajoutez une clé sur un deuxième appareil pour ne pas dépendre d'un seul.</p>}
-          <button type="button" className="bouton principal" onClick={() => agir(ajouterCle, "Clé d'accès ajoutée.")}>Ajouter une clé d'accès</button>
-        </div></section>
+            {(s.cles.length > 1 || s.motDePasse) && <button type="button" className="bouton" onClick={apresConfirmation(k.id, () => agir(() => avecPreuve(() => envoyer('/cles/supprimer', { id: k.id })), "Clé d'accès supprimée."))}>{confirmer === k.id ? 'Confirmer' : 'Supprimer'}</button>}</div>)}
+          {s.cles.length === 1 && !s.motDePasse && <p className="discret">Ajoutez une clé sur un deuxième appareil pour ne pas dépendre d'un seul.</p>}
+          {!dansAndroid() && <button type="button" className={s.motDePasse ? 'bouton' : 'bouton principal'} onClick={() => agir(ajouterCle, "Clé d'accès ajoutée.")}>Ajouter une clé d'accès</button>}
+        </div></section>}
         <section className="section"><h2>Codes de secours</h2><div className="carte">
           <p>{s.codesRestants > 1 ? `${s.codesRestants} codes encore utilisables` : s.codesRestants === 1 ? 'Un seul code encore utilisable' : 'Aucun code utilisable'}</p>
           {confirmer === 'codes' && <p className="alerte">Les anciens codes ne fonctionneront plus.</p>}
