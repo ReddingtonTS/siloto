@@ -123,7 +123,7 @@ const pret = () => jusqua('Android démarré', () => essai(() => shell('getprop 
 /** Siloto doit s'ouvrir seul, avec ses données. */
 async function accesDirect(situation: string, attendu = TEMOIN) {
   await brancher();
-  await voir('Projets', 60);
+  await voir('Accueil', 60);
   if (await mdpDemande()) throw new Error(`${situation} : mot de passe redemandé.`);
   await aller('projets');
   await voir(attendu);
@@ -306,7 +306,7 @@ await situation('Déconnexion volontaire : mot de passe exigé, puis données re
   photo('deconnexion');
   await saisir('Mot de passe', MOT);
   await cliquer('Ouvrir Siloto');
-  await voir('Projets', 60);
+  await voir('Accueil', 60);
   arreter();
   lancer();
   await accesDirect('Après reconnexion');
