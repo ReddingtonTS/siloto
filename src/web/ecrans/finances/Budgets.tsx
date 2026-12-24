@@ -27,9 +27,9 @@ export function LigneBudget({ e, ouvrir, aujourdhui }: { e: F<Enveloppe> & EtatB
   return (
     <li className="rang-budget"><button type="button" className="ligne-budget" aria-label={`Budget ${e.champs.nom}`} onClick={() => ouvrir({ quoi: 'budget', id: e.id })}>
       <Pastille icone={iconeBudget(e.champs)} ton="or" taille={26} />
-      <span className="corps-f"><strong>{e.champs.nom}</strong><span className="consomme">{euros(e.depense)}{e.budget !== null && <> / {euros(e.budget)}</>}</span>{e.periode !== 'mensuel' && <small>{nomPeriode(e, aujourdhui)}</small>}</span>
-      <span className={`reste-f${depasse ? ' depasse' : ''}`}>{e.reste === null ? 'Sans montant' : depasse ? `Dépassé : ${euros(-e.reste)}` : `Reste : ${euros(e.reste)}`}</span>
-      {e.budget !== null && <Jauge part={e.budget ? e.depense / e.budget : 0} nom={`Part consommée, ${e.champs.nom}`} ton="vert" />}
+      <span className="corps-f"><strong>{e.champs.nom}</strong><span className={`reste-f${depasse ? ' depasse' : ''}`}>{e.reste === null ? 'Sans montant' : depasse ? `Dépassé : ${euros(-e.reste)}` : `Reste : ${euros(e.reste)}`}</span>
+        <span className="consomme">{euros(e.depense)}{e.budget !== null && <> / {euros(e.budget)}</>}</span>{e.periode !== 'mensuel' && <small>{nomPeriode(e, aujourdhui)}</small>}
+        {e.budget !== null && <Jauge part={e.budget ? e.depense / e.budget : 0} nom={`Part consommée, ${e.champs.nom}`} ton="vert" />}</span>
     </button><button type="button" className="rond ajout-conso" aria-label={`Ajouter une consommation, ${e.champs.nom}`} onClick={() => ouvrir({ quoi: 'consommation', budget: e.id })}><Icone nom="plus" /></button></li>
   );
 }
