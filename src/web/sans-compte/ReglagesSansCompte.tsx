@@ -1,8 +1,15 @@
 import { lazy, Suspense, useState } from 'react';
 import type { TypeFiche } from '../../partage/types-fiches.ts';
 import { local, viderAppareil } from '../base-locale.ts';
+import { envoyer, messageErreur } from '../api.ts';
+import { AccesCompte } from '../ecrans/AccesCompte.tsx';
 import { Theme } from '../ecrans/Apparence.tsx';
+import { CodesSecours } from '../ecrans/Seuil.tsx';
 import { Entete } from '../decor.tsx';
+import { PROTEGEE } from '../mode.ts';
+import { allerConnexion } from '../verrou/session.ts';
+import { verrouiller as verrouillerSiloto } from '../verrou/verrou.ts';
+import { ChangerPhrase } from '../verrou/Verrou.tsx';
 import { verrouiller } from './coffre.ts';
 import { AnciennesRubriques } from './AnciennesRubriques.tsx';
 import { FaireCopie, ReprendreCopie } from './Copie.tsx';
@@ -12,8 +19,30 @@ const SourcesCoran = lazy(() => import('../ecrans/religion/SourcesCoran.tsx'));
 
 const TABLEAUX: [TypeFiche, string, string[]?][] = [['activite', 'Activités'], ['entretien', 'Entretiens'], ['priere', 'Prières'], ['mouvement', 'Finances'], ['don', 'Dons'], ['mesure', 'Poids', ['jour', 'poidsG']], ['evenement', 'Planning'], ['projet', 'Projets'], ['proche', 'Proches'], ['cours', 'Cours'], ['carte', 'Révisions']];
 
+/** Version protégée : qui peut ouvrir Siloto, en ligne et sur cet appareil. */
+function Protection({ surCodes }: { surCodes: (codes: string[]) => void }) {
+  const [erreur, setErreur] = useState('');
+  return (
+    <>
+      <section className="section"><h2>Verrou de cet appareil</h2><div className="carte">
+        <p>Siloto se verrouille à la fermeture, après 15 minutes en arrière-plan ou 30 minutes sans geste.</p>
+        <div className="actions"><button type="button" className="bouton" onClick={verrouillerSiloto}>Verrouiller maintenant</button></div>
+        <details><summary>Changer la phrase</summary><ChangerPhrase /></details>
+      </div></section>
+      <AccesCompte surCodes={surCodes} />
+      <section className="section"><h2>Connexion de cet appareil</h2><div className="carte">
+        <p>Se déconnecter ferme l'accès en ligne. Vos données restent ici, chiffrées, et s'ouvriront après une nouvelle connexion.</p>
+        {erreur && <p role="alert" className="alerte">{erreur}</p>}
+        <div className="actions"><button type="button" className="bouton" onClick={() => void envoyer('/deconnexion').then(allerConnexion, (e) => setErreur(messageErreur(e)))}>Se déconnecter</button></div>
+      </div></section>
+    </>
+  );
+}
+
 export function ReglagesSansCompte({ efface }: { efface: () => void }) {
   const [confirmer, setConfirmer] = useState(false);
+  const [codes, setCodes] = useState<string[] | null>(null);
+  if (codes) return <main className="page"><CodesSecours codes={codes} suite={() => setCodes(null)} /></main>;
   return (
     <main className="page reglages">
       <Entete teinte="siloto" icone="reglages" titre="Réglages" mot="Tout reste sur cet appareil" />
@@ -28,10 +57,13 @@ export function ReglagesSansCompte({ efface }: { efface: () => void }) {
           <button key={type} type="button" className="bouton" onClick={() => void (type === 'mouvement' ? tableauFinances(local) : type === 'don' ? tableauDons(local) : tableau(local, type, seulement)).then((t) => remettre(`siloto-${nom.toLowerCase()}-${new Date().toLocaleDateString('sv')}.csv`, t, 'text/csv')).catch(() => {})}>{nom}</button>
         ))}</div>
       </div></section>
+      {PROTEGEE && <Protection surCodes={setCodes} />}
       <section className="section" id="coran"><h2>Sources et références coraniques</h2><Suspense fallback={null}><SourcesCoran /></Suspense></section>
       <AnciennesRubriques />
       <section className="section"><h2>Confidentialité</h2><div className="carte creuse">
-        <p>Vos données restent dans le navigateur de cet appareil. Une personne qui déverrouille l'appareil peut les lire, sauf le contenu des documents conservés, qui reste chiffré. Effacer les données du navigateur efface aussi Siloto.</p>
+        {PROTEGEE
+          ? <p>Vos données restent dans le navigateur de cet appareil, chiffrées avec votre phrase. Le serveur connaît votre prénom, vos clés d'accès et vos connexions, jamais vos fiches. Effacer les données du navigateur efface aussi Siloto.</p>
+          : <p>Vos données restent dans le navigateur de cet appareil. Une personne qui déverrouille l'appareil peut les lire, sauf le contenu des documents conservés, qui reste chiffré. Effacer les données du navigateur efface aussi Siloto.</p>}
         {confirmer && <p className="alerte">Tout sera effacé de cet appareil, définitivement. Seule une copie permettra de retrouver vos données.</p>}
         <div className="actions">
           <button type="button" className="bouton" onClick={() => (confirmer ? void viderAppareil(local, true).then(() => { verrouiller(); location.hash = '#/'; efface(); }) : setConfirmer(true))}>{confirmer ? 'Confirmer et tout effacer' : 'Effacer Siloto de cet appareil'}</button>

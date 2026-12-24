@@ -1,36 +1,18 @@
-import {
-  generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
-  type AuthenticationResponseJSON, type AuthenticatorTransport, type RegistrationResponseJSON,
-} from '@simplewebauthn/server';
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import type { Base, Contexte, Transaction } from '../base.ts';
-import { aleatoire, base64url, depuisBase64url, empreinte, lireSigne, memeSecret, normaliserCode, nouveauCodeSecours, signer } from '../crypto.ts';
+import { aleatoire, empreinte, memeSecret, normaliserCode, nouveauCodeSecours } from '../crypto.ts';
 import { ErreurApi } from '../erreurs.ts';
 import { noter } from '../journal.ts';
 import { clesAcces, codesSecours, compte, defisUtilises, sessions } from '../schema.ts';
+import { lireDefi, optionsCreation, verifierConnexion, verifierEnregistrement, type Defi } from './webauthn.ts';
 
 const MINUTE = 60_000, JOUR = 1440 * MINUTE;
-const DUREE_DEFI = 5 * MINUTE;
 export const DUREE_SESSION = 90 * JOUR;
 const DUREE_PREUVE = 10 * MINUTE;
 const NOMBRE_CODES = 10;
 
-type Usage = 'installation' | 'ajout' | 'connexion';
-interface Defi { d: string; u: Usage; x: number; i?: string }
 export type Session = typeof sessions.$inferSelect;
-
-const rpID = (c: Contexte) => new URL(c.config.origine).hostname;
-
-/* ---- Défis : signés et gardés par le navigateur, donc aucune écriture avant une preuve valide. ---- */
-
-const nouveauDefi = (c: Contexte, d: string, u: Usage, i?: string) =>
-  signer(c.config.secretSession, { d, u, x: c.maintenant().getTime() + DUREE_DEFI, i } satisfies Defi);
-
-async function lireDefi(c: Contexte, jeton: string | undefined, usage: Usage): Promise<Defi> {
-  const d = jeton ? await lireSigne<Defi>(c.config.secretSession, jeton) : null;
-  if (!d || d.u !== usage || d.x < c.maintenant().getTime()) throw new ErreurApi(400, 'defi_expire', 'La demande a expiré. Recommencez.');
-  return d;
-}
 
 /** Un défi accepté ne peut pas resservir. */
 async function consommer(tx: Transaction, d: Defi) {
@@ -52,21 +34,7 @@ async function verifierInstallation(c: Contexte, code: string) {
 
 export async function optionsInstallation(c: Contexte, code: string, nom: string) {
   await verifierInstallation(c, code);
-  const identifiant = aleatoire(32);
-  const options = await generateRegistrationOptions({
-    rpName: 'Siloto', rpID: rpID(c), userName: nom, userDisplayName: nom, userID: depuisBase64url(identifiant), attestationType: 'none',
-    authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
-  });
-  return { options, defi: await nouveauDefi(c, options.challenge, 'installation', identifiant) };
-}
-
-async function verifierEnregistrement(c: Contexte, reponse: RegistrationResponseJSON, defi: Defi) {
-  const v = await verifyRegistrationResponse({
-    response: reponse, expectedChallenge: defi.d, expectedOrigin: c.config.origine, expectedRPID: rpID(c), requireUserVerification: true,
-  }).catch(() => null);
-  if (!v?.verified || !v.registrationInfo) throw new ErreurApi(400, 'cle_refusee', "La clé d'accès n'a pas pu être vérifiée.");
-  const k = v.registrationInfo.credential;
-  return { id: k.id, clePublique: base64url(k.publicKey), compteur: k.counter, transports: (k.transports ?? []) as string[] };
+  return optionsCreation(c, 'installation', nom, aleatoire(32));
 }
 
 export async function installer(c: Contexte, e: { code: string; nom: string; reponse: RegistrationResponseJSON; jeton?: string; appareil: string }) {
@@ -87,13 +55,7 @@ export async function installer(c: Contexte, e: { code: string; nom: string; rep
 export async function optionsAjout(c: Contexte) {
   const moi = await lireCompte(c.base);
   if (!moi) throw new ErreurApi(409, 'non_installe', "Le compte n'existe pas encore.");
-  const cles = await c.base.select().from(clesAcces);
-  const options = await generateRegistrationOptions({
-    rpName: 'Siloto', rpID: rpID(c), userName: moi.nom, userDisplayName: moi.nom, userID: depuisBase64url(moi.identifiantWebauthn), attestationType: 'none',
-    excludeCredentials: cles.map((k) => ({ id: k.id, transports: k.transports as AuthenticatorTransport[] })),
-    authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
-  });
-  return { options, defi: await nouveauDefi(c, options.challenge, 'ajout') };
+  return optionsCreation(c, 'ajout', moi.nom, moi.identifiantWebauthn, await c.base.select().from(clesAcces));
 }
 
 export async function ajouterCle(c: Contexte, e: { nom: string; reponse: RegistrationResponseJSON; jeton?: string }) {
@@ -122,10 +84,7 @@ export async function supprimerCle(c: Contexte, id: string) {
 
 /* ---- Connexion ---- */
 
-export async function optionsConnexion(c: Contexte) {
-  const options = await generateAuthenticationOptions({ rpID: rpID(c), userVerification: 'required' });
-  return { options, defi: await nouveauDefi(c, options.challenge, 'connexion') };
-}
+export { optionsConnexion } from './webauthn.ts';
 
 /** Avec une session ouverte, renouvelle seulement la preuve d'identité ; sinon ouvre une session. */
 export async function connecter(c: Contexte, e: { reponse: AuthenticationResponseJSON; jeton?: string; appareil: string; session: Session | null }) {
@@ -133,15 +92,12 @@ export async function connecter(c: Contexte, e: { reponse: AuthenticationRespons
   const refus = new ErreurApi(401, 'cle_refusee', "Cette clé d'accès n'est pas reconnue.");
   const [k] = await c.base.select().from(clesAcces).where(eq(clesAcces.id, e.reponse.id));
   if (!k) throw refus;
-  const v = await verifyAuthenticationResponse({
-    response: e.reponse, expectedChallenge: defi.d, expectedOrigin: c.config.origine, expectedRPID: rpID(c), requireUserVerification: true,
-    credential: { id: k.id, publicKey: depuisBase64url(k.clePublique), counter: k.compteur, transports: k.transports as AuthenticatorTransport[] },
-  }).catch(() => null);
-  if (!v?.verified) throw refus;
+  const compteur = await verifierConnexion(c, e.reponse, defi, k);
+  if (compteur === null) throw refus;
   const le = c.maintenant();
   return c.base.transaction(async (tx) => {
     await consommer(tx, defi);
-    await tx.update(clesAcces).set({ compteur: v.authenticationInfo.newCounter, utiliseeLe: le }).where(eq(clesAcces.id, k.id));
+    await tx.update(clesAcces).set({ compteur, utiliseeLe: le }).where(eq(clesAcces.id, k.id));
     if (e.session) {
       await tx.update(sessions).set({ prouveeLe: le }).where(eq(sessions.id, e.session.id));
       return null;

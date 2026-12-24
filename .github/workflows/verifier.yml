@@ -31,10 +31,12 @@ jobs:
       - run: npm run build
       - run: npm run worker:verifier
       - run: npm run build:sans-compte
+      - run: npm run build:protegee
       - run: sudo apt-get update -q && sudo apt-get install -yq age
       - run: npm run test:sauvegarde
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e:sans-compte
+      - run: npm run test:e2e:protegee
       - run: npm run test:e2e
       - run: npm run test:e2e
         env: { MOTEUR: cloudflare }

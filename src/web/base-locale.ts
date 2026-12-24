@@ -4,6 +4,8 @@ import type { IndexOuvrage } from '../partage/ouvrage.ts';
 import type { Carnet } from '../partage/revisions.ts';
 import type { FicheServeur, Operation } from '../partage/protocole.ts';
 import type { Champs, TypeFiche } from '../partage/types-fiches.ts';
+import { PROTEGEE } from './mode.ts';
+import { chiffrement } from './verrou/chiffrement.ts';
 
 export interface OperationLocale extends Operation {
   ordre: number;
@@ -54,12 +56,13 @@ export class BaseLocale extends Dexie {
   apercus!: EntityTable<ApercuLivre, 'id'>;
   meta!: Table<{ cle: string; valeur: unknown }, string>;
 
-  constructor(nom = 'siloto') {
+  constructor(nom = 'siloto', protegee = PROTEGEE) {
     super(nom);
     this.version(1).stores({ fiches: 'id, type', file: '++ordre, ficheId, opId', conflits: 'id, ficheId', meta: 'cle' });
     this.version(2).stores({ fichiers: 'id' });
     this.version(3).stores({ ouvrages: 'cle' });
     this.version(4).stores({ livres: 'id', apercus: 'id' });
+    if (protegee) this.use(chiffrement);
   }
 }
 

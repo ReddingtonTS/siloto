@@ -1,0 +1,16 @@
+{
+  // Version protégée : la porte vérifie la connexion avant de remettre le moindre fichier. Aucune mise en ligne n'est automatique.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "siloto",
+  "main": "src/api/porte/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // « run_worker_first » pour toutes les adresses : sans lui, les fichiers seraient publics.
+  "assets": { "directory": "./dist-protegee", "binding": "FICHIERS", "run_worker_first": true, "not_found_handling": "none" },
+  // L'identifiant est donné par Cloudflare à la création de la base. Celui-ci ne sert qu'aux essais sur ordinateur.
+  "d1_databases": [{ "binding": "ACCES", "database_name": "siloto-acces", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "porte" }],
+  "triggers": { "crons": ["15 3 * * *"] },
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false
+}

@@ -6,9 +6,10 @@ Siloto est en version bêta. Il réunit : salat, sport (GPX, FIT et suivi du poi
 
 Ce que la bêta ne fait pas : envoyer une notification quand elle est fermée (un événement peut être ajouté à l'agenda du téléphone, qui s'en charge), et synchroniser plusieurs appareils sans passer par une copie.
 
-Deux versions existent, avec les mêmes écrans :
+Trois versions existent, avec les mêmes écrans :
 
 - **Sans compte**, celle qui est publiée : tout reste sur l'appareil, avec des copies chiffrées dans un fichier. `npm run build:sans-compte`.
+- **Protégée**, pas encore en ligne : la même, derrière une connexion par clé d'accès, avec les données chiffrées sur l'appareil. `npm run build:protegee`.
 - **Avec comptes**, en réserve : un serveur synchronise les appareils. `npm run build`.
 
 ## Essayer la version avec comptes sur un ordinateur
@@ -30,6 +31,7 @@ Ouvrir http://localhost:5173 et saisir le code d'installation affiché dans le t
 | `npm run test:sauvegarde` | Sauvegarde chiffrée puis restauration à l'identique |
 | `npm run build && npm run test:e2e` | Parcours complet dans Chromium, hors ligne et restauration compris |
 | `npm run build:sans-compte && npm run test:e2e:sans-compte` | Version sans compte : tous les modules, hors ligne, copie, reprise, aucune donnée envoyée |
+| `npm run build:protegee && npm run test:e2e:protegee` | Version protégée : rien sans connexion, verrou, hors ligne, copie, déconnexion à distance |
 
 `test:sauvegarde` et `test:e2e` demandent un serveur PostgreSQL 16 de test (`SERVEUR_TEST`) et `age`. Avec `MOTEUR=cloudflare`, le parcours utilise le moteur de Cloudflare en local. `CHROMIUM` indique un navigateur déjà installé.
 

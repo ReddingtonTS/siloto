@@ -4,11 +4,11 @@ import type { ReponseSynchro } from '../partage/protocole.ts';
 import { TYPES_FICHES, type Champs, type TypeFiche } from '../partage/types-fiches.ts';
 import { ErreurReseau, ErreurServeur, envoyer } from './api.ts';
 import { enregistrer, lireFiches, local, viderAppareil, type Fiche } from './base-locale.ts';
+import { SANS_COMPTE } from './mode.ts';
 import { ecrire, purger } from './sans-compte/fiches.ts';
 import { synchroniser } from './synchro.ts';
 
-/** Version sans compte ni serveur, choisie à la construction (« npm run build:sans-compte »). */
-export const SANS_COMPTE = import.meta.env.MODE === 'sans-compte';
+export { SANS_COMPTE };
 
 type Situation = 'a_jour' | 'en_cours' | 'hors_ligne' | 'erreur';
 let situation: Situation = 'a_jour';

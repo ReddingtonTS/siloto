@@ -21,6 +21,11 @@ import { SANS_COMPTE, useSynchroAutomatique } from './etat.ts';
 import { Bienvenue } from './sans-compte/Bienvenue.tsx';
 import { ReglagesSansCompte } from './sans-compte/ReglagesSansCompte.tsx';
 import { Logo, Motif } from './decor.tsx';
+import { PROTEGEE } from './mode.ts';
+import { estOuvert } from './verrou/chiffrement.ts';
+import { allerConnexion, verifierSession } from './verrou/session.ts';
+import { aUnVerrou, surveiller } from './verrou/verrou.ts';
+import { Verrou } from './verrou/Verrou.tsx';
 import { Bascule } from './ecrans/Apparence.tsx';
 import { Icone } from './icones.tsx';
 import { adresseActuelle, BARRE, livreOuvert, MENU, moduleDe, ouvrageOuvert, revisionOuverte, sourateOuverte } from './modules.ts';
@@ -32,13 +37,17 @@ const LecteurCours = lazy(() => import('./ecrans/cours/LecteurCours.tsx'));
 
 const LecteurLivre = lazy(() => import('./ecrans/bibliotheque/LecteurLivre.tsx'));
 
-type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'ouvert';
+type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'proteger' | 'verrouille' | 'ouvert';
 
 export function Application() {
   const [phase, setPhase] = useState<Phase>('chargement');
   const [nom, setNom] = useState('');
 
   const verifier = useCallback(async () => {
+    if (PROTEGEE && !estOuvert()) {
+      if ((await verifierSession()) === 'fermee') return allerConnexion();
+      return setPhase((await aUnVerrou(local)) ? 'verrouille' : 'proteger');
+    }
     if (SANS_COMPTE) {
       const prenom = await lireMeta<string>(local, 'nom');
       setNom(prenom ?? '');
@@ -61,10 +70,19 @@ export function Application() {
     }
   }, []);
   useEffect(() => void verifier(), [verifier]);
+  useEffect(() => {
+    if (!PROTEGEE || phase !== 'ouvert') return;
+    // Au retour dans Siloto, une déconnexion faite depuis un autre appareil prend effet.
+    const retour = () => { if (!document.hidden) void verifierSession().then((s) => { if (s === 'fermee') allerConnexion(); }); };
+    document.addEventListener('visibilitychange', retour);
+    const arreter = surveiller();
+    return () => { arreter(); document.removeEventListener('visibilitychange', retour); };
+  }, [phase]);
   const deconnecte = useCallback(() => setPhase('connexion'), []);
 
   if (phase === 'chargement') return null;
   if (phase === 'ouvert') return <><RappelsJeune /><Ouverte nom={nom} deconnecte={deconnecte} efface={() => void verifier()} /></>;
+  if (phase === 'proteger' || phase === 'verrouille') return <Verrou nouveau={phase === 'proteger'} suite={() => void verifier()} />;
   if (SANS_COMPTE) return <Bienvenue suite={() => void verifier()} />;
   return <Seuil phase={phase} suite={() => void verifier()} />;
 }

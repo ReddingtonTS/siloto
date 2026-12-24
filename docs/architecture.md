@@ -7,6 +7,18 @@
 | `src/web` | Interface React, copie locale (IndexedDB) et synchronisation |
 | `drizzle` | Migrations de la base, dans l'ordre |
 
+## Trois versions, un seul code
+
+| Construction | Données | Accès |
+| --- | --- | --- |
+| `build:sans-compte`, publiée | Sur l'appareil | Libre |
+| `build:protegee` | Sur l'appareil, chiffrées | Connexion en ligne, puis phrase de l'appareil |
+| `build`, en réserve | Sur un serveur, synchronisées | Connexion |
+
+`src/web/mode.ts` dit laquelle est construite. La version protégée reprend les écrans de la version sans compte. Le chiffrement se place sous Dexie (`verrou/chiffrement.ts`) : les modules lisent et écrivent sans le savoir. Il est fait en JavaScript, car une transaction IndexedDB se referme pendant l'attente du chiffrement du navigateur.
+
+La page de connexion est construite à part dans `dist-protegee/connexion`. La porte utilise D1 et du SQL simple : D1 n'a pas de transaction interactive, chaque opération sensible est donc un `batch`, où tout passe ou rien.
+
 ## Une seule table de fiches
 
 Toutes les données personnelles sont des fiches : un type, des champs en JSON, une version par champ. Chaque type a un schéma strict dans `types-fiches.ts`, vérifié à la saisie par le serveur. Un nouveau module ajoute donc un schéma et des écrans, sans refaire la synchronisation, la corbeille, l'export ou la sauvegarde.

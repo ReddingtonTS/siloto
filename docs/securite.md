@@ -30,6 +30,26 @@
 - Effacer les données du navigateur efface Siloto. La phrase secrète d'une copie n'est enregistrée nulle part et ne peut pas être retrouvée.
 - Tous les sites `<compte>.github.io` d'un même compte GitHub partagent le même espace de stockage : n'y publier que des pages de confiance.
 
+## Version protégée
+
+La même application, les données restant sur l'appareil, avec deux barrières. Elle n'est pas encore en ligne.
+
+**La porte**, en ligne (`src/api/porte`) :
+
+- Aucun fichier de l'application n'est remis sans session. Seuls la page de connexion, le manifeste et les icônes sont publics (`estPublic`). Cela dépend de `run_worker_first: true` dans `wrangler.protegee.jsonc` : ne jamais le retirer.
+- Un seul compte, par clé d'accès, avec dix codes de secours. Mêmes règles que ci-dessus : code d'installation, preuve de moins de dix minutes, session de 90 jours révocable.
+- La base D1 contient le prénom, les clés publiques, des empreintes et le journal des accès. Aucune adresse ne reçoit ni ne rend une fiche.
+- Un laissez-passer signé évite de relire la base pour chaque fichier. Après une déconnexion à distance, les fichiers de l'application restent donc accessibles dix minutes au plus. Ils ne contiennent aucune donnée.
+
+**Le verrou**, sur l'appareil (`src/web/verrou`) :
+
+- Chaque ligne de la base est chiffrée (XChaCha20-Poly1305) avec une clé tirée au hasard, elle-même chiffrée par la phrase de l'appareil (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). Une ligne ne peut être ni modifiée ni échangée avec une autre.
+- Restent lisibles : les identifiants, le type de chaque fiche et leur nombre. Le thème choisi et les pages du Coran gardées hors ligne ne sont pas chiffrés.
+- La phrase est demandée à chaque ouverture, même hors ligne. Siloto se verrouille après 15 minutes en arrière-plan ou 30 minutes sans geste, sauf pendant une récitation.
+- La phrase n'est enregistrée nulle part. Oubliée, elle oblige à effacer l'appareil puis à reprendre une copie.
+- Avec du réseau, un appareil déconnecté à distance revient à la page de connexion. Sans réseau, seule la phrase le protège.
+- Le verrou ne protège pas un appareil déjà ouvert, ni contre un logiciel malveillant installé dessus.
+
 ## Livre de cours, dans la version sans compte
 
 - Le PDF reste sur l'appareil, dans la base locale, comme les autres saisies : lisible par qui ouvre Siloto sur cet appareil, jamais envoyé.

@@ -56,6 +56,8 @@ export class LecteurAudio {
   private poser(p: Partial<EtatLecteur>) {
     if ((Object.keys(p) as (keyof EtatLecteur)[]).every((k) => Object.is(p[k], this.etat[k]))) return;
     this.etat = { ...this.etat, ...p };
+    // Dit à l'appareil, et au verrou de Siloto, qu'une récitation est en cours.
+    if (p.phase && navigator.mediaSession) navigator.mediaSession.playbackState = p.phase === 'lecture' || p.phase === 'chargement' ? 'playing' : p.phase === 'pause' ? 'paused' : 'none';
     this.abonnes.forEach((f) => f());
   }
 
