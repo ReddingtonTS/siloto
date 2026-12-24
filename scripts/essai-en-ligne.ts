@@ -28,7 +28,22 @@ if (APERCU) {
 }
 
 const jeton = (process.env.CLOUDFLARE_API_TOKEN ?? '').trim(), code = (process.env.CODE_INSTALLATION ?? '').trim();
-if (!jeton || code.length < 20) arreter("Secrets à ajouter dans GitHub : CLOUDFLARE_API_TOKEN, et CODE_INSTALLATION d'au moins 20 caractères. Rien n'a été modifié.");
+const manques = [...(jeton ? [] : ['CLOUDFLARE_API_TOKEN est absent.']), ...(code.length >= 20 ? [] : [code ? 'CODE_INSTALLATION est présent mais trop court : il faut au moins 20 caractères.' : 'CODE_INSTALLATION est absent.'])];
+
+if (process.argv.includes('--verifier')) {
+  // Lectures seulement, et tous les problèmes à la fois : une seule correction suffit.
+  const lire = (chemin: string) => fetch(`https://api.cloudflare.com/client/v4${chemin}`, { headers: { Authorization: `Bearer ${jeton}` } }).then(async (r) => ({ ok: r.ok, statut: r.status, corps: (await r.json().catch(() => null)) as { result?: { id: string }[] } | null }));
+  if (jeton) {
+    const c = await lire('/accounts'), n = c.corps?.result?.length ?? 0;
+    if (!c.ok) manques.push(`Cloudflare refuse le jeton (réponse ${c.statut}).`);
+    else if (n !== 1) manques.push(`Le jeton doit donner accès à un seul compte Cloudflare : ${n} trouvé.`);
+    else for (const [nom, chemin] of [['Workers', '/workers/scripts'], ['D1', '/d1/database']] as const) { const r = await lire(`/accounts/${c.corps!.result![0]!.id}${chemin}`); if (!r.ok) manques.push(`Le jeton n'a pas l'autorisation ${nom} (réponse ${r.statut}).`); }
+  }
+  if (manques.length) arreter(`${manques.join(' ')} Rien n'a été modifié.`);
+  console.log('Les deux secrets sont utilisables.');
+  process.exit(0);
+}
+if (manques.length) arreter(`${manques.join(' ')} Rien n'a été modifié.`);
 
 async function api<T>(chemin: string, methode = 'GET', corps?: unknown): Promise<T | null> {
   const r = await fetch(`https://api.cloudflare.com/client/v4${chemin}`, { method: methode, headers: { Authorization: `Bearer ${jeton}`, 'Content-Type': 'application/json' }, body: corps ? JSON.stringify(corps) : undefined });
