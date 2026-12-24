@@ -93,6 +93,8 @@ public final class Principale extends Activity {
         Button b = new Button(this);
         b.setText(t);
         b.setAllCaps(false);
+        b.setTextColor(android.graphics.Color.WHITE);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(getColor(R.color.sapin)));
         b.setOnClickListener(v -> faire.run());
         return b;
     }
