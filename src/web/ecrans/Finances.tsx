@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { A_CLASSER, iconeCategorie, plat, pourcents, repartition } from '../../partage/categories.ts';
-import { decalerMois, estDepense, prochaines, creditDe, situation } from '../../partage/finances.ts';
+import { creditDe, decalerMois, estDepense, situation } from '../../partage/finances.ts';
 import { jourDe } from '../../partage/salat.ts';
 import type { TypeFiche } from '../../partage/types-fiches.ts';
 import { Annulable, Boite, ErreurSaisie, euros, useEnvoi } from '../composants.tsx';
@@ -8,20 +8,21 @@ import { Logo } from '../decor.tsx';
 import { saisir, useToutes } from '../etat.ts';
 import { Icone } from '../icones.tsx';
 import { Notifications } from './Notifications.tsx';
-import { Budgets, LigneBudget, NouveauBudget, PanneauBudget } from './finances/Budgets.tsx';
+import { BoiteConsommation, Budgets, LigneBudget, NouveauBudget, PanneauBudget } from './finances/Budgets.tsx';
 import { OngletsFinances, partieDe } from './finances/cadre.tsx';
-import { BoiteCoffre, credits, Epargne, Prets, totalEpargne, totalPrets } from './finances/Coffres.tsx';
-import { Bas, centimes, Jauge, jourEntier, LigneOperation, maintenant, Montant, nomMois, Pastille, plusRecentes, pour100, signes, Titre, useFinances, type Ouvert, type Page, type Tout } from './finances/commun.tsx';
+import { BoiteCoffre, Credits, Epargne, Prets, totalEpargne, totalPrets } from './finances/Coffres.tsx';
+import { Bas, centimes, Jauge, jourEntier, maintenant, Montant, nomMois, Pastille, pour100, signes, Titre, useFinances, type Ouvert, type Page, type Tout } from './finances/commun.tsx';
 import { DonsEtZakat } from './finances/Dons.tsx';
-import { BoiteEcheance, BoiteRecurrent, Echeances, LigneEcheance } from './finances/Echeances.tsx';
+import { BoiteEcheance, BoiteRecurrent, Echeances } from './finances/Echeances.tsx';
 import { Import } from './finances/Import.tsx';
 import { BoiteOperation, Operations } from './finances/Operations.tsx';
+import { BoiteRevenuFixe, Revenus } from './finances/Revenus.tsx';
 
 const TITRES: Record<string, [string, string]> = {
-  budgets: ['Budgets', 'Des limites que vous choisissez, jamais des dépenses'], epargne: ['Épargne', 'Vos projets et vos réserves'], prets: ['Prêts', 'Ce que vous remboursez, et ce que l’on vous doit'], echeances: ['Échéances', 'Ce qui revient, préparé d’avance'],
+  budgets: ['Budgets', 'Des limites que vous choisissez, jamais des dépenses'], epargne: ['Épargne', 'Vos projets et vos réserves'], revenus: ['Revenus', 'Votre salaire et vos autres revenus'], prets: ['Prêts', 'Ce que vous avez prêté, dans un carnet à part'], echeances: ['Échéances', 'Ce qui revient, préparé d’avance'],
   operations: ['Historique', 'Toutes vos opérations'], import: ['Import bancaire', 'Vos relevés, lus sur cet appareil'], dons: ['Dons et zakat', 'Un carnet et une estimation'], plus: ['Plus', 'Le reste de vos finances'],
 };
-const AVEC_MOIS = ['', 'depense', 'budgets', 'echeances', 'operations'];
+const AVEC_MOIS = ['', 'depense', 'revenus', 'budgets', 'echeances', 'operations'];
 
 export function Finances({ adresse }: { adresse: string }) {
   const tout = useFinances(), toutes = useToutes(), aujourdhui = jourDe(new Date()), actuel = aujourdhui.slice(0, 7), partie = partieDe(adresse), titre = TITRES[partie];
@@ -36,7 +37,8 @@ export function Finances({ adresse }: { adresse: string }) {
       case 'budgets': return <Budgets {...page} />;
       case 'epargne': return <Epargne {...page} />;
       case 'prets': return <Prets {...page} />;
-      case 'echeances': return <Echeances {...page} />;
+      case 'revenus': return <Revenus {...page} />;
+      case 'echeances': return <><Echeances {...page} /><Credits {...page} /></>;
       case 'operations': return <Operations key={adresse} {...page} depart={adresse.split('/').slice(2)} />;
       case 'import': return <Import {...page} />;
       case 'dons': return <DonsEtZakat />;
@@ -47,12 +49,14 @@ export function Finances({ adresse }: { adresse: string }) {
   const boites = () => {
     if (!demande) return null;
     // La mensualité d'un crédit se règle dans la fiche du crédit.
-    const credit = demande.quoi === 'recurrent' && demande.id ? creditDe(demande.id, tout.coffres) : undefined, ouvert: Ouvert = credit ? { quoi: 'coffre', id: credit.id, genre: 'dette' } : demande;
+    const credit = demande.quoi === 'recurrent' && demande.id ? creditDe(demande.id, tout.coffres) : undefined, consommee = demande.quoi === 'operation' && demande.fiche?.champs.consommation;
+    const ouvert: Ouvert = credit ? { quoi: 'coffre', id: credit.id, genre: 'dette' } : consommee ? { quoi: 'consommation', budget: demande.fiche!.champs.enveloppeId ?? '', fiche: demande.fiche! } : demande;
     switch (ouvert.quoi) {
       case 'operation': { const f = ouvert.fiche && tout.mouvements.find((m) => m.id === ouvert.fiche!.id); return ouvert.fiche && !f ? null : <BoiteOperation key={f?.id ?? ouvert.achat?.id.concat('r') ?? 'nouvelle'} fiche={f} achat={ouvert.achat} ouvrir={setBoite} coffre={ouvert.coffre} sens={ouvert.sens} tout={tout} aujourdhui={aujourdhui} fermer={fermer} supprimer={() => supprimer([{ type: 'mouvement', id: f!.id }], 'Opération supprimée')} />; }
       case 'echeance': return <BoiteEcheance key={ouvert.cle + ouvert.jour} cle={ouvert.cle} jour={ouvert.jour} tout={tout} aujourdhui={aujourdhui} ouvrir={setBoite} fermer={fermer} />;
-      case 'recurrent': { const f = tout.recurrents.find((r) => r.id === ouvert.id); return <BoiteRecurrent key={`r${ouvert.id}`} fiche={f} genre={ouvert.genre} tout={tout} aujourdhui={aujourdhui} ouvrir={setBoite} fermer={fermer} supprimer={() => supprimer([{ type: 'recurrent', id: f!.id }], 'Échéance supprimée')} />; }
+      case 'recurrent': { const f = tout.recurrents.find((r) => r.id === ouvert.id); if (f ? f.champs.genre === 'revenu' && f.champs.frequence === 'mensuel' : ouvert.genre === 'revenu') return <BoiteRevenuFixe key={`v${ouvert.id}`} fiche={f} tout={tout} aujourdhui={aujourdhui} ouvrir={setBoite} fermer={fermer} supprimer={() => supprimer([{ type: 'recurrent', id: f!.id }], 'Revenu supprimé')} />; return <BoiteRecurrent key={`r${ouvert.id}`} fiche={f} genre={ouvert.genre} tout={tout} aujourdhui={aujourdhui} ouvrir={setBoite} fermer={fermer} supprimer={() => supprimer([{ type: 'recurrent', id: f!.id }], 'Échéance supprimée')} />; }
       case 'budget': { const e = tout.enveloppes.find((x) => x.id === ouvert.id); return e ? <PanneauBudget key={e.id} e={e} tout={tout} aujourdhui={aujourdhui} ouvrir={setBoite} fermer={fermer} supprimer={() => supprimer([{ type: 'enveloppe', id: e.id }], 'Budget supprimé')} /> : <NouveauBudget tout={tout} aujourdhui={aujourdhui} fermer={fermer} />; }
+      case 'consommation': { const f = ouvert.fiche && tout.mouvements.find((m) => m.id === ouvert.fiche!.id); return ouvert.fiche && !f ? null : <BoiteConsommation key={`n${f?.id ?? ouvert.budget}`} budget={ouvert.budget} fiche={f} tout={tout} aujourdhui={aujourdhui} ouvrir={setBoite} fermer={fermer} fini={() => (ouvert.retour ? setBoite({ quoi: 'budget', id: ouvert.budget }) : fermer())} supprimer={() => supprimer([{ type: 'mouvement', id: f!.id }], 'Consommation supprimée')} />; }
       case 'coffre': { const f = tout.coffres.find((c) => c.id === ouvert.id); return <BoiteCoffre key={`c${ouvert.id}`} fiche={f} genre={ouvert.genre} tout={tout} aujourdhui={aujourdhui} ouvrir={setBoite} fermer={fermer} supprimer={(l) => supprimer(l, ouvert.genre === 'pret' ? 'Prêt supprimé, avec ses mouvements' : ouvert.genre === 'dette' ? 'Crédit supprimé, ses paiements sont conservés' : 'Suivi supprimé')} />; }
       case 'solde': return <SaisieSolde fermer={fermer} />;
     }
@@ -87,59 +91,53 @@ function Pieces() {
   return <svg className="pieces-f" viewBox="0 0 64 64" aria-hidden="true">{pile(46, 43, 6)}{pile(18, 50, 5)}</svg>;
 }
 
-/** La vue du mois, dans l'ordre de la maquette fournie le 24 décembre 2026. Sans saisie, tout s'affiche à zéro. */
+/** L'essentiel du mois : revenus, dépenses, répartition, budgets, épargne, prêts. Sans saisie, tout s'affiche à zéro, et rien n'est à valider. */
 function Mois(p: Page) {
-  const { tout, mois, aujourdhui, ouvrir } = p, ceMois = mois === aujourdhui.slice(0, 7), s = situation(tout, mois, ceMois ? aujourdhui : `${mois}-28`), epargne = totalEpargne(tout), prets = totalPrets(tout), dus = credits(tout), bilan = (s.revenus ?? 0) - (s.depense ?? 0);
-  const suivantes = prochaines(tout.recurrents, tout.mouvements, aujourdhui), passees = suivantes.filter((e) => e.jour < aujourdhui).length, aVenir = suivantes.filter((e) => e.jour >= aujourdhui).slice(0, 3), recentes = [...s.duMois].sort(plusRecentes).slice(0, 4);
-  const budgets = [...s.enveloppes].sort((a, b) => (b.budget ?? 0) - (a.budget ?? 0)), ajouter = (classe: string) => <button type="button" className={`bouton principal ${classe}`} onClick={() => ouvrir({ quoi: 'operation' })}><Icone nom="plus" />Ajouter une opération</button>;
+  const { tout, mois, aujourdhui, ouvrir } = p, ceMois = mois === aujourdhui.slice(0, 7), s = situation(tout, mois, aujourdhui), epargne = totalEpargne(tout), prets = totalPrets(tout), bilan = s.revenus.total - (s.depense ?? 0);
+  const budgets = [...s.enveloppes].sort((a, b) => (b.budget ?? 0) - (a.budget ?? 0));
   return <>
     <div className="tuiles-f">
-      <a className="carte flux" data-ton="revenu" href="#/finances/operations/revenus" aria-label="Revenus du mois"><span className="rond-f"><Icone nom="descend" taille={28} /></span><span><span>Revenus</span><strong>{euros(s.revenus ?? 0)}</strong>{s.attendu.nombre > 0 && <small>{s.attendu.inconnus === s.attendu.nombre ? 'Attendu : montant inconnu' : `Encore attendu : ${euros(s.attendu.montant)}`}</small>}</span></a>
-      <a className="carte flux" data-ton="depense" href="#/finances/operations/depenses" aria-label="Dépenses du mois"><span className="rond-f"><Icone nom="monte" taille={28} /></span><span><span>Dépenses</span><strong>{euros(s.depense ?? 0)}</strong>{s.rembourse > 0 && <small>{euros(s.rembourse)} remboursés, déjà déduits</small>}{s.prevu.nombre > 0 && <small>{s.prevu.inconnus === s.prevu.nombre ? 'Prévu : montant inconnu' : `Encore prévu : ${euros(s.prevu.montant)}`}</small>}</span></a>
+      <a className="carte flux" data-ton="revenu" href="#/finances/revenus" aria-label="Revenus du mois"><span className="rond-f"><Icone nom="descend" taille={28} /></span><span><span>Revenus</span><strong>{euros(s.revenus.total)}</strong>{!tout.recurrents.some((r) => r.champs.genre === 'revenu') && <small>Configurer mon salaire</small>}</span></a>
+      <a className="carte flux" data-ton="depense" href="#/finances/operations/depenses" aria-label="Dépenses du mois"><span className="rond-f"><Icone nom="monte" taille={28} /></span><span><span>Dépenses</span><strong>{euros(s.depense ?? 0)}</strong>{s.rembourse > 0 && <small>{euros(s.rembourse)} remboursés, déjà déduits</small>}</span></a>
       <section className="carte flux" data-ton="or" aria-label="Solde du mois"><span className="rond-f"><Icone nom="balance" taille={28} /></span><span><span>Solde du mois</span><strong data-ton={bilan < 0 ? 'depense' : 'revenu'}>{bilan ? signes(bilan) : euros(0)}</strong></span></section>
     </div>
-    {ajouter('ajout-haut')}
+    <button type="button" className="bouton principal ajout-haut" onClick={() => ouvrir({ quoi: 'operation' })}><Icone nom="plus" />Ajouter une opération</button>
     <div className="grille-f">
       <Anneau {...p} />
       <section className="carte budgets-mois" aria-label="Budgets du mois"><Titre nom="Budgets du mois" icone="objectif" lien="finances/budgets" />
-        {budgets.length ? <ul>{budgets.slice(0, 3).map((e) => <LigneBudget key={e.id} e={e} ouvrir={ouvrir} aujourdhui={aujourdhui} />)}</ul> : <p className="rien-f">Aucun budget pour le moment. Fixez un montant à ne pas dépasser, et suivez ce qu’il reste.</p>}
-        {budgets.length < 3 && <button type="button" className="bouton" onClick={() => ouvrir({ quoi: 'budget' })}><Icone nom="plus" />Ajouter un budget</button>}
+        {budgets.length ? <ul>{budgets.slice(0, 4).map((e) => <LigneBudget key={e.id} e={e} ouvrir={ouvrir} aujourdhui={aujourdhui} />)}</ul> : <p className="rien-f">Aucun budget pour le moment. Fixez un montant à ne pas dépasser, et suivez ce qu’il reste.</p>}
+        {budgets.length < 4 && <button type="button" className="bouton" onClick={() => ouvrir({ quoi: 'budget' })}><Icone nom="plus" />Ajouter un budget</button>}
       </section>
     </div>
     <div className="paire-f">
       <section className="carte sable bloc-f"><a href="#/finances/epargne" aria-label="Épargne"><span className="nom-carte"><Icone nom="epargne" taille={44} />Épargne</span><strong className="chiffre">{euros(epargne.montant ?? 0)}</strong><span className="objectif-f"><span>Objectif : {euros(epargne.but ?? 0)}</span><b>{pour100(epargne.part ?? 0)}</b></span><Jauge part={epargne.part ?? 0} nom="Progression de l’épargne" ton="or" />{epargne.sansDepart > 0 && <small>Une somme de départ manque</small>}</a>
         <button type="button" className="rond" aria-label="Ajouter un objectif d’épargne" onClick={() => ouvrir({ quoi: 'coffre', genre: 'epargne' })}><Icone nom="objectif" taille={34} /></button></section>
-      <section className="carte azur bloc-f"><a href="#/finances/prets" aria-label="Prêts"><span className="nom-carte"><Icone nom="couches" taille={44} />Prêts</span><strong className="chiffre">{euros(dus.montant)}</strong><span>Reste à rembourser{dus.inconnus > 0 && ', un montant manque'}</span><span className="mensuel-f"><Icone nom="calendrier" taille={24} /><span>Échéance mensuelle : <b>{euros(dus.mensuel)}</b></span></span>{prets.montant !== null && <span className="mensuel-f"><Icone nom="pret" taille={24} /><span>On vous doit : <b>{euros(prets.montant)}</b></span></span>}</a>
-        <button type="button" className="rond" aria-label="Ajouter un crédit" onClick={() => ouvrir({ quoi: 'coffre', genre: 'dette' })}><Icone nom="papier" taille={34} /></button></section>
-    </div>
-    <div className="paire-f">
-      <section className="carte" aria-label="Prochaines échéances"><Titre nom="Prochaines échéances" icone="calendrier" lien="finances/echeances" />{passees > 0 && <a className="avis-f lien-avis" href="#/finances/echeances"><Icone nom="info" /><span>{passees > 1 ? `${passees} échéances passées` : 'Une échéance passée'} à confirmer</span><Icone nom="apres" /></a>}{aVenir.length ? <ul className="liste-f encadree">{aVenir.map((e) => <LigneEcheance key={e.recurrent.id + e.jour} e={e} tout={tout} ouvrir={ouvrir} aujourdhui={aujourdhui} />)}</ul> : <p className="rien-f">{tout.recurrents.length ? 'Rien de prévu dans les prochains jours.' : 'Aucune échéance pour le moment. Loyer, factures, abonnements ou salaire : ajoutez-les une fois, elles reviennent seules.'}</p>}
-        {!tout.recurrents.length && <button type="button" className="bouton" onClick={() => ouvrir({ quoi: 'recurrent' })}><Icone nom="plus" />Ajouter une échéance</button>}</section>
-      <section className="carte" aria-label="Dernières opérations"><Titre nom="Dernières opérations" icone="echange" lien="finances/operations" />{recentes.length ? <ul className="liste-f">{recentes.map((m) => <LigneOperation key={m.id} f={m} tout={tout} ouvrir={ouvrir} aujourdhui={aujourdhui} />)}</ul> : <p className="rien-f">Aucune opération notée ce mois-ci.</p>}{ajouter('ajout-bas')}</section>
+      <section className="carte azur bloc-f"><a href="#/finances/prets" aria-label="Prêts"><span className="nom-carte"><Icone nom="pret" taille={44} />Prêts</span><strong className="chiffre">{euros(prets.montant ?? 0)}</strong><span>Reste à récupérer</span><Jauge part={prets.prete ? Math.min(1, prets.rendu / prets.prete) : 0} nom="Part remboursée des prêts" ton="petrole" /><span className="objectif-f"><span>Prêté : <b>{euros(prets.prete)}</b></span><span>Remboursé : <b>{euros(prets.rendu)}</b></span></span></a>
+        <button type="button" className="rond" aria-label="Ajouter un prêt" onClick={() => ouvrir({ quoi: 'coffre', genre: 'pret' })}><Icone nom="plus" taille={30} /></button></section>
     </div>
     {ceMois && <Solde {...p} s={s} />}
     <div className="raccourcis-f" role="group" aria-label="Autres outils de Finances">{([['operations', 'historique', 'Historique'], ['import', 'importer', 'Import bancaire'], ['dons', 'don', 'Dons et zakat']] as const).map(([a, i, n]) => <a key={a} className="bouton" href={`#/finances/${a}`}><Icone nom={i} />{n}</a>)}</div>
   </>;
 }
 
-function Solde({ tout, ouvrir, aujourdhui, s }: Page & { s: ReturnType<typeof situation> }) {
-  const vieux = s.releve ? Math.round((Date.parse(aujourdhui) - Date.parse(s.releve.jour)) / 86_400_000) : 0, manquants = s.prevu.inconnus > 1 ? `${s.prevu.inconnus} échéances` : 'une échéance', oubliees = prochaines(tout.recurrents, tout.mouvements, aujourdhui, 0).filter((e) => e.jour < `${aujourdhui.slice(0, 7)}-01`).length;
-  const Ligne = ({ nom, v, aide, sans = 'Non renseigné' }: { nom: string; v: number | null; aide: string; sans?: string }) => <div><dt>{nom}<small>{aide}</small></dt><dd>{v === null ? sans : euros(v)}</dd></div>;
+/** Le solde relevé, plus ce qui a vraiment été noté depuis. Un budget, une échéance à venir ou un prêt ne le changent pas. */
+function Solde({ ouvrir, aujourdhui, s }: Page & { s: ReturnType<typeof situation> }) {
+  const vieux = s.releve ? Math.round((Date.parse(aujourdhui) - Date.parse(s.releve.jour)) / 86_400_000) : 0;
+  const Ligne = ({ nom, v, aide }: { nom: string; v: string; aide: string }) => <div><dt>{nom}<small>{aide}</small></dt><dd>{v}</dd></div>;
   return (
     <section className="carte solde-f" aria-label="Solde disponible">
       <Pastille icone="finances" ton="vert" taille={24} />
-      <div><p>{s.solde !== null && !s.sur ? 'Solde disponible, estimation' : 'Solde disponible'}</p>
-        <p className="chiffre grand">{s.solde === null || s.disponible === null ? <span className="attente">Non renseigné</span> : euros(s.disponible)}</p>
-        {s.solde === null ? <p>Indiquez le solde de votre compte pour le connaître.{s.disponible !== null && ` D’après les seules opérations du mois, il resterait ${euros(s.disponible)}.`}</p> : <p>Votre solde, moins ce qui est prévu et réservé.{s.prevu.inconnus > 0 && ` Sans compter ${manquants} au montant inconnu.`}{vieux > 31 && ` Solde relevé il y a ${vieux} jours, à mettre à jour.`}</p>}</div>
+      <div><p>Solde disponible</p>
+        <p className="chiffre grand">{s.solde === null ? <span className="attente">Non renseigné</span> : euros(s.solde)}</p>
+        {s.releve ? <p>Votre solde relevé, plus vos opérations notées depuis.{vieux > 31 && ` Relevé il y a ${vieux} jours.`}</p> : <p>Facultatif : indiquez le solde de votre compte pour le suivre ici.</p>}</div>
       <div className="actions"><button type="button" className="bouton" onClick={() => ouvrir({ quoi: 'solde' })}>{s.releve ? 'Mettre à jour mon solde' : 'Indiquer mon solde'}</button></div>
-      <details className="plus-f"><summary><span><Icone nom="info" taille={18} />Comprendre ce montant</span></summary>
-        <dl className="calcul-f"><Ligne nom="Solde réel" v={s.solde} aide={s.releve ? `Relevé le ${jourEntier(s.releve.jour)}, plus vos opérations depuis` : 'Aucun solde relevé'} />
-          <Ligne nom="Moins : prévu" sans="Rien" v={s.prevu.nombre ? s.prevu.montant : null} aide={s.prevu.nombre ? 'Échéances du mois, pas encore confirmées' : 'Aucune échéance en attente ce mois-ci'} />
-          <Ligne nom="Moins : réservé" v={s.enveloppes.some((e) => e.enCours && e.reste !== null) ? s.reserve : null} sans="Rien" aide="Reste de vos budgets, pour leur période en cours" />
-          <Ligne nom="Disponible" v={s.solde === null ? null : s.disponible} aide="Solde réel, moins prévu, moins réservé" />
-          <Ligne nom="Revenus reçus" v={s.revenus} aide="Ce mois-ci, déjà dans le solde" /><Ligne nom="Dépenses effectuées" v={s.depense} aide={s.rembourse > 0 ? 'Ce mois-ci, remboursements déduits' : 'Ce mois-ci, déjà retirées du solde'} /></dl>
-        <p>L’épargne et l’argent prêté sont suivis à part. Ils ne sont jamais ajoutés au disponible.{oubliees > 0 && ` ${oubliees > 1 ? `${oubliees} échéances` : 'Une échéance'} du mois dernier sans règlement noté ${oubliees > 1 ? 'ne sont pas déduites' : 'n’est pas déduite'}.`}</p>
-      </details>
+      {s.releve && <details className="plus-f"><summary><span><Icone nom="info" taille={18} />Comprendre ce montant</span></summary>
+        <dl className="calcul-f"><Ligne nom="Solde relevé" v={euros(s.releve.montantCentimes)} aide={`Le ${jourEntier(s.releve.jour)}`} />
+          <Ligne nom="Plus : entrées notées" v={euros(s.entrees)} aide="Versements reçus, remboursements, retraits d’épargne" />
+          <Ligne nom="Moins : sorties notées" v={euros(s.sorties)} aide="Dépenses, consommations, versements d’épargne" />
+          <Ligne nom="Solde disponible" v={euros(s.solde!)} aide="Les seuls mouvements notés" /></dl>
+        <p>Un budget, une échéance à venir ou un prêt ne changent pas ce montant. Votre salaire fixe s’y ajoute seulement si vous notez son versement, ou quand vous mettez votre solde à jour.{s.prevu.nombre > 0 && ` À titre d’information, ${s.prevu.nombre > 1 ? `${s.prevu.nombre} échéances restent prévues` : 'une échéance reste prévue'} ce mois-ci${s.prevu.montant ? `, pour ${euros(s.prevu.montant)}` : ''}.`}</p>
+      </details>}
     </section>
   );
 }

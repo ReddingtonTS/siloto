@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { iconeCategorie } from '../../../partage/categories.ts';
 import { creditDe, decalerMois, echeances, enPause, etatCoffre, idReglement, reglement, type Echeance } from '../../../partage/finances.ts';
 import { decaler } from '../../../partage/salat.ts';
-import type { Recurrent } from '../../../partage/types-fiches.ts';
+import type { Mouvement, Recurrent } from '../../../partage/types-fiches.ts';
 import { Boite, ErreurSaisie, euros, texte, useEnvoi, type F } from '../../composants.tsx';
 import { changer, saisir } from '../../etat.ts';
 import { Icone, type NomIcone } from '../../icones.tsx';
@@ -22,12 +22,15 @@ export function iconeEcheance({ id, champs: r }: F<Recurrent>, t: Tout): NomIcon
 }
 
 /** Une échéance confirmée devient une opération, une seule fois : son identifiant vient de l'échéance et du jour. */
-export async function enregistrerReglement(e: Echeance, montantCentimes: number, jour: string, t: Tout) {
+export async function enregistrerReglement(e: Echeance, montantCentimes: number, jour: string, t: Tout, plus: Partial<Mouvement> = {}) {
   const id = idReglement(e.recurrent.id, e.jour);
   if (t.corbeille.has(id)) await saisir('mouvement', id, 'restaurer');
-  await saisir('mouvement', id, 'modifier', { ...reglement(e.recurrent, t.coffres, t.enveloppes), montantCentimes, jour, recurrentId: e.recurrent.id, echeance: e.jour, banque: null, creeLe: maintenant() });
+  await saisir('mouvement', id, 'modifier', { ...reglement(e.recurrent, t.coffres, t.enveloppes), montantCentimes, jour, recurrentId: e.recurrent.id, echeance: e.jour, banque: null, ...plus, creeLe: maintenant() });
 }
-const etat = (e: Echeance, aujourdhui: string) => (e.reglee ? (e.recurrent.champs.genre === 'revenu' ? 'Reçu' : 'Payée') : e.jour < aujourdhui ? 'À confirmer' : 'Prévue');
+const pauses = (l: unknown) => (l ?? []) as NonNullable<Recurrent['pauses']>;
+/** Met fin à la suspension en cours, et garde les anciennes. */
+export const sansPause = (l: unknown, aujourdhui: string) => pauses(l).flatMap((p) => (p.debut <= aujourdhui && (!p.fin || p.fin >= aujourdhui) ? (p.debut === aujourdhui ? [] : [{ ...p, fin: decaler(aujourdhui, -1) }]) : [p]));
+const etat = (e: Echeance, aujourdhui: string) => (e.recurrent.champs.genre === 'revenu' ? (e.reglee ? 'Reçu' : 'Versement habituel') : e.reglee ? 'Payée' : e.jour < aujourdhui ? 'À confirmer' : 'Prévue');
 
 export function LigneEcheance({ e, tout, ouvrir, aujourdhui }: { e: Echeance; tout: Tout; ouvrir: Page['ouvrir']; aujourdhui: string }) {
   const c = e.recurrent.champs, revenu = c.genre === 'revenu', montant = e.reglee?.champs.montantCentimes ?? c.montantCentimes;
@@ -40,20 +43,21 @@ export function LigneEcheance({ e, tout, ouvrir, aujourdhui }: { e: Echeance; to
   );
 }
 
+/** Ce qui se paie. Les revenus ont leur propre page, et ne sont jamais à confirmer. */
 export function Echeances({ tout, mois, aujourdhui, ouvrir }: Page) {
-  const liste = echeances(tout.recurrents, tout.mouvements, mois), precedentes = mois === aujourdhui.slice(0, 7) ? echeances(tout.recurrents, tout.mouvements, decalerMois(mois, -1)).filter((e) => !e.reglee) : [];
-  const attente = liste.filter((e) => !e.reglee), reglees = liste.filter((e) => e.reglee), tri = [...tout.recurrents].sort((a, b) => a.champs.nom.localeCompare(b.champs.nom, 'fr'));
+  const suivies = tout.recurrents.filter((r) => r.champs.genre !== 'revenu'), liste = echeances(suivies, tout.mouvements, mois), precedentes = mois === aujourdhui.slice(0, 7) ? echeances(suivies, tout.mouvements, decalerMois(mois, -1)).filter((e) => !e.reglee) : [];
+  const attente = liste.filter((e) => !e.reglee), reglees = liste.filter((e) => e.reglee), tri = [...suivies].sort((a, b) => a.champs.nom.localeCompare(b.champs.nom, 'fr'));
   const statut = (r: Recurrent) => (r.fin && r.fin < aujourdhui ? 'Arrêtée' : enPause(r, aujourdhui) ? 'Suspendue' : r.debut > aujourdhui ? `Commence le ${jourCourt(r.debut)}` : FREQUENCES[r.frequence]);
   const bloc = (nom: string, l: Echeance[], aide?: string) => l.length > 0 && <section className="section serre" aria-label={nom}><h2>{nom}</h2>{aide && <p className="note-f">{aide}</p>}<ul className="carte liste-f">{l.map((e) => <LigneEcheance key={e.recurrent.id + e.jour} e={e} tout={tout} ouvrir={ouvrir} aujourdhui={aujourdhui} />)}</ul></section>;
   return (
     <div className="section" role="region" aria-label="Échéances">
-      <div className="actions"><button type="button" className="bouton principal" onClick={() => ouvrir({ quoi: 'recurrent' })}><Icone nom="plus" />Ajouter une échéance</button><button type="button" className="bouton" onClick={() => ouvrir({ quoi: 'recurrent', genre: 'revenu' })}>Ajouter un revenu régulier</button></div>
+      <div className="actions"><button type="button" className="bouton principal" onClick={() => ouvrir({ quoi: 'recurrent' })}><Icone nom="plus" />Ajouter une échéance</button></div>
       <div className="colonnes moities">
         <div className="section">
           {bloc('Du mois dernier, sans règlement noté', precedentes)}
           {bloc('Prévues', attente, 'Rien n’est compté tant que vous n’avez pas confirmé le paiement, ou importé le relevé qui le contient.')}
           {bloc('Confirmées', reglees)}
-          {!liste.length && !precedentes.length && <p className="carte rien-f">{tout.recurrents.length ? 'Aucune échéance ce mois-ci.' : 'Salaire, loyer, factures, abonnements : ajoutez-les une fois, Siloto les prépare chaque mois.'}</p>}
+          {!liste.length && !precedentes.length && <p className="carte rien-f">{suivies.length ? 'Aucune échéance ce mois-ci.' : 'Loyer, factures, abonnements : ajoutez-les une fois, Siloto les prépare chaque mois.'}</p>}
         </div>
         {tri.length > 0 && <section className="section serre" aria-label="Opérations récurrentes"><Titre nom="Toutes vos opérations récurrentes" /><ul className="carte liste-f">{tri.map((r) => <li key={r.id}><button type="button" className="ligne-f" onClick={() => ouvrir({ quoi: 'recurrent', id: r.id })}><Pastille icone={iconeEcheance(r, tout)} ton={r.champs.genre === 'revenu' ? 'revenu' : 'or'} /><span className="corps-f"><strong>{r.champs.nom}</strong><small>{statut(r.champs)}</small></span><span className={`somme${r.champs.montantCentimes == null ? ' inconnue' : ''}`}>{r.champs.montantCentimes == null ? 'Montant inconnu' : euros(r.champs.montantCentimes)}</span></button></li>)}</ul></section>}
       </div>
@@ -81,10 +85,10 @@ export function BoiteEcheance({ cle, jour, tout, aujourdhui, ouvrir, fermer }: {
             <Montant titre={revenu ? 'Montant reçu, en euros' : 'Montant payé, en euros'} valeur={propose} requis />
             <label>Date<input name="jour" type="date" required max={aujourdhui} defaultValue={e.jour < aujourdhui ? e.jour : aujourdhui} /></label>
             {erreur}
-            <Bas mot={revenu ? 'Confirmer la réception' : 'Confirmer le paiement'} />
+            <Bas mot={revenu ? 'Noter ce versement' : 'Confirmer le paiement'} />
           </form>
         )}
-        <button type="button" className="bouton discret-b" onClick={() => ouvrir({ quoi: 'recurrent', id: e.recurrent.id })}><Icone nom="modifier" />{credit ? 'Voir le crédit' : 'Modifier l’échéance'}</button>
+        <button type="button" className="bouton discret-b" onClick={() => ouvrir({ quoi: 'recurrent', id: e.recurrent.id })}><Icone nom="modifier" />{credit ? 'Voir le crédit' : revenu ? 'Modifier ce revenu' : 'Modifier l’échéance'}</button>
       </div>
     </Boite>
   );
@@ -100,9 +104,8 @@ export function BoiteRecurrent({ fiche, genre, tout, aujourdhui, ouvrir, fermer,
     const nom = lireCategorie(cat, libre, tout), categorie = nom.categorie ?? tout.enveloppes.find((e) => e.id === nom.enveloppeId)?.champs.nom ?? null;
     await saisir('recurrent', fiche?.id ?? crypto.randomUUID(), 'modifier', { nom: texte(d, 'nom'), genre: type, montantCentimes: c, debut: d.get('debut'), frequence: d.get('frequence'), fin, categorie: type === 'revenu' ? null : categorie, rappelJours: rappel === '' ? null : Number(rappel), ...(fiche ? {} : { creeLe: maintenant() }) });
   }, fermer);
-  const pauses = (l: unknown) => (l ?? []) as NonNullable<Recurrent['pauses']>;
   const suspendre = () => void changer('recurrent', fiche!.id, (a) => ({ pauses: [...pauses(a.pauses), { debut: aujourdhui, fin: null }] }));
-  const reprendre = () => void changer('recurrent', fiche!.id, (a) => ({ pauses: pauses(a.pauses).flatMap((p) => (p.debut <= aujourdhui && (!p.fin || p.fin >= aujourdhui) ? (p.debut === aujourdhui ? [] : [{ ...p, fin: decaler(aujourdhui, -1) }]) : [p])) }));
+  const reprendre = () => void changer('recurrent', fiche!.id, (a) => ({ pauses: sansPause(a.pauses, aujourdhui) }));
   const arreter = () => void changer('recurrent', fiche!.id, () => ({ fin: decaler(aujourdhui, -1) })).then(fermer);
   return (
     <Boite titre={r ? r.nom : type === 'revenu' ? 'Nouveau revenu régulier' : 'Nouvelle échéance'} fermer={fermer}>

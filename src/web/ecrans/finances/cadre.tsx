@@ -4,7 +4,7 @@ import { Icone } from '../../icones.tsx';
 export const PARTIES: [partie: string, nom: string, icone: NomIcone][] = [['', 'Finances', 'pieces'], ['budgets', 'Budgets', 'couches'], ['epargne', 'Épargne', 'epargne'], ['prets', 'Prêts', 'pret'], ['echeances', 'Échéances', 'calendrier'], ['plus', 'Plus', 'suite']];
 const DANS_PLUS = ['plus', 'operations', 'import', 'dons'];
 export const partieDe = (adresse: string) => adresse.split('/')[1] ?? '';
-const actif = (p: string, ici: string) => (p === 'plus' ? DANS_PLUS.includes(ici) : p === '' ? ici === '' || ici === 'depense' : p === ici);
+const actif = (p: string, ici: string) => (p === 'plus' ? DANS_PLUS.includes(ici) : p === '' ? ['', 'depense', 'revenus'].includes(ici) : p === ici);
 
 /** Sur téléphone et tablette, Finances a sa propre barre du bas. Le reste de Siloto s'ouvre par le menu, ou par Accueil. */
 export function BarreFinances({ adresse }: { adresse: string }) {

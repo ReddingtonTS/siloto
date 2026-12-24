@@ -18,14 +18,12 @@ it('100 € remboursés de 20 puis 10 : 70 € de coût net, partout', () => {
   const m = [achat, r(11, 2_000), r(12, 1_000, '2026-12-12')], avant = structuredClone(m);
   expect(coutAchat(achat, remboursementsPar(m).get(achat.id))).toEqual({ achat: 10_000, rembourse: 3_000, net: 7_000, enTrop: 0, nombre: 2 });
   const s = vue(m);
-  expect(s).toMatchObject({ depense: 7_000, rembourse: 3_000, revenus: null, solde: 43_000 });
+  expect(s).toMatchObject({ depense: 7_000, rembourse: 3_000, revenus: { total: 0 }, solde: 43_000 });
   expect(s.enveloppes[0]).toMatchObject({ depense: 7_000, reste: 13_000, nombre: 1 });
   expect(repartition(auNet(m).filter((x) => x.champs.sens === 'depense'), [courses], [])).toMatchObject([{ nom: 'Courses', montant: 7_000, part: 1 }]);
   expect(calculer({ mouvement: m } as never, '2026-12-01', '2026-12-31', '2026-12-31').finances).toMatchObject({ depense: 7_000, rembourse: 3_000, revenus: null });
   expect(resteARembourser(achat, m)).toBe(7_000);
   expect(resteARembourser(achat, m, id(12))).toBe(8_000);
-  // Le disponible ne dépend pas de l'ordre : le remboursement rend l'argent et le budget.
-  expect(s.disponible).toBe(43_000 - 13_000);
   expect(m).toEqual(avant);
 });
 
@@ -43,19 +41,19 @@ it('un remboursement reçu le mois suivant réduit le budget de l’achat, pas c
   const autre = mv(20, 'depense', 1_000, '2027-01-05', { enveloppeId: id(1) }), m = [achat, r(11, 4_000, '2027-01-08'), autre];
   expect(etatBudget(courses, [], m, '2026-12', '2027-01-20')).toMatchObject({ depense: 6_000, reste: 14_000 });
   expect(etatBudget(courses, [], m, '2027-01', '2027-01-20')).toMatchObject({ depense: 1_000 });
-  expect(vue(m, '2027-01')).toMatchObject({ depense: 1_000, revenus: null });
+  expect(vue(m, '2027-01')).toMatchObject({ depense: 1_000, revenus: { total: 0 } });
 });
 
 it('au-delà du montant : jamais de dépense négative, et l’excédent est dit', () => {
   const m = [achat, r(11, 9_000), r(12, 3_000, '2026-12-12', { auDela: true })];
   expect(coutAchat(achat, remboursementsPar(m).get(achat.id))).toMatchObject({ net: 0, rembourse: 12_000, enTrop: 2_000 });
-  expect(vue(m)).toMatchObject({ depense: 0, revenus: null, solde: 52_000 });
+  expect(vue(m)).toMatchObject({ depense: 0, revenus: { total: 0 }, solde: 52_000 });
   expect(resteARembourser(achat, m)).toBe(0);
 });
 
 it('sans achat précis, achat supprimé ou devenu autre chose : rien n’est déduit', () => {
   expect(vue([achat, mv(11, 'avoir', 2_000, '2026-12-10')])).toMatchObject({ depense: 10_000, rembourse: 0, solde: 42_000 });
-  expect(vue([r(11, 2_000)])).toMatchObject({ depense: null, revenus: null, solde: 52_000 });
+  expect(vue([r(11, 2_000)])).toMatchObject({ depense: null, revenus: { total: 0 }, solde: 52_000 });
   expect(auNet([{ ...achat, champs: { ...achat.champs, sens: 'virementSortant' } }, r(11, 2_000)])[0]!.champs.montantCentimes).toBe(10_000);
   // Sans aucun remboursement, les mêmes fiches sont rendues telles quelles.
   const anciennes = [achat]; expect(auNet(anciennes)).toBe(anciennes);

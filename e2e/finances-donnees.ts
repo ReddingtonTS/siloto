@@ -32,8 +32,8 @@ export function exemple(maintenant = Date.now()): [string, string, object][] {
   return [
     [id(1), 'solde', { montantCentimes: 412_345, jour: le(2), creeLe: `${le(2)}T00:00:00.000Z` }],
     [id(10), 'enveloppe', { nom: 'Trajets', budgetCentimes: 10_000, creeLe, description: 'Carburant, transports, péages' }], [id(11), 'enveloppe', { nom: 'Courses', budgetCentimes: 20_000, periode: 'hebdomadaire', creeLe }],
-    [id(12), 'enveloppe', { nom: 'Santé', budgetCentimes: 15_000, creeLe }], [id(13), 'enveloppe', { nom: 'Passeport', budgetCentimes: 20_000, periode: 'personnalise', debut: `${mois}-01`, fin: jour(90), creeLe }],
-    mv(20, 'depense', 945, le(3), { recurrentId: id(40), echeance: `${mois}-03` }), mv(21, 'depense', 82.4, jour(0), { libelle: 'Carrefour', enveloppeId: id(11) }), mv(22, 'depense', 60, le(18), { libelle: 'TotalEnergies', enveloppeId: id(10) }),
+    [id(12), 'enveloppe', { nom: 'Santé', budgetCentimes: 15_000, creeLe }], [id(13), 'enveloppe', { nom: 'Passeport', budgetCentimes: 20_000, periode: 'personnalise', debut: `${mois}-01`, fin: jour(90), renouvele: true, creeLe }],
+    mv(20, 'depense', 945, le(3), { recurrentId: id(40), echeance: `${mois}-03` }), mv(21, 'depense', 82.4, jour(0), { commentaire: 'Courses de la semaine', consommation: true, categorie: 'Courses', enveloppeId: id(11) }), mv(22, 'depense', 60, le(18), { libelle: 'TotalEnergies', enveloppeId: id(10) }),
     mv(23, 'revenu', 3200, le(5), { libelle: 'Virement employeur' }), mv(24, 'depense', 24.8, le(9), { libelle: 'Pharmacie du Centre', enveloppeId: id(12) }), mv(25, 'depense', 230, le(12), { libelle: 'Timbre fiscal', enveloppeId: id(13) }),
     mv(26, 'depense', 39.9, le(14), { libelle: 'Cadeau', categorie: 'Cadeaux' }), mv(27, 'depense', 15, le(14), { libelle: 'Achat' }), mv(28, 'depense', 48.2, le(15), { categorie: 'Énergie' }),
     mv(30, 'epargne', 300, le(6), { coffreId: id(50) }), mv(31, 'pret', 400, le(7), { coffreId: id(51) }), mv(32, 'rendu', 150, le(16), { coffreId: id(51) }), mv(33, 'pret', 950, le(8), { coffreId: id(52) }),

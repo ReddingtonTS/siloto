@@ -101,7 +101,7 @@ export function programme(t: Toutes, jour: string): Prevu[] {
   for (const x of de<Tache>(t, 'tache')) if (x.champs.jour === jour) simple('tache', x.id, x.champs.titre, 'Foyer', 'famille', coche(x.champs.faite), 'main');
   const projets = new Map(de<Projet>(t, 'projet').map((x) => [x.id, x.champs.nom]));
   for (const x of de<Etape>(t, 'etape')) if (x.champs.jour === jour && projets.has(x.champs.parentId)) simple('etape', x.id, x.champs.titre, projets.get(x.champs.parentId)!, 'projets', coche(x.champs.faite), 'main');
-  for (const e of echeances(aSuivre(de<Recurrent>(t, 'recurrent'), de<Coffre>(t, 'coffre'), de<Mouvement>(t, 'mouvement')), de<Mouvement>(t, 'mouvement'), jour.slice(0, 7))) if (e.jour === jour) simple('recurrent', e.recurrent.id, e.recurrent.champs.nom, e.recurrent.champs.genre === 'revenu' ? 'Revenu attendu' : 'Paiement prévu', 'finances', coche(!!e.reglee), 'module');
+  for (const e of echeances(aSuivre(de<Recurrent>(t, 'recurrent'), de<Coffre>(t, 'coffre'), de<Mouvement>(t, 'mouvement')), de<Mouvement>(t, 'mouvement'), jour.slice(0, 7))) if (e.jour === jour) simple('recurrent', e.recurrent.id, e.recurrent.champs.nom, e.recurrent.champs.genre === 'revenu' ? 'Versement habituel' : 'Paiement prévu', 'finances', e.recurrent.champs.genre === 'revenu' ? null : coche(!!e.reglee), 'module');
   for (const l of agenda(t, jour, jour)) if (['proche', 'projet', 'document'].includes(l.type)) simple(l.type, l.id, l.titre, l.detail, l.page, null, null);
   return r;
 }

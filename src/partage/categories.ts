@@ -30,9 +30,10 @@ const GENRES: Partial<Record<Recurrent['genre'], string>> = { charge: 'Charges f
 
 /** Catégorie d'une opération, d'après ce qui a été renseigné : elle-même, son budget, son échéance ou son don. `null` : rien ne le dit. */
 export function categorieDe(m: Mouvement, enveloppes: A<Enveloppe>[], recurrents: A<Recurrent>[]): string | null {
-  if (m.categorie) return m.categorie;
   const e = m.enveloppeId && enveloppes.find((x) => x.id === m.enveloppeId);
   if (e) return e.champs.nom;
+  // Une consommation garde le nom de son budget, même après la suppression de celui-ci.
+  if (m.categorie) return m.categorie;
   const r = m.recurrentId ? recurrents.find((x) => x.id === m.recurrentId)?.champs : undefined;
   if (r?.categorie) return r.categorie;
   if (m.don) return 'Dons';

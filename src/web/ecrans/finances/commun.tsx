@@ -55,6 +55,8 @@ export type Tout = NonNullable<ReturnType<typeof useFinances>>;
 export type Ouvert =
   | { quoi: 'operation'; fiche?: F<Mouvement>; /** Achat que l'on se fait rembourser. */ achat?: F<Mouvement>; coffre?: F<Coffre>; sens?: Mouvement['sens'] }
   | { quoi: 'echeance'; cle: string; jour: string } | { quoi: 'recurrent'; id?: string; genre?: Recurrent['genre'] } | { quoi: 'budget'; id?: string }
+  /** `retour` : revenir au budget une fois la consommation enregistrée. */
+  | { quoi: 'consommation'; budget: string; fiche?: F<Mouvement>; retour?: boolean }
   | { quoi: 'coffre'; id?: string; genre: Coffre['genre'] } | { quoi: 'solde' };
 export interface Page { tout: Tout; mois: string; aujourdhui: string; ouvrir: (o: Ouvert) => void; supprimer: (fiches: { type: TypeFiche; id: string }[], texte: string) => void }
 
@@ -67,7 +69,7 @@ export function nomOperation(m: Mouvement, t: Tout): string {
   return m.libelle || t.recurrents.find((r) => r.id === m.recurrentId)?.champs.nom || t.coffres.find((c) => c.id === m.coffreId)?.champs.nom || t.enveloppes.find((e) => e.id === m.enveloppeId)?.champs.nom || (m.don ? 'Don' : '') || m.categorie || NATURE[m.sens].nom;
 }
 /** Catégorie d'une dépense ou nature de tout le reste. */
-export const detailOperation = (m: Mouvement, t: Tout) => (estDepense(m) ? categorieDe(m, t.enveloppes, t.recurrents) ?? A_CLASSER : m.sens === 'revenu' ? m.categorie || 'Revenu' : achatDe(m, t) ? `Remboursement de ${nomOperation(achatDe(m, t)!.champs, t)}` : NATURE[m.sens].nom);
+export const detailOperation = (m: Mouvement, t: Tout) => (m.consommation ? 'Consommation de budget' : estDepense(m) ? categorieDe(m, t.enveloppes, t.recurrents) ?? A_CLASSER : m.sens === 'revenu' ? m.categorie || 'Revenu' : achatDe(m, t) ? `Remboursement de ${nomOperation(achatDe(m, t)!.champs, t)}` : NATURE[m.sens].nom);
 export const plusRecentes = (a: F<Mouvement>, b: F<Mouvement>) => b.champs.jour.localeCompare(a.champs.jour) || b.champs.creeLe.localeCompare(a.champs.creeLe);
 export const signes = (c: number) => `${c < 0 ? '− ' : '+ '}${euros(Math.abs(c))}`;
 

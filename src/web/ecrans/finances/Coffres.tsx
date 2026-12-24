@@ -16,7 +16,7 @@ export function totalEpargne(t: Tout) {
   const somme = (x: typeof l) => x.reduce((s, c) => s + (c.etat.montant ?? 0), 0), but = vises.reduce((s, c) => s + c.champs.objectifCentimes!, 0);
   return { nombre: l.length, montant: l.length ? somme(l) : null, but: vises.length ? but : null, part: vises.length ? Math.max(0, vises.reduce((s, c) => s + Math.min(c.etat.montant ?? 0, c.champs.objectifCentimes!), 0)) / but : null, sansDepart: l.filter((c) => c.champs.departCentimes == null).length, sansObjectif: l.length - vises.length };
 }
-export function totalPrets(t: Tout) { const l = prets(t).filter((p) => p.etat.statut !== 'rembourse'); return { nombre: l.length, montant: l.length ? l.reduce((s, p) => s + (p.etat.reste ?? 0), 0) : null, total: prets(t).length }; }
+export function totalPrets(t: Tout) { const l = prets(t).filter((p) => p.etat.statut !== 'rembourse'); return { nombre: l.length, montant: l.length ? l.reduce((s, p) => s + (p.etat.reste ?? 0), 0) : null, prete: l.reduce((s, p) => s + (p.etat.prete ?? 0), 0), rendu: l.reduce((s, p) => s + p.etat.rendu, 0) }; }
 
 export function Epargne({ tout, ouvrir }: Page) {
   const l = epargnes(tout), t = totalEpargne(tout), libres = tout.mouvements.filter((m) => (m.champs.sens === 'epargne' || m.champs.sens === 'retrait') && !l.some((c) => c.id === m.champs.coffreId));
@@ -41,16 +41,31 @@ export function Epargne({ tout, ouvrir }: Page) {
 
 export const credits = (t: Tout) => totalCredits(t.coffres, t.recurrents, t.mouvements);
 
-/** Les deux sens d'un prêt, jamais mélangés : ce que l'on rembourse, puis ce que l'on nous doit. */
-export function Prets({ tout, aujourdhui, ouvrir }: Page) {
-  const l = prets(tout), t = totalPrets(tout), dus = credits(tout), soldes = dus.liste.filter((c) => c.etat.montant === 0), suivantes = prochaines(tout.recurrents, tout.mouvements, aujourdhui);
+/** Un carnet des sommes prêtées à des personnes. Il ne change ni les revenus, ni les dépenses, ni le solde, ni les budgets, ni les bilans. */
+export function Prets({ tout, ouvrir }: Page) {
+  const l = prets(tout), t = totalPrets(tout), dus = credits(tout);
   const liste = (nom: string, x: typeof l) => x.length > 0 && <section className="section serre" aria-label={nom}><h2>{nom}</h2><div className="budgets larges">{x.map((p) => (
     <article className="carte" key={p.id} aria-label={`Prêt à ${p.champs.nom}`}>
-      <button type="button" className="ligne-f" onClick={() => ouvrir({ quoi: 'coffre', id: p.id, genre: 'pret' })}><Pastille icone="personne" ton="pret" /><span className="corps-f"><strong>{p.champs.nom}</strong><small>{STATUTS[p.etat.statut]}{p.etat.jour ? `, prêté le ${jourEntier(p.etat.jour)}` : ''}</small></span><Icone nom="apres" /></button>
+      <button type="button" className="ligne-f" onClick={() => ouvrir({ quoi: 'coffre', id: p.id, genre: 'pret' })}><Pastille icone="personne" ton="pret" /><span className="corps-f"><strong>{p.champs.nom}</strong><small>{STATUTS[p.etat.statut]}{p.etat.jour ? `, le ${jourEntier(p.etat.jour)}` : ''}</small></span><Icone nom="apres" /></button>
       {p.etat.statut !== 'rembourse' && <p><span className="chiffre">{connu(p.etat.reste)}</span> <span className="discret">à récupérer sur {connu(p.etat.prete)}</span></p>}
       {p.etat.prete !== null && <span className="ligne-jauge"><Jauge part={Math.min(1, p.etat.rendu / p.etat.prete)} nom={`Part remboursée, ${p.champs.nom}`} ton="petrole" /><b>{pour100(Math.min(1, p.etat.rendu / p.etat.prete))}</b></span>}
       {p.etat.statut !== 'rembourse' && <button type="button" className="bouton" onClick={() => ouvrir({ quoi: 'operation', coffre: p, sens: 'rendu' })}>Noter un remboursement</button>}
     </article>))}</div></section>;
+  return (
+    <section className="section" aria-label="Prêts">
+      <dl className="carte azur trois-sommes"><div><dt>Reste à récupérer</dt><dd className="chiffre">{euros(t.montant ?? 0)}</dd></div><div><dt>Prêté</dt><dd className="chiffre">{euros(t.prete)}</dd></div><div><dt>Remboursé</dt><dd className="chiffre">{euros(t.rendu)}</dd></div></dl>
+      <div className="actions"><button type="button" className="bouton principal" onClick={() => ouvrir({ quoi: 'coffre', genre: 'pret' })}><Icone nom="plus" />Ajouter un prêt</button></div>
+      {!l.length && <p className="carte rien-f">Notez ici les sommes que vous prêtez à des personnes, puis chaque remboursement. Siloto calcule ce qu’il vous reste à récupérer.</p>}
+      {liste('À récupérer', l.filter((p) => p.etat.statut !== 'rembourse'))}{liste('Remboursés', l.filter((p) => p.etat.statut === 'rembourse'))}
+      <p className="note-f">Ce carnet est à part : un prêt ou son remboursement ne change ni vos revenus, ni vos dépenses, ni votre solde, ni vos budgets, ni vos bilans.</p>
+      {dus.liste.length > 0 && <a className="carte renvoi" href="#/finances/echeances"><Icone nom="dette" /><span>Vos crédits à rembourser sont avec vos échéances</span><Icone nom="apres" /></a>}
+    </section>
+  );
+}
+
+/** Les crédits que l'on rembourse, avec les échéances : seul un paiement noté est une dépense. */
+export function Credits({ tout, aujourdhui, ouvrir }: Page) {
+  const dus = credits(tout), suivantes = prochaines(tout.recurrents, tout.mouvements, aujourdhui);
   const listeCredits = (nom: string, x: typeof dus.liste) => x.length > 0 && <section className="section serre" aria-label={nom}><h2>{nom}</h2><div className="budgets larges">{x.map((c) => {
     const du = c.etat.montant, depart = c.champs.departCentimes, m = c.mensualite?.champs, suivante = suivantes.find((e) => e.recurrent.id === c.mensualite?.id), part = depart ? Math.min(1, c.etat.verse / depart) : null;
     return <article className="carte" key={c.id} aria-label={`Crédit ${c.champs.nom}`}>
@@ -61,13 +76,11 @@ export function Prets({ tout, aujourdhui, ouvrir }: Page) {
     </article>;
   })}</div></section>;
   return (
-    <section className="section" aria-label="Prêts">
-      <dl className="carte azur trois-sommes"><div><dt>Reste à rembourser</dt><dd className="chiffre">{euros(dus.montant)}</dd></div><div><dt>Échéance mensuelle</dt><dd className="chiffre">{euros(dus.mensuel)}</dd></div><div><dt>Reste à récupérer</dt><dd className="chiffre">{euros(t.montant ?? 0)}</dd></div></dl>
+    <section className="section" aria-label="Crédits à rembourser"><h2>Crédits à rembourser</h2>
+      {dus.liste.length ? <dl className="carte azur trois-sommes"><div><dt>Reste à rembourser</dt><dd className="chiffre">{euros(dus.montant)}</dd></div><div><dt>Échéance mensuelle</dt><dd className="chiffre">{euros(dus.mensuel)}</dd></div></dl> : <p className="note-f">Un crédit est une somme que vous remboursez. Seuls les paiements que vous notez comptent dans vos dépenses.</p>}
       {dus.inconnus > 0 && <p className="note-f">{dus.inconnus > 1 ? `Le reste de ${dus.inconnus} crédits n’est pas renseigné` : 'Le reste d’un crédit n’est pas renseigné'} : le total réel est plus élevé.</p>}
-      <div className="actions"><button type="button" className="bouton principal" onClick={() => ouvrir({ quoi: 'coffre', genre: 'dette' })}><Icone nom="plus" />Ajouter un crédit</button><button type="button" className="bouton" onClick={() => ouvrir({ quoi: 'coffre', genre: 'pret' })}><Icone nom="plus" />Ajouter un prêt accordé</button></div>
-      {!l.length && !dus.liste.length && <p className="carte rien-f">Un crédit est une somme que vous remboursez. Un prêt accordé est une somme que l’on vous doit, qui n’est ni une dépense, ni disponible.</p>}
-      {listeCredits('À rembourser', dus.liste.filter((c) => c.etat.montant !== 0))}{liste('À récupérer', l.filter((p) => p.etat.statut !== 'rembourse'))}
-      {listeCredits('Crédits remboursés', soldes)}{liste('Remboursés', l.filter((p) => p.etat.statut === 'rembourse'))}
+      <div className="actions"><button type="button" className="bouton" onClick={() => ouvrir({ quoi: 'coffre', genre: 'dette' })}><Icone nom="plus" />Ajouter un crédit</button></div>
+      {listeCredits('En cours', dus.liste.filter((c) => c.etat.montant !== 0))}{listeCredits('Crédits remboursés', dus.liste.filter((c) => c.etat.montant === 0))}
     </section>
   );
 }
@@ -97,13 +110,13 @@ export function BoiteCoffre({ fiche, genre, tout, aujourdhui, ouvrir, fermer, su
       if (jour > aujourdhui) throw new ErreurSaisie('La date du prêt ne peut pas être à venir.');
       await saisir('coffre', id, 'modifier', commun);
       if (depart) await corriger(depart, { montantCentimes, jour });
-      else await saisir('mouvement', crypto.randomUUID(), 'modifier', { sens: 'pret', montantCentimes, jour, coffreId: id, horsSolde: d.get('autreCompte') !== null ? true : null, creeLe: maintenant() });
+      else await saisir('mouvement', crypto.randomUUID(), 'modifier', { sens: 'pret', montantCentimes, jour, coffreId: id, creeLe: maintenant() });
     }
   }, () => (fiche ? setModifier(false) : fermer()));
   // Supprimer un prêt retire aussi ses mouvements : ils n'ont plus de sens sans lui. Tout part ensemble à la corbeille, et revient ensemble.
   const effacer = fiche && (() => supprimer([{ type: 'coffre', id: fiche.id }, ...(pret ? historique.map((m) => ({ type: 'mouvement' as const, id: m.id })) : []), ...(mensualite ? [{ type: 'recurrent' as const, id: mensualite.id }] : [])]));
   return (
-    <Boite titre={c ? c.nom : pret ? 'Nouveau prêt accordé' : credit ? 'Nouveau crédit' : 'Nouvel objectif d’épargne'} fermer={fermer}>
+    <Boite titre={c ? c.nom : pret ? 'Nouveau prêt' : credit ? 'Nouveau crédit' : 'Nouvel objectif d’épargne'} fermer={fermer}>
       <div className="section">
         {p && <dl className="fiche-f trois-f"><div><dt>Prêté</dt><dd>{connu(p.prete)}</dd></div><div><dt>Remboursé</dt><dd>{p.retours.length ? euros(p.rendu) : 'Rien pour l’instant'}</dd></div><div><dt>Reste à récupérer</dt><dd><strong>{connu(p.reste)}</strong></dd></div><div><dt>Statut</dt><dd>{STATUTS[p.statut]}</dd></div><div><dt>Date du prêt</dt><dd>{p.jour ? jourEntier(p.jour) : 'Non renseigné'}</dd></div></dl>}
         {p && p.enTrop > 0 && <p className="avis-f"><Icone nom="info" />{euros(p.enTrop)} reçus en plus du montant prêté. Vérifiez les remboursements notés.</p>}
@@ -121,7 +134,6 @@ export function BoiteCoffre({ fiche, genre, tout, aujourdhui, ouvrir, fermer, su
               <Montant nom="mensualite" titre="Échéance mensuelle, en euros" valeur={mensualite?.champs.montantCentimes} /><label>Première échéance à suivre<input name="debut" type="date" defaultValue={mensualite?.champs.debut ?? aujourdhui} /></label><p className="discret">Elle paraît ensuite chaque mois dans vos échéances. Laissez le montant vide s’il n’y en a pas.</p></>
             : <><Montant nom="depart" titre="Déjà épargné, en euros" valeur={c?.departCentimes} /><Montant nom="objectif" titre="Objectif en euros" valeur={c?.objectifCentimes} /><p className="discret">Les montants sont facultatifs.</p></>}
           <label>Commentaire<textarea name="commentaire" rows={2} maxLength={2000} placeholder="Facultatif" defaultValue={c?.commentaire ?? ''} /></label>
-          {pret && !fiche && <label className="case"><input type="checkbox" name="autreCompte" />Prêté depuis un autre compte que celui dont je suis le solde, ou en espèces</label>}
           {erreur}
           <Bas supprimer={effacer} />
         </form>}

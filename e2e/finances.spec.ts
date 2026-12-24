@@ -22,7 +22,7 @@ const outils = (page: Page) => {
   return { boite, region, valider, partie, fermer, dispo: region('Solde disponible') };
 };
 
-test('finances : du solde au disponible', async ({ browser }) => {
+test('finances : solde, échéances et dépenses', async ({ browser }) => {
   const { page, problemes } = await finances(browser), { boite, region, valider, partie, dispo } = outils(page);
   await aller(page, 'Finances');
   await expect(dispo).toContainText('Non renseigné');
@@ -30,7 +30,8 @@ test('finances : du solde au disponible', async ({ browser }) => {
   for (const x of ['Revenus du mois', 'Dépenses du mois', 'Épargne', 'Prêts']) await expect(page.getByRole('main').getByRole('link', { name: x, exact: true })).toContainText(/(^|\D)0,00\s€/);
   await expect(region('Solde du mois')).toContainText('0,00 €');
   await expect(region('Répartition des dépenses')).toContainText('Aucune dépense notée');
-  for (const x of ['Budgets du mois', 'Prochaines échéances', 'Dernières opérations']) await expect(region(x)).toContainText(/Aucune?/);
+  await expect(region('Budgets du mois')).toContainText('Aucun');
+  for (const x of ['Prochaines échéances', 'Dernières opérations']) await expect(page.getByText(x)).toHaveCount(0);
   expect((await page.getByRole('main').innerText()).match(/[1-9][\d\s]*,\d\d\s€/g)).toBeNull();
 
   await page.getByRole('button', { name: 'Indiquer mon solde' }).click();
@@ -52,18 +53,19 @@ test('finances : du solde au disponible', async ({ browser }) => {
     await valider();
   }
   await partie('Finances');
-  await expect(dispo).toContainText('300,50 €');
-  await expect(dispo).toContainText('une échéance au montant inconnu');
-  await expect(dispo).toContainText('estimation');
+  // Ni le budget ni les échéances à venir ne changent le solde.
+  await expect(dispo).toContainText('1 000,50 €');
   await dispo.getByText('Comprendre ce montant').click();
-  for (const x of ['1 000,50 €', '500,00 €', '200,00 €']) await expect(dispo.locator('dl')).toContainText(x);
+  await expect(dispo).toContainText('2 échéances restent prévues ce mois-ci, pour 500,00 €');
 
-  // Confirmer ne change pas le disponible : la somme passe de prévue à dépensée, une seule fois même après deux appuis.
-  await region('Prochaines échéances').getByRole('listitem', { name: 'Loyer' }).first().getByRole('button').click();
+  // Un paiement confirmé est retiré une seule fois, même après deux appuis.
+  await partie('Échéances');
+  await region('Prévues').getByRole('listitem', { name: 'Loyer' }).first().getByRole('button').click();
   await boite.getByRole('button', { name: 'Confirmer le paiement' }).evaluate((b: HTMLElement) => { b.click(); b.click(); });
   await expect(boite).toBeHidden();
-  await expect(dispo).toContainText('300,50 €');
   expect(await lire(page, 'mouvement')).toHaveLength(1);
+  await partie('Finances');
+  await expect(dispo).toContainText('500,50 €');
   await partie('Échéances');
   await expect(region('Confirmées').getByRole('listitem', { name: 'Loyer' })).toContainText('Payée');
   await region('Prévues').getByRole('listitem', { name: 'Électricité' }).getByRole('button').click();
@@ -83,7 +85,7 @@ test('finances : du solde au disponible', async ({ browser }) => {
   await region('Prévues').getByRole('listitem', { name: 'Loyer' }).getByRole('button').click();
   await valider('Confirmer le paiement');
   await partie('Finances');
-  await expect(dispo).toContainText('255,30 €');
+  await expect(dispo).toContainText('455,30 €');
 
   await page.goto('./#/finances/depense');
   await boite.getByLabel('Montant en euros').fill('12,345');
@@ -96,7 +98,7 @@ test('finances : du solde au disponible', async ({ browser }) => {
   await boite.getByLabel('Budget ou catégorie').selectOption({ label: 'Courses' });
   await valider();
   await expect(page.getByRole('button', { name: 'Budget Courses' })).toContainText('Reste : 170,00 €');
-  await expect(dispo).toContainText('255,30 €');
+  await expect(dispo).toContainText('425,30 €');
   await expect(page.getByRole('link', { name: 'Dépenses du mois' })).toContainText('575,20 €');
   await photo(page, 'finances');
 
@@ -110,10 +112,10 @@ test('budgets : ajuster, dépasser, garder les mois passés', async ({ browser }
   const { page, problemes } = await finances(browser), { boite, region, fermer } = outils(page);
   const creeLe = '2026-10-01T08:00:00.000Z', mv = (n: number, c: number, jour: string): [string, string, object] => [id(n), 'mouvement', { sens: 'depense', montantCentimes: c, jour, enveloppeId: id(1), creeLe }];
   await deposer(page, [[id(1), 'enveloppe', { nom: 'Trajets', budgetCentimes: 10_000, creeLe }], mv(10, 6_000, '2026-11-20'), mv(11, 6_000, '2026-12-10')]);
-  const avant = await lire(page, 'mouvement'), carte = page.getByRole('button', { name: 'Budget Trajets' }), enregistrer = async () => { await boite.getByRole('button', { name: 'Enregistrer les modifications' }).click(); await expect(boite.getByText('Modifications enregistrées.')).toBeVisible(); };
+  const avant = await lire(page, 'mouvement'), carte = page.getByRole('button', { name: 'Budget Trajets' }), regler = async () => { await carte.click(); await boite.getByRole('button', { name: 'Modifier le budget' }).click(); }, enregistrer = async () => { await boite.getByRole('button', { name: 'Enregistrer les modifications' }).click(); await expect(boite.getByText('Modifications enregistrées.')).toBeVisible(); };
   await page.goto('./#/finances/budgets');
   await expect(carte).toContainText('60 %');
-  await carte.click();
+  await regler();
 
   // Augmenter, avec un motif. L'aperçu suit immédiatement.
   await boite.getByRole('button', { name: /Augmenter le budget/ }).click();
@@ -127,12 +129,14 @@ test('budgets : ajuster, dépasser, garder les mois passés', async ({ browser }
   await enregistrer();
   await boite.getByText('Historique des ajustements (2)').click();
   await expect(boite.getByRole('listitem').filter({ hasText: 'Travaux sur la route' })).toContainText(/100,00\s€\s*150,00\s€/);
+  await boite.getByRole('button', { name: 'Retour au suivi' }).click();
+  await expect(boite.getByRole('region', { name: 'Suivi du budget' })).toContainText('Dépassement');
   await fermer();
   await expect(carte).toContainText('Dépassé de 10,00 €');
   await expect(carte).toContainText('120 %');
 
   // Ajustement exceptionnel : ce mois seulement.
-  await carte.click();
+  await regler();
   await boite.getByRole('button', { name: /Ajustement exceptionnel/ }).click();
   await boite.getByLabel('Montant du budget', { exact: true }).last().fill('80');
   await enregistrer();
@@ -147,13 +151,13 @@ test('budgets : ajuster, dépasser, garder les mois passés', async ({ browser }
   await page.getByLabel('Mois affiché', { exact: true }).selectOption('2026-12');
 
   // À la semaine, puis sur des dates choisies.
-  await carte.click();
+  await regler();
   await boite.getByRole('button', { name: 'Hebdomadaire' }).click();
   await enregistrer();
   await expect(boite.getByRole('region', { name: 'Suivi du budget' })).toContainText('Du 14 déc. au 20 déc.');
   await fermer();
   await expect(carte).toContainText('Cette semaine');
-  await carte.click();
+  await regler();
   await boite.getByRole('button', { name: 'Personnalisé' }).click();
   await boite.getByLabel('Du', { exact: true }).fill('2026-12-01');
   await boite.getByLabel('Au', { exact: true }).fill('2027-01-31');
@@ -162,7 +166,7 @@ test('budgets : ajuster, dépasser, garder les mois passés', async ({ browser }
   await expect(carte).toContainText("Jusqu'au 31 janv.");
   // Les opérations n'ont pas été touchées, et supprimer le budget ne les supprime pas.
   expect(await lire(page, 'mouvement')).toEqual(avant);
-  await carte.click();
+  await regler();
   await boite.getByRole('button', { name: 'Supprimer ce budget' }).click();
   await expect(carte).toHaveCount(0);
   expect((await lire(page, 'mouvement')).filter((m) => !m.supprimeLe)).toHaveLength(2);
@@ -172,8 +176,156 @@ test('budgets : ajuster, dépasser, garder les mois passés', async ({ browser }
   expect(problemes).toEqual([]);
 });
 
-test('échéances : suspendre, réactiver, arrêter, et confirmer un salaire', async ({ browser }) => {
-  const { page, problemes } = await finances(browser), { boite, region, valider, partie } = outils(page);
+test('budgets : noter des consommations, les corriger, et garder les cycles passés', async ({ browser }) => {
+  const { page, problemes } = await finances(browser), { boite, region, valider, partie, fermer } = outils(page), depenses = page.getByRole('link', { name: 'Dépenses du mois' });
+  await page.goto('./#/finances');
+  await page.getByRole('button', { name: 'Ajouter un budget' }).click();
+  await boite.getByRole('textbox', { name: 'Nom' }).fill('Alimentaire');
+  await boite.getByLabel('Montant du budget').fill('600');
+  await boite.getByRole('button', { name: 'Personnalisé' }).click();
+  await boite.getByLabel('Du', { exact: true }).fill('2026-11-05');
+  await boite.getByLabel('Au', { exact: true }).fill('2026-12-04');
+  await expect(boite.getByLabel('Recommencer automatiquement')).toBeChecked();
+  await valider();
+  // Un budget n'est pas une dépense.
+  await expect(depenses).toContainText(/(^|\D)0,00\s€/);
+  const ligne = page.getByRole('button', { name: 'Budget Alimentaire' }), suivi = boite.getByRole('region', { name: 'Suivi du budget' }), consos = boite.getByRole('region', { name: 'Consommations de la période' }), ajouter = boite.getByRole('button', { name: 'Ajouter une consommation' });
+  // Le cycle a recommencé seul le 5 décembre.
+  await ligne.click();
+  await expect(suivi).toContainText('Du 5 déc. au 4 janv.');
+  await expect(suivi).toContainText('Nouvelle période le 5 janvier 2027');
+  const noter = async (montant: string, jour?: string, mot?: string) => { await ajouter.click(); await boite.getByLabel('Montant consommé').fill(montant); if (jour) await boite.getByLabel('Date').fill(jour); if (mot) await boite.getByLabel('Commentaire').fill(mot); };
+  await noter('100', undefined, 'Courses de la semaine');
+  // Deux appuis n'ajoutent qu'une consommation.
+  await boite.getByRole('button', { name: 'Enregistrer' }).evaluate((b: HTMLElement) => { b.click(); b.click(); });
+  await expect(suivi).toContainText('100,00 € / 600,00 €');
+  expect(await lire(page, 'mouvement')).toHaveLength(1);
+  await noter('50', '2026-12-05');
+  await boite.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(suivi).toContainText('150,00 € / 600,00 €');
+  await expect(suivi).toContainText('25 %');
+  await expect(suivi).toContainText(/Reste450,00\s€/);
+  await noter('80', '2026-11-20');
+  await boite.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(consos.getByRole('listitem')).toHaveCount(2);
+  const avant = boite.getByRole('region', { name: 'Périodes précédentes' });
+  await expect(avant).toContainText(/Du 5 nov. au 4 déc.80,00\s€ \/ 600,00\s€/);
+  await photo(page, 'finances-budget');
+  // Une date hors de tout cycle est refusée, plutôt que perdue.
+  await noter('5', '2026-11-01');
+  await boite.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(boite.getByRole('alert')).toContainText('hors de la période');
+  await fermer();
+
+  // Comptée une fois dans les dépenses, la répartition et l'historique. Novembre n'est pas dans décembre.
+  await expect(depenses).toContainText('150,00 €');
+  await expect(region('Répartition des dépenses').getByRole('link', { name: /Alimentaire/ })).toContainText(/100\s%\s*150,00\s€/);
+  await expect(ligne).toContainText('Reste : 450,00 €');
+
+  // Changer le montant ne touche pas au cycle passé.
+  await ligne.click();
+  await boite.getByRole('button', { name: 'Modifier le budget' }).click();
+  await boite.getByLabel('Montant du budget', { exact: true }).last().fill('700');
+  await boite.getByRole('button', { name: 'Enregistrer les modifications' }).click();
+  await expect(boite.getByText('Modifications enregistrées.')).toBeVisible();
+  await boite.getByRole('button', { name: 'Retour au suivi' }).click();
+  await expect(suivi).toContainText('150,00 € / 700,00 €');
+  await expect(avant).toContainText(/80,00\s€ \/ 600,00\s€/);
+
+  // Modifier, rembourser en partie, puis supprimer et annuler.
+  await consos.getByRole('button', { name: /Courses de la semaine/ }).click();
+  await boite.getByLabel('Montant consommé').fill('120');
+  await boite.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(suivi).toContainText('170,00 €');
+  await consos.getByRole('button', { name: /Courses de la semaine/ }).click();
+  await boite.getByRole('button', { name: 'Noter un remboursement reçu' }).click();
+  await boite.getByLabel('Montant en euros').fill('20');
+  await valider();
+  await expect(depenses).toContainText('150,00 €');
+  await expect(ligne).toContainText('Reste : 550,00 €');
+  await page.getByRole('button', { name: 'Ajouter une consommation, Alimentaire' }).click();
+  await boite.getByLabel('Montant consommé').fill('10');
+  await valider();
+  await expect(depenses).toContainText('160,00 €');
+  await page.goto('./#/finances/operations');
+  await region('Historique').getByRole('button', { name: /^Alimentaire.*10,00/ }).click();
+  await expect(boite.getByLabel('Montant consommé')).toHaveValue('10');
+  await boite.getByRole('button', { name: 'Supprimer' }).click();
+  await partie('Finances');
+  await expect(depenses).toContainText('150,00 €');
+
+  // Au cycle suivant, le compteur repart de zéro et rien n'a disparu.
+  await page.clock.setFixedTime(new Date('2027-01-05T10:00:00+01:00'));
+  await page.reload();
+  await expect(ligne).toContainText('0,00 € / 700,00 €');
+  await ligne.click();
+  await expect(avant).toContainText(/Du 5 déc.*au 4 janv.*150,00\s€ \/ 700,00\s€/);
+  await expect(avant).toContainText(/80,00\s€ \/ 600,00\s€/);
+  expect((await lire(page, 'mouvement')).filter((m) => !m.supprimeLe)).toHaveLength(4);
+  expect(problemes).toEqual([]);
+});
+
+test('salaire fixe : configuré une fois, toujours affiché, jamais compté deux fois', async ({ browser }) => {
+  const { page, problemes } = await finances(browser), { boite, region, valider, partie } = outils(page), revenus = page.getByRole('link', { name: 'Revenus du mois' });
+  await page.goto('./#/finances');
+  await revenus.click();
+  await page.getByRole('button', { name: 'Ajouter un revenu fixe' }).click();
+  await expect(boite.getByLabel('Libellé')).toHaveValue('Salaire');
+  await boite.getByLabel('Montant mensuel').fill('3200');
+  await boite.getByLabel('Date habituelle').selectOption('28');
+  await valider();
+  await partie('Finances');
+  // Le 16, avant la date du versement : le montant est déjà là, sans rien demander.
+  await expect(revenus).toContainText(/^Revenus3\s200,00\s€$/);
+  await expect(page.getByRole('main')).not.toContainText(/attendu|en attente|à confirmer/i);
+  await expect(region('Solde du mois')).toContainText('3 200,00 €');
+  for (const m of ['2027-01', '2027-06']) { await page.getByLabel('Mois affiché', { exact: true }).selectOption(m); await expect(revenus).toContainText('3 200,00 €'); }
+  await page.getByLabel('Mois affiché', { exact: true }).selectOption('2026-11');
+  await expect(revenus).toContainText(/(^|\D)0,00\s€/);
+  // Ouvrir, recharger et changer de mois n'a créé aucun revenu.
+  expect(await lire(page, 'mouvement')).toHaveLength(0);
+  await page.clock.setFixedTime(new Date('2026-12-30T10:00:00+01:00'));
+  await page.reload();
+  await expect(revenus).toContainText(/^Revenus3\s200,00\s€$/);
+  await page.getByRole('button', { name: /^Notifications/ }).click();
+  await expect(boite).not.toContainText('Salaire');
+  await boite.getByRole('button', { name: 'Fermer' }).click();
+  await partie('Échéances');
+  await expect(page.getByRole('main')).not.toContainText('Salaire');
+
+  // Le versement réel est facultatif, et se distingue du montant prévu.
+  await page.goto('./#/finances');
+  await revenus.click();
+  await page.getByRole('button', { name: 'Ajouter un revenu ponctuel' }).click();
+  await boite.getByLabel('Montant en euros').fill('3150');
+  await boite.getByLabel('Ce revenu est').selectOption({ label: 'Salaire de ce mois, déjà compté' });
+  await valider();
+  await expect(region('Revenus').locator('dl').first()).toContainText(/3\s200,00\s€Versements notés3\s150,00\s€/);
+  await page.getByRole('button', { name: 'Ajouter un revenu ponctuel' }).click();
+  await expect(boite.getByLabel('Ce revenu est')).toHaveCount(0);
+  await boite.getByLabel('Montant en euros').fill('40');
+  await valider();
+  await photo(page, 'finances-revenus');
+  await partie('Finances');
+  await expect(revenus).toContainText('3 240,00 €');
+
+  // Une augmentation en janvier laisse décembre tel quel.
+  await page.clock.setFixedTime(new Date('2027-01-10T10:00:00+01:00'));
+  await page.reload();
+  await revenus.click();
+  await region('Revenus fixes').getByRole('button', { name: /Salaire/ }).click();
+  await boite.getByLabel('Montant mensuel').fill('3300');
+  await valider();
+  await partie('Finances');
+  await expect(revenus).toContainText('3 300,00 €');
+  await page.getByLabel('Mois affiché', { exact: true }).selectOption('2026-12');
+  await expect(revenus).toContainText('3 240,00 €');
+  expect(await lire(page, 'mouvement')).toHaveLength(2);
+  expect(problemes).toEqual([]);
+});
+
+test('échéances : suspendre, réactiver, arrêter', async ({ browser }) => {
+  const { page, problemes } = await finances(browser), { boite, region, valider } = outils(page);
   await page.goto('./#/finances/echeances');
   await page.getByRole('button', { name: 'Ajouter une échéance' }).click();
   await boite.getByLabel('Nom').fill('Abonnement de sport');
@@ -181,47 +333,33 @@ test('échéances : suspendre, réactiver, arrêter, et confirmer un salaire', a
   await boite.getByLabel('Première échéance').fill('2026-12-18');
   await boite.getByLabel('Rappel').selectOption('3');
   await valider();
-  await page.getByRole('button', { name: 'Ajouter un revenu régulier' }).click();
-  await boite.getByLabel('Nom').fill('Salaire');
-  await boite.getByLabel('Montant en euros').fill('2000');
-  await boite.getByLabel('Première échéance').fill('2026-12-15');
-  await valider();
   const attente = region('Prévues'), recurrentes = region('Opérations récurrentes');
-  await expect(attente.getByRole('listitem', { name: 'Salaire' })).toContainText('À confirmer');
-
-  // Le salaire prévu n'est pas un revenu tant qu'il n'est pas confirmé.
-  await partie('Finances');
-  await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText(/(^|\D)0,00\s€/);
-  await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText('Encore attendu : 2 000,00 €');
   await page.getByRole('button', { name: /^Notifications/ }).click();
   await expect(boite).toContainText('Abonnement de sport');
   await boite.getByRole('button', { name: 'Fermer' }).click();
-  await partie('Échéances');
-  await attente.getByRole('listitem', { name: 'Salaire' }).getByRole('button').click();
-  await boite.getByLabel('Montant reçu').fill('2010,55');
-  await valider('Confirmer la réception');
-  await partie('Finances');
-  await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText('2 010,55 €');
-
-  await partie('Échéances');
+  await attente.getByRole('listitem', { name: 'Abonnement de sport' }).getByRole('button').click();
+  await valider('Confirmer le paiement');
+  await expect(region('Confirmées')).toContainText('Abonnement de sport');
   await recurrentes.getByRole('button', { name: /Abonnement de sport/ }).click();
   await boite.getByRole('button', { name: 'Suspendre' }).click();
   await expect(boite.getByRole('button', { name: 'Réactiver' })).toBeVisible();
   await boite.getByRole('button', { name: 'Fermer' }).click();
   await expect(recurrentes).toContainText('Suspendue');
+  await page.getByLabel('Mois affiché', { exact: true }).selectOption('2027-01');
   await expect(attente).toHaveCount(0);
   await recurrentes.getByRole('button', { name: /Abonnement de sport/ }).click();
   await boite.getByRole('button', { name: 'Réactiver' }).click();
   await boite.getByRole('button', { name: 'Fermer' }).click();
   await expect(attente.getByRole('listitem', { name: 'Abonnement de sport' })).toBeVisible();
-  await recurrentes.getByRole('button', { name: /Salaire/ }).click();
+  await recurrentes.getByRole('button', { name: /Abonnement de sport/ }).click();
   await boite.getByRole('button', { name: 'Arrêter définitivement' }).click();
   await expect(boite).toBeHidden();
   await expect(recurrentes).toContainText('Arrêtée');
-  // Ce qui a été reçu reste noté.
-  await expect(region('Confirmées').getByRole('listitem', { name: 'Salaire' })).toContainText('2 010,55 €');
-  await page.getByLabel('Mois affiché', { exact: true }).selectOption('2027-01');
-  await expect(attente.getByRole('listitem')).toHaveCount(1);
+  await expect(attente).toHaveCount(0);
+  // Ce qui a été payé reste noté.
+  await page.goto('./#/finances/operations');
+  await page.getByLabel('Mois affiché', { exact: true }).selectOption('2026-12');
+  await expect(region('Historique').getByRole('button', { name: /Abonnement de sport/ })).toContainText('25,00 €');
   expect(problemes).toEqual([]);
 });
 
@@ -248,7 +386,7 @@ test('épargne et prêts : versements, retraits, remboursements partiels', async
   await expect(voyage).toContainText('25 %');
 
   await partie('Prêts');
-  await page.getByRole('button', { name: 'Ajouter un prêt accordé' }).click();
+  await page.getByRole('button', { name: 'Ajouter un prêt' }).click();
   await boite.getByLabel('Personne concernée').fill('Sami');
   await boite.getByLabel('Montant prêté').fill('100');
   await boite.getByLabel('Date du prêt').fill('2026-12-02');
@@ -269,13 +407,14 @@ test('épargne et prêts : versements, retraits, remboursements partiels', async
   await expect(boite.getByRole('region', { name: 'Historique' }).getByRole('listitem')).toHaveCount(3);
   await fermer();
 
-  // Ni l'épargne ni le prêt ne sont des dépenses. Le solde suit pourtant chaque mouvement.
+  // L'épargne n'est pas une dépense, et sort du compte. Le prêt, lui, ne change aucun calcul : 1 000 − 200,50 + 50.
   await partie('Finances');
   await expect(page.getByRole('link', { name: 'Dépenses du mois' })).toContainText(/(^|\D)0,00\s€/);
   await expect(page.getByRole('link', { name: 'Revenus du mois' })).toContainText(/(^|\D)0,00\s€/);
   await expect(page.getByRole('link', { name: 'Prêts', exact: true }).first()).toContainText('49,75 €');
   await expect(dispo).toContainText('849,50 €');
 
+  await expect(page.getByRole('link', { name: 'Prêts', exact: true }).first()).toContainText(/Prêté : 100,00\s€Remboursé : 50,25\s€/);
   await partie('Prêts');
   await sami.getByRole('button', { name: 'Noter un remboursement' }).click();
   await boite.getByLabel('Montant en euros').fill('49,75');
@@ -292,8 +431,8 @@ test('épargne et prêts : versements, retraits, remboursements partiels', async
 });
 
 test('crédits : une mensualité confirmée réduit le reste à rembourser, jusqu’au dernier paiement', async ({ browser }) => {
-  const { page, problemes } = await finances(browser), { boite, region, valider, partie } = outils(page), carte = page.getByRole('main').getByRole('link', { name: 'Prêts', exact: true });
-  await page.goto('./#/finances');
+  const { page, problemes } = await finances(browser), { boite, region, valider, partie } = outils(page), carte = region('Crédits à rembourser').locator('dl').first();
+  await page.goto('./#/finances/echeances');
   await page.getByRole('button', { name: 'Ajouter un crédit' }).click();
   await boite.getByLabel('Nom').fill('Crédit voiture');
   await boite.getByRole('button', { name: 'Enregistrer' }).click();
@@ -303,21 +442,22 @@ test('crédits : une mensualité confirmée réduit le reste à rembourser, jusq
   await boite.getByLabel('Première échéance').fill('2026-12-15');
   await valider();
   await expect(carte).toContainText('800,00 €');
-  await expect(carte).toContainText('Échéance mensuelle : 350,00 €');
+  await expect(carte).toContainText(/Échéance mensuelle350,00\s€/);
 
-  await partie('Échéances');
   await region('Prévues').getByRole('listitem', { name: 'Crédit voiture' }).getByRole('button').click();
   await boite.getByRole('button', { name: 'Confirmer le paiement' }).evaluate((b: HTMLElement) => { b.click(); b.click(); });
   await expect(boite).toBeHidden();
   const payes = (await lire(page, 'mouvement')).map((m) => m.champs);
   expect(payes).toHaveLength(1);
   expect(payes[0]).toMatchObject({ sens: 'remboursement', montantCentimes: 35_000, echeance: '2026-12-15' });
-  await partie('Finances');
   await expect(carte).toContainText('450,00 €');
+  // Un crédit n'est pas un prêt accordé.
+  await partie('Finances');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Prêts', exact: true })).toContainText(/(^|\D)0,00\s€/);
   await expect(page.getByRole('link', { name: 'Dépenses du mois' })).toContainText('350,00 €');
 
   // Corriger le reste d'aujourd'hui ne touche pas aux paiements, et la mensualité se retire puis revient.
-  await partie('Prêts');
+  await partie('Échéances');
   const credit = page.getByRole('article', { name: 'Crédit voiture' }), modifier = async (faire: () => Promise<void>) => { await credit.getByRole('button', { name: /^Crédit voiture/ }).click(); await boite.getByRole('button', { name: 'Modifier' }).click(); await faire(); await boite.getByRole('button', { name: 'Enregistrer' }).click(); await boite.getByRole('button', { name: 'Modifier' }).waitFor(); await boite.getByRole('button', { name: 'Fermer' }).click(); };
   await modifier(async () => { await expect(boite.getByLabel('Reste à rembourser aujourd’hui')).toHaveValue('450'); await boite.getByLabel('Reste à rembourser aujourd’hui').fill('200'); await boite.getByLabel('Échéance mensuelle').fill(''); });
   await expect(credit).toContainText('200,00 €');
@@ -336,7 +476,7 @@ test('crédits : une mensualité confirmée réduit le reste à rembourser, jusq
   await expect(page.getByRole('listitem', { name: 'Crédit voiture' })).toHaveCount(0);
 
   // Supprimer le crédit garde les paiements ; annuler rend tout.
-  await partie('Prêts');
+  await partie('Échéances');
   await credit.getByRole('button', { name: /^Crédit voiture/ }).click();
   await boite.getByRole('button', { name: 'Modifier' }).click();
   await boite.getByRole('button', { name: 'Supprimer' }).click();
@@ -590,10 +730,10 @@ test('historique : filtres, recherche, et anciennes données intactes', async ({
   ];
   await deposer(page, anciennes);
   await page.goto('./#/finances');
-  await expect(region('Solde disponible')).toContainText('193,00 €'); // 1 000 − 52,50 − 500 de loyer − 254,50 réservés
+  await expect(region('Solde disponible')).toContainText('947,50 €'); // 1 000 − 52,50
   await page.goto('./#/finances/prets');
-  await expect(region('À rembourser')).toContainText('400,00 €');
-  await expect(page.getByRole('main').locator('dl').first()).toContainText(/Reste à rembourser400,00\s€Échéance mensuelle0,00\s€Reste à récupérer0,00\s€/);
+  await page.getByRole('link', { name: /Vos crédits à rembourser/ }).click();
+  await expect(region('Crédits à rembourser').locator('dl').first()).toContainText(/Reste à rembourser400,00\s€Échéance mensuelle0,00\s€/);
   await page.goto('./#/finances/operations');
   const h = region('Historique'), total = h.getByRole('status');
   await expect(total).toContainText('2 opérations, sorties 52,50 €');
@@ -618,7 +758,7 @@ test('historique : filtres, recherche, et anciennes données intactes', async ({
 for (const [largeur, sombre] of [[360, false], [390, true], [820, false], [1440, false]] as const) test(`mise en page de Finances, ${largeur} pixels${sombre ? ', sombre' : ''}`, async ({ browser }) => {
   const { page, problemes } = await finances(browser, largeur, sombre);
   await deposer(page, exemple(MAINTENANT.getTime()));
-  for (const p of ['', '/budgets', '/epargne', '/prets', '/echeances', '/operations', '/plus', '/dons', '/import']) {
+  for (const p of ['', '/revenus', '/budgets', '/epargne', '/prets', '/echeances', '/operations', '/plus', '/dons', '/import']) {
     await page.goto(`./#/finances${p}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const [deborde, petits] = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, [...document.querySelectorAll<HTMLElement>('main button, main .bouton, .barre-f a, .legende-f a')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 40).map((b) => b.textContent)] as const);

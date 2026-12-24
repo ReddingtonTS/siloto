@@ -72,4 +72,13 @@ describe('sauvegarde complète', () => {
     // Rien n'est complété à la place de la personne : une valeur absente reste absente.
     expect(c.fiches.filter((f) => f.type === 'recurrent').some((f) => !('montantCentimes' in f.champs))).toBe(true);
   });
+
+  it('reprend une copie du 24 décembre 2026, avec les consommations et les budgets qui recommencent', async () => {
+    const neuf = await appareil(), r = await reprendreCopie(neuf, readFileSync('tests/copie-2026-12-24.json', 'utf8'), PHRASE), { fiches } = await contenu(neuf);
+    expect([r.ajoutees, r.theme]).toEqual([fiches.length, 'sombre']);
+    expect(fiches.some((f) => f.type === 'mouvement' && f.champs.consommation === true)).toBe(true);
+    expect(fiches.some((f) => f.type === 'enveloppe' && f.champs.renouvele === true)).toBe(true);
+    // Les fiches d'avant, sans ces champs, restent telles quelles.
+    expect(fiches.some((f) => f.type === 'mouvement' && !('consommation' in f.champs))).toBe(true);
+  });
 });

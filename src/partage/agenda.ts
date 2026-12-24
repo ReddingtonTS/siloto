@@ -35,7 +35,7 @@ export function agenda(t: Toutes, debut: string, fin: string): Ligne[] {
     for (const p of de<Proche>(t, 'proche')) if (p.champs.anniversaire && tombe({ jour: p.champs.anniversaire, repetition: 'an' }, j)) poser('proche', p.id, `Anniversaire de ${p.champs.nom}`, 'Famille', j, 'famille');
   }
   for (let m = debut.slice(0, 7); m <= fin.slice(0, 7); m = decaler(`${m}-28`, 5).slice(0, 7)) {
-    for (const e of echeances(aSuivre(de<Recurrent>(t, 'recurrent'), de<Coffre>(t, 'coffre'), de<Mouvement>(t, 'mouvement')), de<Mouvement>(t, 'mouvement'), m)) if (!e.reglee) poser('recurrent', e.recurrent.id, e.recurrent.champs.nom, e.recurrent.champs.genre === 'revenu' ? 'Revenu attendu' : 'À payer', e.jour, 'finances');
+    for (const e of echeances(aSuivre(de<Recurrent>(t, 'recurrent'), de<Coffre>(t, 'coffre'), de<Mouvement>(t, 'mouvement')), de<Mouvement>(t, 'mouvement'), m)) if (!e.reglee) poser('recurrent', e.recurrent.id, e.recurrent.champs.nom, e.recurrent.champs.genre === 'revenu' ? 'Versement habituel' : 'À payer', e.jour, 'finances');
   }
   for (const x of de<Projet>(t, 'projet')) if (x.champs.statut !== 'termine') poser('projet', x.id, x.champs.nom, 'Date du projet', x.champs.fin, 'projets');
   // Les objectifs sont archivés : ni leurs dates ni leurs étapes ne paraissent ici. L'échéance d'un document reste une simple date, sans raccourci vers lui.

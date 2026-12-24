@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { aSuivre, idMensualite, reglement, totalCredits, aRappeler, decalerMois, echeances, enPause, etatCoffre, etatPret, idReglement, occurrence, occurrences, prochaines, situation, type Donnees } from '../src/partage/finances.ts';
+import { aSuivre, revenusDuMois, versementMensuel, idMensualite, reglement, totalCredits, aRappeler, decalerMois, echeances, enPause, etatCoffre, etatPret, idReglement, occurrence, occurrences, prochaines, situation, type Donnees } from '../src/partage/finances.ts';
 import { verifierFiche, type Mouvement, type Recurrent } from '../src/partage/types-fiches.ts';
 
 const M = '2026-12';
@@ -23,12 +23,12 @@ it('place les échéances au bon jour', () => {
 });
 
 it('ne confond pas absence d’information et zéro', () => {
-  expect(situation(vide, M)).toMatchObject({ solde: null, disponible: null, depense: null, revenus: null });
-  expect(situation({ ...vide, mouvements: [mv(1, 'depense', 20, '2026-12-03')] }, M)).toMatchObject({ depense: 2000, disponible: null });
-  expect(situation({ ...vide, soldes: [{ id: id(1), champs: { montantCentimes: 0, jour: '2026-12-01', creeLe: '2026-12-01T00:00:00Z' } }] }, M)).toMatchObject({ solde: 0, disponible: 0 });
+  expect(situation(vide, M)).toMatchObject({ solde: null, depense: null, revenus: { total: 0, fixes: [], autres: [] } });
+  expect(situation({ ...vide, mouvements: [mv(1, 'depense', 20, '2026-12-03')] }, M)).toMatchObject({ depense: 2000, solde: null });
+  expect(situation({ ...vide, soldes: [{ id: id(1), champs: { montantCentimes: 0, jour: '2026-12-01', creeLe: '2026-12-01T00:00:00Z' } }] }, M)).toMatchObject({ solde: 0 });
 });
 
-it('distingue prévu, réservé, dépensé, solde et disponible', () => {
+it('le solde ne suit que les mouvements notés, jamais un budget ni une échéance à venir', () => {
   const s = situation({
     soldes: [{ id: id(90), champs: { montantCentimes: 100_000, jour: '2026-12-10', creeLe: '2026-12-10T12:00:00Z' } }, { id: id(91), champs: { montantCentimes: 5, jour: '2026-11-10', creeLe: '2026-12-11T12:00:00Z' } }],
     recurrents: [rec(1, '2026-12-05'), rec(2, '2026-12-20', { montantCentimes: 4_000 }), rec(3, '2026-12-28', { montantCentimes: null }), rec(4, '2026-12-30', { genre: 'revenu', montantCentimes: 150_000 })],
@@ -42,14 +42,30 @@ it('distingue prévu, réservé, dépensé, solde et disponible', () => {
   }, M);
   expect(s.solde).toBe(100_000 - 2_500 - 5_000 + 1_000);
   expect(s.prevu).toEqual({ montant: 4_000, nombre: 2, inconnus: 1 });
-  expect(s.attendu).toEqual({ montant: 150_000, nombre: 1, inconnus: 0 });
-  expect(s.reserve).toBe(22_000); // une enveloppe dépassée ne retire rien aux autres
+  expect([s.entrees, s.sorties]).toEqual([1_000, 7_500]);
+  expect(s.revenus).toMatchObject({ total: 151_000, recu: 1_000 }); // salaire fixe et revenu noté
   expect(s.depense).toBe(20_500);
-  expect(s.disponible).toBe(93_500 - 4_000 - 22_000);
 });
 
-it('sans solde relevé, part des revenus et des sorties du mois', () => {
-  expect(situation({ ...vide, recurrents: [rec(1, '2026-12-28')], mouvements: [mv(1, 'revenu', 1500, '2026-12-01'), mv(2, 'depense', 200, '2026-12-02'), mv(3, 'revenu', 900, '2026-11-01')] }, M).disponible).toBe(120_000);
+it('un revenu fixe s’affiche quelle que soit la date, sans jamais compter deux fois', () => {
+  const salaire = rec(1, '2026-10-28', { nom: 'Salaire', genre: 'revenu', montantCentimes: 200_000 }), r = (m: ReturnType<typeof mv>[], mois = M) => revenusDuMois([salaire], m, mois);
+  expect(['2026-09', '2026-10', M, '2027-01'].map((m) => r([], m).total)).toEqual([0, 200_000, 200_000, 200_000]);
+  expect(r([])).toMatchObject({ recu: 0, autres: [], fixes: [{ jour: '2026-12-28', prevu: 200_000 }] });
+  // Confirmé par un lien, à un autre montant : le montant configuré reste affiché, le reçu est dit à part.
+  expect(r([mv(2, 'revenu', 1950, '2026-12-27', { recurrentId: id(1), echeance: '2026-12-28' })])).toMatchObject({ total: 200_000, recu: 195_000, autres: [] });
+  // Noté ou importé sans lien, au même montant : reconnu. Un autre revenu s'ajoute.
+  expect(r([mv(2, 'revenu', 2000, '2026-12-27'), mv(3, 'revenu', 50, '2026-12-10')])).toMatchObject({ total: 205_000, recu: 205_000, autres: [{ id: id(3) }] });
+  // Versé début janvier pour décembre : il reste celui de décembre.
+  const tard = [mv(2, 'revenu', 2000, '2027-01-02', { recurrentId: id(1), echeance: '2026-12-28' })];
+  expect([r(tard).recu, r(tard, '2027-01').recu, r(tard, '2027-01').total]).toEqual([200_000, 0, 200_000]);
+  expect(revenusDuMois([rec(1, '2026-12-01', { genre: 'revenu', montantCentimes: null })], [mv(2, 'revenu', 900, '2026-12-02', { recurrentId: id(1), echeance: '2026-12-01' })], M).total).toBe(90_000);
+});
+
+it('un versement le 31 garde son jour, même configuré pendant un mois court', () => {
+  const lire = (mois: string, jour: number) => { const r = rec(1, '', { ...versementMensuel(mois, jour) }).champs; return ['2027-01', '2027-02', '2027-03'].map((m) => occurrence(r, m)); };
+  expect(lire('2027-02', 31)).toEqual([null, '2027-02-28', '2027-03-31']);
+  expect(lire('2027-02', 5)).toEqual([null, '2027-02-05', '2027-03-05']);
+  expect(verifierFiche('recurrent', { ...rec(1, '', versementMensuel('2027-02', 30)).champs, creeLe: '2027-02-01T00:00:00.000Z' })).toEqual({ ok: true });
 });
 
 it('un règlement a toujours le même identifiant valide pour une échéance', () => {
@@ -99,16 +115,16 @@ it('suit un prêt, partiellement puis entièrement remboursé, sans compter deux
   expect(etatPret(c, [p, a, b, mv(4, 'rendu', 5, '2026-12-13', { coffreId: id(70) })])).toMatchObject({ reste: 0, enTrop: 500 });
   // Montant prêté inconnu : le reste n'est pas zéro.
   expect(etatPret(c, [a])).toMatchObject({ prete: null, reste: null });
-  // Ni dépense, ni revenu ; le solde, lui, change.
+  // Un simple carnet : aucun calcul ne change, avec ou sans ces prêts.
   const s = situation({ ...vide, soldes: [{ id: id(90), champs: { montantCentimes: 50_000, jour: '2026-11-30', creeLe: '2026-11-30T00:00:00Z' } }], mouvements: [p, a] }, M);
-  expect(s).toMatchObject({ depense: null, revenus: null, prete: 10_000, rendu: 4_000, solde: 44_000 });
+  expect(s).toMatchObject({ depense: null, revenus: { total: 0 }, entrees: 0, sorties: 0, solde: 50_000, duMois: [] });
 });
 
 it('virement interne, remboursement reçu et autre compte gardent leur sens', () => {
   const s = situation({ ...vide, soldes: [{ id: id(90), champs: { montantCentimes: 50_000, jour: '2026-11-30', creeLe: '2026-11-30T00:00:00Z' } }], mouvements: [
     mv(1, 'virementSortant', 100, '2026-12-01'), mv(2, 'virementEntrant', 30, '2026-12-01'), mv(3, 'avoir', 20, '2026-12-02'), mv(4, 'depense', 50, '2026-12-02', { horsSolde: true }), mv(5, 'depense', 10, '2026-12-03'),
   ] }, M);
-  expect(s).toMatchObject({ depense: 6_000, revenus: null, avoirs: 2_000, solde: 50_000 - 10_000 + 3_000 + 2_000 - 1_000 });
+  expect(s).toMatchObject({ depense: 6_000, revenus: { total: 0 }, solde: 50_000 - 10_000 + 3_000 + 2_000 - 1_000 });
 });
 
 it('supprimer une opération la retire de tous les totaux', () => {

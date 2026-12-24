@@ -265,6 +265,7 @@ export function analyser(lues: Lue[], ctx: Contexte): Proposition[] {
       else if (l.notes.length) verifier('Ligne inhabituelle.');
       else if (!habitude && virement) verifier('Virement : dites s’il s’agit d’un transfert entre vos comptes, d’épargne, d’un prêt, ou d’une vraie dépense ou recette.');
       else if (!habitude && especes) verifier('Retrait d’espèces : ajoutez-le seulement si vous ne notez pas à part les achats payés avec cet argent.');
+      else if (p.enveloppeId && ctx.mouvements.some((x) => x.champs.consommation && x.champs.enveloppeId === p.enveloppeId && ecart(x.champs.jour, l.jour) <= 7)) verifier('Une consommation est déjà notée dans ce budget à une date proche. Si elle comprend cet achat, ne l’ajoutez pas : il serait compté deux fois.');
       else if (!habitude && sens === 'avoir') verifier('Semble être un remboursement, qui n’est pas compté comme un revenu.', 'ajouter');
     }
     return p;

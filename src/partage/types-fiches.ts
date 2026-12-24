@@ -116,6 +116,8 @@ const mouvement = z.strictObject({
   /** Opération d'un autre compte que celui dont le solde est relevé. */
   horsSolde: z.boolean().nullable().optional(),
   banque: ligneBanque.nullable().optional(),
+  /** Somme notée d'un coup dans un budget, par exemple les courses de la semaine. C'est une dépense comme une autre, comptée une fois ; ce champ dit seulement qu'elle peut réunir plusieurs achats. */
+  consommation: z.boolean().nullable().optional(),
   /** Pour un `avoir` : l'achat remboursé. Absent : remboursement sans achat précis, qui ne réduit aucune dépense. */
   rembourseId: z.uuid().nullable().optional(),
   /** Pour un `avoir` : la personne a confirmé avoir reçu plus que le montant de l'achat. */
@@ -168,6 +170,8 @@ const reglageBudget = {
   periode: z.enum(PERIODES_BUDGET).nullable().optional(),
   debut: z.iso.date().nullable().optional(),
   fin: z.iso.date().nullable().optional(),
+  /** Période personnalisée qui recommence d'elle-même le lendemain de sa fin. Absent : elle ne sert qu'une fois. */
+  renouvele: z.boolean().nullable().optional(),
 };
 const enveloppe = z.strictObject({ nom: nomCourt, ...reglageBudget, description: z.string().max(200).nullable().optional(), icone: z.string().max(40).nullable().optional(), creeLe: z.iso.datetime() });
 /**

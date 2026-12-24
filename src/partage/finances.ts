@@ -14,8 +14,10 @@ const ENTREES: readonly Mouvement['sens'][] = ['revenu', 'retrait', 'rendu', 'av
 export const entre = (sens: Mouvement['sens']) => ENTREES.includes(sens);
 /** Effet d'un mouvement sur le compte qui l'a porté. */
 export const effet = (m: Mouvement) => (entre(m.sens) ? m.montantCentimes : -m.montantCentimes);
+/** Les prêts à des personnes sont un simple carnet : ils ne comptent dans aucun calcul, ni total, ni solde, ni budget, ni bilan. */
+export const estCarnet = (m: Mouvement) => m.sens === 'pret' || m.sens === 'rendu';
 /** Effet sur le compte dont le solde est relevé. */
-export const effetSolde = (m: Mouvement) => (m.horsSolde ? 0 : effet(m));
+export const effetSolde = (m: Mouvement) => (m.horsSolde || estCarnet(m) ? 0 : effet(m));
 /** Dépense de consommation, ou remboursement d'une ancienne dette. Ni épargne, ni prêt, ni virement interne. */
 export const estDepense = (m: Mouvement) => m.sens === 'depense' || m.sens === 'remboursement';
 
@@ -71,51 +73,68 @@ export const aRappeler = (recurrents: A<Recurrent>[], mouvements: A<Mouvement>[]
   return n != null && e.jour >= aujourdhui && Math.round((Date.parse(e.jour) - Date.parse(aujourdhui)) / 86_400_000) <= n;
 });
 
+/**
+ * Le calendrier d'un versement mensuel qui compte dès ce mois. Un versement le 31, configuré pendant un mois plus court, part du 31 du mois
+ * d'avant, suspendu ce mois-là : il garde ainsi son vrai jour les mois suivants, sans rien ajouter au passé.
+ */
+export function versementMensuel(mois: string, jour: number): Pick<Recurrent, 'debut' | 'pauses'> {
+  const dire = (m: string, j: number) => `${m}-${String(j).padStart(2, '0')}`;
+  for (let m = mois; ; m = decalerMois(m, -1)) {
+    const [a, n] = m.split('-').map(Number) as [number, number];
+    if (new Date(Date.UTC(a, n, 0)).getUTCDate() >= jour) return { debut: dire(m, jour), pauses: m === mois ? null : [{ debut: dire(m, 1), fin: decaler(`${mois}-01`, -1) }] };
+  }
+}
+
+export interface RevenuFixe { recurrent: A<Recurrent>; jour: string; prevu: number | null; recu: A<Mouvement> | undefined }
+/**
+ * Revenus d'un mois. Un revenu fixe compte pour son montant configuré, quel que soit le jour où l'on regarde : rien n'est à confirmer.
+ * Rien n'est écrit non plus. Le versement réel, s'il est noté ou importé, est rapproché du revenu fixe au lieu de s'y ajouter :
+ * par son lien, sinon parce qu'il a exactement le même montant ce mois-là.
+ */
+export function revenusDuMois(recurrents: A<Recurrent>[], mouvements: A<Mouvement>[], mois: string) {
+  const sources = new Set(recurrents.filter((r) => r.champs.genre === 'revenu').map((r) => r.id));
+  const lie = (m: A<Mouvement>) => !!m.champs.recurrentId && sources.has(m.champs.recurrentId);
+  // Un salaire de décembre versé début janvier reste celui de décembre.
+  const reste = mouvements.filter((m) => m.champs.sens === 'revenu' && ((lie(m) && m.champs.echeance) || m.champs.jour).startsWith(mois));
+  const prendre = (f: (m: A<Mouvement>) => boolean) => { const i = reste.findIndex(f); return i < 0 ? undefined : reste.splice(i, 1)[0]; };
+  const fixes: RevenuFixe[] = recurrents.filter((r) => sources.has(r.id)).flatMap((r) => occurrences(r.champs, mois).map((jour) => ({ recurrent: r, jour, prevu: r.champs.montantCentimes ?? null, recu: prendre((m) => m.champs.recurrentId === r.id && m.champs.echeance === jour) })));
+  for (const f of fixes) f.recu ??= prendre((m) => m.champs.recurrentId === f.recurrent.id);
+  for (const f of fixes) f.recu ??= prendre(lie) ?? prendre((m) => m.champs.montantCentimes === f.prevu);
+  const valeur = (f: RevenuFixe) => f.prevu ?? f.recu?.champs.montantCentimes ?? 0;
+  return {
+    fixes, autres: reste, total: fixes.reduce((t, f) => t + valeur(f), 0) + somme(reste),
+    /** Ce qui a vraiment été noté comme reçu. */
+    recu: somme(fixes.flatMap((f) => (f.recu ? [f.recu] : []))) + somme(reste),
+  };
+}
+
 export interface Donnees { mouvements: A<Mouvement>[]; recurrents: A<Recurrent>[]; enveloppes: A<Enveloppe>[]; soldes: A<Solde>[]; ajustements?: A<Ajustement>[] }
 
 /**
- * Situation d'un mois. Chaque somme garde son sens :
- * - prévu : échéances à payer, pas encore réglées ;
- * - réservé : ce qui reste dans les enveloppes pour leur période en cours ;
- * - dépensé : coût net des dépenses (remboursements reçus déduits) et dettes remboursées, réellement notés, jamais l'épargne, les prêts ni les virements internes ;
- * - solde : dernier solde relevé, plus les mouvements notés depuis ;
- * - disponible : solde moins prévu moins réservé. Sans solde relevé, il part des revenus du mois.
+ * Situation d'un mois :
+ * - revenus : les revenus fixes configurés, plus les autres revenus notés ;
+ * - dépenses : ce qui est vraiment noté, consommations de budget comprises, à son coût net. Jamais une limite de budget, l'épargne, un prêt ni un virement interne ;
+ * - solde : dernier solde relevé, plus les mouvements notés depuis. Ni un budget, ni une échéance à venir, ni un prêt ne le change.
  * `null` signifie « non renseigné » et ne vaut jamais zéro.
  */
-export function situation(d: Donnees, mois: string, aujourdhui = mois === jourDe(new Date()).slice(0, 7) ? jourDe(new Date()) : `${mois}-28`) {
-  const duMois = d.mouvements.filter((m) => m.champs.jour.startsWith(mois));
-  const de = (...sens: Mouvement['sens'][]) => duMois.filter((m) => sens.includes(m.champs.sens));
+export function situation(d: Donnees, mois: string, aujourdhui = jourDe(new Date())) {
+  const duMois = d.mouvements.filter((m) => m.champs.jour.startsWith(mois) && !estCarnet(m.champs));
   const depenses = duMois.filter((m) => estDepense(m.champs)), nettes = auNet(d.mouvements).filter((m) => estDepense(m.champs) && m.champs.jour.startsWith(mois));
-  const attente = echeances(d.recurrents, d.mouvements, mois).filter((e) => !e.reglee);
-  const total = (l: Echeance[]) => ({
-    montant: l.reduce((t, e) => t + (e.recurrent.champs.montantCentimes ?? 0), 0), nombre: l.length,
-    inconnus: l.filter((e) => e.recurrent.champs.montantCentimes == null).length,
-  });
+  const attente = echeances(d.recurrents, d.mouvements, mois).filter((e) => !e.reglee && e.recurrent.champs.genre !== 'revenu');
   const enveloppes = d.enveloppes.flatMap((e): (A<Enveloppe> & EtatBudget)[] => { const x = etatBudget(e, d.ajustements ?? [], d.mouvements, mois, aujourdhui); return x ? [{ ...e, ...x }] : []; });
-  const prevu = total(attente.filter((e) => e.recurrent.champs.genre !== 'revenu'));
-  // Une échéance prévue qui entrera dans un budget est déjà déduite : son montant n'est pas réservé une seconde fois.
-  const dejaPrevu = (e: A<Enveloppe> & EtatBudget) => attente.filter((x) => x.recurrent.champs.genre !== 'revenu' && x.jour >= e.debut && x.jour <= e.fin && budgetDe(x.recurrent.champs.categorie, d.enveloppes) === e.id).reduce((t, x) => t + (x.recurrent.champs.montantCentimes ?? 0), 0);
-  const reserve = enveloppes.filter((e) => e.enCours).reduce((t, e) => t + Math.max(0, (e.reste ?? 0) - dejaPrevu(e)), 0);
-
   const releve = [...d.soldes].sort((a, b) => b.champs.jour.localeCompare(a.champs.jour) || b.champs.creeLe.localeCompare(a.champs.creeLe))[0]?.champs;
   // Le jour du relevé, seuls les mouvements notés à la main après lui s'ajoutent : les autres y sont déjà.
-  const solde = releve ? releve.montantCentimes + d.mouvements.filter((m) => m.champs.jour > releve.jour || (m.champs.jour === releve.jour && !m.champs.banque && m.champs.creeLe > releve.creeLe)).reduce((t, m) => t + effetSolde(m.champs), 0) : null;
-  const base = solde ?? (de('revenu').length ? duMois.reduce((t, m) => t + effetSolde(m.champs), 0) : null);
-
+  const depuis = releve ? d.mouvements.filter((m) => m.champs.jour > releve.jour || (m.champs.jour === releve.jour && !m.champs.banque && m.champs.creeLe > releve.creeLe)).map((m) => effetSolde(m.champs)) : [];
+  const entrees = depuis.filter((c) => c > 0).reduce((t, c) => t + c, 0), sorties = depuis.filter((c) => c < 0).reduce((t, c) => t - c, 0);
   return {
-    duMois, enveloppes, prevu, reserve, releve, solde,
-    attendu: total(attente.filter((e) => e.recurrent.champs.genre === 'revenu')),
-    revenus: de('revenu').length ? somme(de('revenu')) : null,
+    duMois, enveloppes, releve, entrees, sorties, solde: releve ? releve.montantCentimes + entrees - sorties : null,
+    revenus: revenusDuMois(d.recurrents, d.mouvements, mois),
     /** Coût net : un achat remboursé compte pour ce qu'il a vraiment coûté. */
     depense: nettes.length ? somme(nettes) : null,
     /** Déjà déduit de `depense`. */
     rembourse: somme(depenses) - somme(nettes),
-    /** Mouvements qui ne sont ni un revenu ni une dépense. */
-    misDeCote: de('epargne').length ? somme(de('epargne')) : null, repris: de('retrait').length ? somme(de('retrait')) : null,
-    prete: de('pret').length ? somme(de('pret')) : null, rendu: de('rendu').length ? somme(de('rendu')) : null, avoirs: de('avoir').length ? somme(de('avoir')) : null,
-    /** Le disponible n'est sûr qu'avec un solde relevé et toutes les échéances chiffrées. */
-    sur: solde !== null && prevu.inconnus === 0,
-    disponible: base === null ? null : base - prevu.montant - reserve,
+    /** Échéances du mois pas encore confirmées. À titre d'information : elles ne sont déduites de rien. */
+    prevu: { montant: attente.reduce((t, e) => t + (e.recurrent.champs.montantCentimes ?? 0), 0), nombre: attente.length, inconnus: attente.filter((e) => e.recurrent.champs.montantCentimes == null).length },
   };
 }
 
