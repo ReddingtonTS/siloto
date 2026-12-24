@@ -35,11 +35,13 @@ const reponses = new Map<number, (r: { result?: { result?: { value?: unknown }; 
 const vues: string[] = [];
 async function brancher() {
   prise?.close();
+  let vu = '';
   prise = await jusqua('la page de Siloto', async () => {
     const pid = essai(() => shell(`pidof ${PAQUET}`));
     if (!pid) return null;
     adb('forward', `tcp:${LIEN}`, `localabstract:${CHROME ? 'chrome_devtools_remote' : `webview_devtools_remote_${pid}`}`);
     const pages = await (await fetch(`http://127.0.0.1:${LIEN}/json`)).json() as { type: string; url: string; webSocketDebuggerUrl: string }[];
+    vu = pages.map((x) => `${x.type} ${x.url}`).join(' | ');
     // Chrome garde aussi les onglets d'avant, cachés : seul celui qui est à l'écran compte.
     let w: WebSocket | null = null;
     for (const p of pages.filter((x) => x.type === 'page' && x.url.startsWith(ADRESSE))) {
@@ -56,7 +58,7 @@ async function brancher() {
     if (!w) return null;
     w.onmessage = (e) => { const r = JSON.parse(String(e.data)) as { id?: number; method?: string; params?: { payload?: string } }; if (r.method === 'Runtime.bindingCalled') vues.push(r.params!.payload!); if (r.id) { reponses.get(r.id)?.(r as never); reponses.delete(r.id); } };
     return w;
-  }, 90);
+  }, 90).catch((e) => { console.log('Onglets :', vu || 'aucun'); throw e; });
 }
 async function commande(method: string, params: object) {
   const id = ++numero;
