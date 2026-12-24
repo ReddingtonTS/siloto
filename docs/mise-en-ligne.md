@@ -30,7 +30,11 @@ Retour en arrière : l'ancienne version garde ses données. Elle reprend une cop
 
 ### Application Android
 
-`gradle -p android assembleDebug` compile la version de test (Java 17 ou plus, SDK Android). Envoyer la branche `essai-android` la compile sur GitHub et l'essaie sur un téléphone simulé, sans rien publier. Pour un vrai téléphone, il faut une version signée avec une clé stable et gardée hors du dépôt : sans cette même clé, Android refuse une mise à jour et oblige à désinstaller, ce qui efface les données de l'application. Cette clé reste à créer.
+`gradle -p android assembleDebug` compile la version de test (Java 17 ou plus, SDK Android). Envoyer la branche `essai-android` la compile sur GitHub et l'essaie sur un téléphone simulé, sans rien publier. Pour un vrai téléphone, il faut une version signée avec une clé stable et gardée hors du dépôt : sans cette même clé, Android refuse une mise à jour et oblige à désinstaller, ce qui efface les données de l'application. La clé existe, hors du dépôt et hors de GitHub. En garder une copie en lieu sûr.
+
+Pour signer : compiler avec `gradle -p android assembleRelease`, puis `apksigner sign --ks <clé> --ks-key-alias siloto --out siloto.apk android/app/build/outputs/apk/release/app-release-unsigned.apk`. L'essai sur GitHub compile et ouvre aussi cette version, signée avec une clé jetable, et donne dans son journal le fichier à signer.
+
+Google étend en 2027 son contrôle de l'identité des développeurs à tous les pays (source : [questions fréquentes, Android](https://developer.android.com/developer-verification/guides/faq)). Une application installée hors magasin demandera alors un réglage à faire une fois, avec un jour d'attente, ou un compte développeur à diffusion limitée, annoncé gratuit.
 
 ### Rendre le dépôt privé
 
