@@ -173,13 +173,14 @@ test('religion, poids et bilans', async ({ browser }) => {
 
   await test.step('poids et bilans', async () => {
     await aller(page, 'Sport');
+    await region(page, 'Rubriques de Sport').getByRole('link', { name: 'Mon poids' }).click();
     for (const [n, poids] of [[-20, '71,2'], [-9, '70,6'], [0, '70,1']] as const) {
-      await page.getByRole('button', { name: 'Ajouter une mesure' }).click();
+      await page.getByRole('button', { name: 'Ajouter une pesée' }).click();
       await boite(page).getByLabel('Date').fill(jour(n));
       await boite(page).getByLabel('Poids en kg').fill(poids);
       await enregistrer(page);
     }
-    await expect(region(page, 'Suivi du poids')).toContainText('70,1 kg');
+    await expect(region(page, 'Mon poids')).toContainText('70,1 kg');
     await expect(page.getByRole('list', { name: 'Poids notés' }).getByRole('listitem')).toHaveCount(3);
     await photo(page, 'b14-poids');
     await aller(page, 'Bilans');

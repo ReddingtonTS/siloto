@@ -64,7 +64,13 @@ Essais : `tests/compte.test.ts` utilise la vraie porte et une base D1 locale, av
 - Horaires : bibliothèque `adhan`, contrôlée dans `tests/salat.test.ts` contre des calendriers français publiés. En été, la règle par défaut est la part de nuit selon l'angle, celle qui correspond à ces calendriers. Aucune méthode n'est présélectionnée.
 - Suivi des prières : une fiche par jour, dont l'identifiant est tiré de la date. Deux appareils ne créent donc pas deux fiches pour un même jour.
 - À la mosquée : un champ facultatif par prière, `fajrMosquee` par exemple. `validation` si l'icône a aussi validé la prière, `lieu` si elle était déjà notée : c'est ce qui décide de l'effet du retrait. Les fiches plus anciennes n'ont pas ce champ et ne sont pas modifiées. Sans prière notée, le lieu est ignoré.
-- Sport : distances en mètres, durées en secondes, coûts en centimes, toujours entiers. Un fichier GPX est résumé puis oublié : le tracé n'est pas conservé. Un fichier FIT est lu par `fit-file-parser` (licence MIT), chargé seulement à l'import.
+- Sport : distances en mètres, durées en secondes, coûts en centimes, toujours entiers. Les règles de calcul sont dans `src/partage/sport.ts`, sans accès à l'écran ni à la base ; rien de calculé n'est enregistré (kilométrage, échéance, kilos perdus, totaux).
+- Import GPX et FIT : `lireSorties` lit sans rien écrire, le récapitulatif demande ce qui manque, puis `enregistrerSorties` écrit tout dans une seule transaction. La date vient toujours du fichier. Un « cycling » sans précision ne dit pas quel vélo : la personne choisit. Un fichier FIT est lu par `fit-file-parser` (licence MIT), chargé seulement à l'import.
+- Doublon certain (même empreinte de fichier, ou même départ à une minute près) : jamais importé. Doublon probable (même jour, distance et durée voisines) : décoché, et la personne décide.
+- Le fichier d'origine est gardé, compressé, dans la table `livres` sous l'identifiant de l'activité : il suit donc les copies et la synchronisation chiffrée. 25 Mo en tout ; au-delà, la sortie est notée sans son fichier. La version avec comptes serveur (`npm run build`) ne le garde pas.
+- Vélo : `departM` plus chaque sortie liée. `genre` manque aux vélos plus anciens : ils sont proposés pour les deux types de vélo, jamais choisis d'office.
+- Entretien suivi (`planEntretien`) : échéance = kilométrage du dernier `entretien` lié, plus l'intervalle. Dépassée, elle le reste tant que rien n'est noté. Le kilométrage écrit sur un entretien ne change jamais après coup.
+- Poids : une fiche `mesure` par pesée, avec un identifiant tiré au hasard et `noteLe`. Le poids actuel est celui de la dernière date. Une ancienne fiche qui porte aussi un sommeil ou des mensurations ne perd que son poids quand la pesée est supprimée.
 
 ## Modules qui réunissent les autres
 
@@ -72,7 +78,7 @@ Essais : `tests/compte.test.ts` utilise la vraie porte et une base D1 locale, av
 - `src/partage/recherche.ts` dit ce qui se cherche pour chaque type. Un nouveau type y ajoute une ligne.
 - `src/partage/bilans.ts` compte ce qui a été noté. `null` veut dire que rien n'a été noté, et chaque chiffre partiel dit ce qui lui manque.
 - `src/web/formulaire.tsx` fabrique les formulaires simples à partir d'une liste de champs.
-- Les fiches uniques par jour (jeûne, mesure, pointage, compteur) ont un identifiant tiré de la date. Elles se vident, elles ne se suppriment pas.
+- Les fiches uniques par jour (jeûne, pointage, compteur, et les mesures d'avant le 24 décembre 2026) ont un identifiant tiré de la date. Elles se vident, elles ne se suppriment pas.
 
 ## Programme du jour
 
@@ -110,7 +116,7 @@ Objectifs, Idées, Documents, Noter vite, Vue d'ensemble et Corps n'ont plus de 
 | `objectif`, `avancee`, leurs `etape` | Archivés : ni planning, ni programme, ni recherche |
 | `idee` | Archivées. Seul leur nombre reste dans les bilans d'une période qui en contient |
 | `document` et `fichiers` | Archivés. L'échéance reste une date du planning et de la cloche, sans lien vers le document |
-| `mesure` | Le poids (`poidsG`) se suit dans Sport (`Poids.tsx`), même fiche et même identifiant par jour. Sommeil, mensurations et notes sont archivés ; le sommeil reste dans les bilans d'une période qui en contient |
+| `mesure` | Le poids (`poidsG`) se suit dans Sport (`sport/Poids.tsx`). Les fiches d'avant gardent leur identifiant par jour, les nouvelles pesées ont chacune la leur. Sommeil, mensurations et notes sont archivés ; le sommeil reste dans les bilans d'une période qui en contient |
 | `dhikr`, `dhikrJour` | Archivées, avec les comptes par jour |
 | `reglageAccueil` | Ni lu ni écrit, conservé |
 

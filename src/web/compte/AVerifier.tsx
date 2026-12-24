@@ -13,7 +13,7 @@ import { trancher } from './synchro.ts';
 const CHAMPS: Record<string, string> = {
   nom: 'Nom', titre: 'Titre', libelle: 'Libellé', texte: 'Texte', note: 'Note', commentaire: 'Commentaire', description: 'Description', lien: 'Lien', jour: 'Date', heure: 'Heure', debut: 'Début', fin: 'Fin', echeance: 'Échéance', lieu: 'Lieu',
   montantCentimes: 'Montant', budgetCentimes: 'Budget', coutCentimes: 'Coût', departCentimes: 'Montant de départ', objectifCentimes: 'Montant visé', biensCentimes: 'Biens', sens: 'Nature', categorie: 'Catégorie', enveloppeId: 'Budget concerné', coffreId: 'Épargne ou prêt', rembourseId: 'Achat remboursé', recurrentId: 'Échéance réglée', horsSolde: 'Autre compte', frequence: 'Fréquence', periode: 'Période', rappelJours: 'Rappel, en jours', pauses: 'Suspensions', don: 'Type de don', beneficiaire: 'Bénéficiaire', icone: 'Icône', consommation: 'Consommation de budget', renouvele: 'Recommence automatiquement',
-  distanceM: 'Distance', dureeS: 'Durée', deniveleM: 'Dénivelé', sport: 'Sport', veloId: 'Vélo', departM: 'Kilométrage de départ', quoi: 'Entretien', poidsG: 'Poids', tailleMm: 'Tour de taille', hanchesMm: 'Hanches', poitrineMm: 'Poitrine', brasMm: 'Bras', cuisseMm: 'Cuisse', sommeilMin: 'Sommeil', recuperation: 'Récupération',
+  distanceM: 'Distance', dureeS: 'Durée', deniveleM: 'Dénivelé', sport: 'Sport', veloId: 'Vélo', departM: 'Kilométrage de départ', quoi: 'Entretien', compteurM: 'Kilométrage à l’entretien', planId: 'Type d’entretien', intervalleM: 'Intervalle', marque: 'Marque', modele: 'Modèle', acheteLe: 'Acheté le', utiliseLe: 'Première utilisation', photo: 'Photographie', poidsG: 'Poids', notePoids: 'Commentaire', objectifPoidsG: 'Objectif de poids', tailleMm: 'Tour de taille', hanchesMm: 'Hanches', poitrineMm: 'Poitrine', brasMm: 'Bras', cuisseMm: 'Cuisse', sommeilMin: 'Sommeil', recuperation: 'Récupération',
   genre: 'Type', repetition: 'Répétition', rappelMinutes: 'Rappel, en minutes', quantite: 'Quantité', unite: 'Unité', faite: 'Terminée', fait: 'Fait', statut: 'État', anniversaire: 'Anniversaire', frequenceJours: 'Fréquence, en jours', objectif: 'Objectif', cible: 'Objectif chiffré', valeur: 'Valeur',
   fajr: 'Fajr', dhuhr: 'Dhuhr', asr: 'Asr', maghrib: 'Maghrib', isha: 'Isha', fajrMosquee: 'Fajr à la mosquée', dhuhrMosquee: 'Dhuhr à la mosquée', asrMosquee: 'Asr à la mosquée', maghribMosquee: 'Maghrib à la mosquée', ishaMosquee: 'Isha à la mosquée',
   etat: 'État', versets: 'Versets', verset: 'Verset', sourate: 'Sourate', revueLe: 'Revue le', le: 'Confirmé le', memoriseLe: 'Mémorisé le', auteur: 'Auteur', traducteur: 'Traducteur', redacteur: 'Rédacteur', reviseur: 'Réviseur', editeur: 'Éditeur', edition: 'Édition', source: 'Source', matiere: 'Matière', question: 'Question', reponse: 'Réponse', resultat: 'Résultat', boite: 'Étape de révision', prochaine: 'Prochaine révision', compte: 'Nombre',
@@ -25,16 +25,17 @@ const MOTS: Record<string, string> = {
   memorise: 'Mémorisé', memorisee: 'Mémorisée', enCours: 'En cours', aReviser: 'À réviser', aRevoir: 'À revoir', reussie: 'Réussie', partielle: 'Partielle', veloRoute: 'Vélo de route', vtt: 'VTT', marche: 'Marche', football: 'Football', renforcement: 'Renforcement', appel: 'Appel', message: 'Message', visite: 'Visite', autre: 'Autre', zakat: 'Zakat', sadaqa: 'Sadaqa',
 };
 /** Les champs où l'on écrit librement : un mot de la liste ci-dessus y reste tel qu'il a été saisi. */
-const LIBRES = new Set(['nom', 'titre', 'libelle', 'texte', 'note', 'commentaire', 'description', 'lien', 'lieu', 'beneficiaire', 'quoi', 'question', 'reponse', 'source', 'auteur', 'unite', 'objectif']);
+const LIBRES = new Set(['nom', 'titre', 'libelle', 'texte', 'note', 'commentaire', 'description', 'lien', 'lieu', 'beneficiaire', 'quoi', 'marque', 'modele', 'notePoids', 'question', 'reponse', 'source', 'auteur', 'unite', 'objectif']);
 
 function dire(champ: string, v: unknown, noms: Map<string, string>): string {
   if (v === null || v === undefined || v === '') return 'Non renseigné';
   if (typeof v === 'boolean') return v ? 'Oui' : 'Non';
   if (typeof v === 'number') {
     const n = (x: number) => x.toLocaleString('fr-FR');
-    return champ.endsWith('Centimes') ? euros(v) : champ === 'distanceM' || champ === 'departM' ? `${n(v / 1000)} km` : champ === 'deniveleM' ? `${n(v)} m` : champ === 'dureeS' ? `${n(Math.round(v / 60))} min` : champ === 'sommeilMin' ? `${n(v)} min` : champ === 'poidsG' ? `${n(v / 1000)} kg` : champ.endsWith('Mm') ? `${n(v / 10)} cm` : n(v);
+    return champ.endsWith('Centimes') ? euros(v) : ['distanceM', 'departM', 'compteurM', 'intervalleM'].includes(champ) ? `${n(v / 1000)} km` : champ === 'deniveleM' ? `${n(v)} m` : champ === 'dureeS' ? `${n(Math.round(v / 60))} min` : champ === 'sommeilMin' ? `${n(v)} min` : champ === 'poidsG' || champ === 'objectifPoidsG' ? `${n(v / 1000)} kg` : champ.endsWith('Mm') ? `${n(v / 10)} cm` : n(v);
   }
   if (typeof v !== 'string') return Array.isArray(v) ? `${v.length} élément${v.length > 1 ? 's' : ''}` : 'Plusieurs informations';
+  if (champ === 'photo') return 'Une photographie';
   if (LIBRES.has(champ)) return v;
   if (champ.endsWith('Id')) return noms.get(v) ?? 'Un autre élément';
   return /^\d{4}-\d\d-\d\d$/.test(v) ? jourLong(v) : MOTS[v] ?? v;

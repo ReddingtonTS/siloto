@@ -199,7 +199,7 @@ it('la version sans connexion n’est pas chiffrée et ne change pas', async () 
 describe('vérifier une copie sans la reprendre', () => {
   it('dit ce qu’elle contient et ce qui lui manque, sans rien écrire', async () => {
     const copie = await creerCopie(b, 'phrase de la copie');
-    expect(await verifierCopie(b, copie, 'phrase de la copie')).toEqual({ creeLe: expect.any(String), parType: { mouvement: 1 }, corbeille: 0, livres: 1, documents: 0, manquants: 0 });
+    expect(await verifierCopie(b, copie, 'phrase de la copie')).toEqual({ creeLe: expect.any(String), parType: { mouvement: 1 }, corbeille: 0, livres: 1, sorties: 0, documents: 0, manquants: 0 });
     await ecrire(b, 'projet', crypto.randomUUID(), 'modifier', { nom: 'Ajouté après', statut: 'actif', creeLe: '2026-12-06T10:00:00Z' });
     expect((await verifierCopie(b, copie, 'phrase de la copie')).manquants).toBe(1);
     const vide = new BaseLocale(`verrou-${n++}`, true);

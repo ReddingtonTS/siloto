@@ -74,12 +74,6 @@ export function Barres({ titre, points, dire, court }: { titre: string; points: 
   );
 }
 
-/** Quelques barres sans axe, pour une carte de l'accueil. Une case sans donnée garde un simple trait. */
-export function MiniBarres({ points, titre }: { titre: string; points: (Point & { ici?: boolean })[] }) {
-  const max = Math.max(1, ...points.map((p) => p.valeur ?? 0));
-  return <div className="mini" role="img" aria-label={titre}>{points.map((p, i) => <span key={i} className={p.ici ? 'ici' : undefined}><i className={p.valeur ? undefined : 'rien'} style={p.valeur ? { height: `${Math.max(8, (p.valeur / max) * 74)}%` } : undefined} />{p.nom}</span>)}</div>;
-}
-
 /** Part atteinte, de 0 à 1. */
 export function Anneau({ part, taille = 64, trait = 7, nom, children }: { part: number; taille?: number; trait?: number; nom: string; children?: ReactNode }) {
   const r = (taille - trait) / 2, tour = 2 * Math.PI * r, p = Math.min(1, Math.max(0, part));

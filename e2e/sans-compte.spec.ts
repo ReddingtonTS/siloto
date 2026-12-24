@@ -195,44 +195,58 @@ test('salat et sport, hors ligne', async ({ browser }) => {
     await aller(page, 'Sport');
     await page.getByRole('button', { name: 'Ajouter un vélo' }).click();
     await page.getByLabel('Nom du vélo').fill('Vélo bleu');
+    await page.getByLabel('Type de vélo').selectOption('veloRoute');
     await page.getByLabel('Kilomètres déjà parcourus').fill('1 200,5');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(page.getByRole('article', { name: 'Vélo bleu' })).toContainText('1 200,5 km');
+    const velo = page.getByRole('listitem', { name: 'Vélo bleu' }), fichiers = page.getByLabel('Fichiers GPX ou FIT'), boite = page.getByRole('dialog');
+    await expect(velo).toContainText('1 200,5 km');
 
     const debut = Date.now() - 7_200_000;
     const points = Array.from({ length: 101 }, (_, i) => `<trkpt lat="${48 + i * 0.002}" lon="2"><ele>${100 + i}</ele><time>${new Date(debut + i * 36_000).toISOString()}</time></trkpt>`).join('');
     const buffer = Buffer.from(`<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1"><trk><name>Tour du lac</name><type>cycling</type><trkseg>${points}</trkseg></trk></gpx>`);
     const gpx = { name: 'sortie.gpx', mimeType: 'application/gpx+xml', buffer };
-    await page.getByLabel('Fichier GPX').setInputFiles(gpx);
-    await expect(page.getByLabel('Distance (km)')).toHaveValue('22,24');
-    await expect(page.getByLabel('Heures')).toHaveValue('1');
-    await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Vélo' })).toContainText('Vélo bleu');
+    await fichiers.setInputFiles(gpx);
+    const sortie = boite.getByRole('listitem', { name: 'Tour du lac' });
+    await expect(sortie).toContainText('22,2 km, 1 h 00');
+    // Le fichier ne dit pas quel vélo : rien n'est choisi, et rien n'est enregistré sans réponse.
+    await expect(sortie.getByLabel('Activité')).toHaveValue('');
+    await boite.getByRole('button', { name: 'Importer 1 sortie' }).click();
+    await expect(boite.getByRole('alert')).toContainText('Il manque une information');
+    await sortie.getByLabel('Activité').selectOption('veloRoute');
+    await expect(sortie.locator('select[name=velo]')).toContainText('Vélo bleu');
     await photo(page, '7-import');
-    await page.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(page.getByRole('article', { name: 'Vélo bleu' })).toContainText('1 222,7 km');
-    await expect(page.getByRole('article').filter({ hasText: 'Tour du lac' })).toContainText('22,2 km/h de moyenne');
-    await page.getByLabel('Fichier GPX').setInputFiles(gpx);
-    await expect(page.getByText('Cette sortie est déjà dans Siloto.')).toBeVisible();
-    await page.getByLabel('Fichier GPX').setInputFiles({ name: 'faux.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from('bonjour') });
-    await expect(page.getByText('ne contient pas de parcours GPX lisible')).toBeVisible();
+    await boite.getByRole('button', { name: 'Importer 1 sortie' }).click();
+    await expect(velo).toContainText('1 222,7 km');
+    await expect(page.getByRole('region', { name: 'Activités récentes' })).toContainText('Tour du lac');
+    await fichiers.setInputFiles(gpx);
+    await expect(boite.getByText('Déjà dans Siloto')).toBeVisible();
+    await expect(boite.getByRole('button', { name: 'Aucune sortie à importer' })).toBeDisabled();
+    await boite.getByRole('button', { name: 'Ne rien importer' }).click();
+    await fichiers.setInputFiles({ name: 'faux.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from('bonjour') });
+    await expect(boite.getByText('ne contient pas de parcours GPX lisible')).toBeVisible();
+    await boite.getByRole('button', { name: 'Fermer' }).last().click();
 
+    await velo.getByRole('link').click();
     await page.getByRole('button', { name: 'Noter un entretien' }).click();
     await page.getByLabel('Intervention').fill('Chaîne neuve');
     await page.getByLabel('Coût en euros').fill('29,90');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(page.getByRole('article', { name: 'Vélo bleu' })).toContainText('29,90 €');
+    await expect(page.getByRole('region', { name: 'Historique des entretiens' })).toContainText('29,90 €');
+    await expect(page.getByRole('region', { name: 'Historique des entretiens' })).toContainText('1 222,7 km');
   });
 
-  await test.step('activité à la main, sans distance, puis suppression annulée', async () => {
-    await page.getByRole('button', { name: 'Ajouter une activité' }).click();
-    await page.getByRole('combobox', { name: 'Sport' }).selectOption('football');
-    await page.getByLabel('Distance (km)').fill('beaucoup');
+  await test.step('activité à la main, sans durée, puis suppression annulée', async () => {
+    await aller(page, 'Sport');
+    await page.getByRole('button', { name: 'Ajouter une séance' }).click();
+    await page.getByLabel('Type d’activité').selectOption('football');
+    await expect(page.getByLabel('Distance (km)')).toHaveCount(0);
+    await page.getByLabel('Minutes').fill('beaucoup');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.getByRole('alert')).toContainText('mal écrit');
-    await page.getByLabel('Distance (km)').fill('');
+    await page.getByLabel('Minutes').fill('');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
-    const foot = page.getByRole('article').filter({ hasText: 'Football' });
-    await expect(foot).toContainText('Distance et durée non renseignées');
+    const foot = page.getByRole('region', { name: 'Activités récentes' }).getByRole('listitem').filter({ hasText: 'Football' });
+    await expect(foot).toContainText('Non renseigné');
     await foot.getByRole('button').click();
     await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
     await expect(foot).toHaveCount(0);

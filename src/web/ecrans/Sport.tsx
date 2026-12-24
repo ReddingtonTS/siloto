@@ -1,222 +1,92 @@
-import { useRef, useState } from 'react';
-import { dateDe, decaler, jourDe, lundi } from '../../partage/salat.ts';
-import { SPORTS, type Activite, type Entretien, type Sport as NomSport, type Velo } from '../../partage/types-fiches.ts';
-import { Annulable, Boite, euros, nombre, texte, useEnvoi, visibles, type F } from '../composants.tsx';
-import { saisir, useFiches } from '../etat.ts';
-import { lireFit } from '../fit.ts';
-import { lireGpx, type Trace } from '../gpx.ts';
-import { Entete, Vide } from '../decor.tsx';
-import { MiniBarres } from '../graphiques.tsx';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { jourDe } from '../../partage/salat.ts';
+import { ID_REGLAGE_SPORT, pesees, statistiques } from '../../partage/sport.ts';
+import type { Activite, Entretien, Mesure, PlanEntretien, ReglageSport, Velo } from '../../partage/types-fiches.ts';
+import { useMaintenant, visibles } from '../composants.tsx';
+import { momentDe, Paysage, Vide } from '../decor.tsx';
+import { useFiches, useToutes } from '../etat.ts';
 import { Icone, type NomIcone } from '../icones.tsx';
-import { Poids } from './Poids.tsx';
+import { Notifications } from './Notifications.tsx';
+import { useReglagePriere } from './Salat.tsx';
+import { Historique, LigneActivite, SaisieActivite } from './sport/Activites.tsx';
+import { duree, km, pluriel, recentes, useEffacer, type Donnees, type Ouvert, type Ouvrir } from './sport/commun.tsx';
+import { Import } from './sport/Import.tsx';
+import { CartePoids, EvolutionPoids, PagePoids, retirerPesee, SaisieObjectif, SaisiePesee } from './sport/Poids.tsx';
+import { MoisSport, PageStatistiques } from './sport/Statistiques.tsx';
+import { FicheVelo, ListeVelos, SaisieEntretien, SaisiePlan, SaisieVelo } from './sport/Velos.tsx';
 
-export const NOMS_SPORT: Record<NomSport, string> = { veloRoute: 'Vélo de route', vtt: 'VTT', marche: 'Marche', football: 'Football', renforcement: 'Renforcement' };
-export const ICONES_SPORT: Record<NomSport, NomIcone> = { veloRoute: 'veloRoute', vtt: 'vtt', marche: 'marche', football: 'football', renforcement: 'renforcement' };
-const aVelo = (s: NomSport) => s === 'veloRoute' || s === 'vtt';
-export const km = (m: number) => `${(m / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km`;
-const duree = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}` : `${Math.round(s / 60)} min`);
-const quand = (j: string) => dateDe(j).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+export { ICONES_SPORT, km, NOMS_SPORT } from './sport/commun.tsx';
 
-export const recentes = (a: F<Activite>[]) => [...a].sort((x, y) => y.champs.jour.localeCompare(x.champs.jour) || y.champs.creeLe.localeCompare(x.champs.creeLe));
-
-function Mesures({ a }: { a: Activite }) {
-  const t = [
-    a.distanceM != null && km(a.distanceM), a.dureeS != null && duree(a.dureeS), a.deniveleM != null && `${a.deniveleM} m de montée`,
-    aVelo(a.sport) && a.distanceM && a.dureeS && `${((a.distanceM / a.dureeS) * 3.6).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km/h de moyenne`,
-  ].filter(Boolean);
-  return t.length ? <span className="mesures">{t.map((x) => <b key={String(x)}>{x} </b>)}</span> : <span className="discret">Distance et durée non renseignées</span>;
+function useDonnees(): Donnees {
+  const activite = useFiches('activite'), velo = useFiches('velo'), entretien = useFiches('entretien'), plan = useFiches('planEntretien'), mesure = useFiches('mesure'), reglage = useFiches('reglageSport');
+  return useMemo(() => ({
+    activites: recentes(visibles<Activite>(activite)), velos: visibles<Velo>(velo).sort((a, b) => a.champs.creeLe.localeCompare(b.champs.creeLe)), entretiens: visibles<Entretien>(entretien), plans: visibles<PlanEntretien>(plan),
+    mesures: pesees(visibles<Mesure>(mesure)), objectifG: visibles<ReglageSport>(reglage).find((r) => r.id === ID_REGLAGE_SPORT)?.champs.objectifPoidsG ?? null,
+    pret: !!(activite && velo && entretien && plan && mesure && reglage),
+  }), [activite, velo, entretien, plan, mesure, reglage]);
 }
 
-type Ouvert = { quoi: 'activite'; fiche?: F<Activite>; trace?: Trace } | { quoi: 'velo'; fiche?: F<Velo> } | { quoi: 'entretien'; velo: F<Velo> };
+const PARTIES: [partie: string, nom: string, icone: NomIcone][] = [['', 'Mes activités', 'accueil'], ['velos', 'Mes vélos', 'sport'], ['poids', 'Mon poids', 'poids'], ['statistiques', 'Mes statistiques', 'barres']];
 
-export function Sport({ ajouter }: { ajouter: boolean }) {
-  const activites = useFiches('activite');
-  const velos = visibles<Velo>(useFiches('velo'));
-  const entretiens = visibles<Entretien>(useFiches('entretien'));
-  const [ouvert, setOuvert] = useState<Ouvert | null>(ajouter ? { quoi: 'activite' } : null);
-  const [efface, setEfface] = useState<{ type: 'activite' | 'velo' | 'entretien'; id: string; texte: string } | null>(null);
-  const [message, setMessage] = useState('');
-  const [combien, setCombien] = useState(20);
-  const fichier = useRef<HTMLInputElement>(null);
+function Carte({ nom, icone, valeur, notes, vers }: { nom: string; icone: NomIcone; valeur: string; notes: ReactNode; vers: string }) {
+  return <a className="carte-s" href={vers} aria-label={nom}><Icone nom={icone} taille={38} /><span><span>{nom}</span><strong className="valeur-s">{valeur}</strong><small>{notes}</small></span><Icone nom="apres" taille={20} /></a>;
+}
 
-  const liste = recentes(visibles<Activite>(activites));
-  const mois = jourDe(new Date()).slice(0, 7);
-  const duMois = liste.filter((a) => a.champs.jour.startsWith(mois));
-
-  const connuesMois = duMois.filter((a) => a.champs.distanceM != null), temps = duMois.filter((a) => a.champs.dureeS != null);
-  const cetteSemaine = lundi(jourDe(new Date()));
-  const semaines = Array.from({ length: 8 }, (_, i) => decaler(cetteSemaine, (i - 7) * 7)).map((d) => {
-    const s = liste.filter((a) => a.champs.jour >= d && a.champs.jour < decaler(d, 7)), c = s.filter((a) => a.champs.distanceM != null);
-    return { nom: `${d.slice(8)}/${d.slice(5, 7)}`, valeur: c.length ? c.reduce((t, a) => t + a.champs.distanceM!, 0) : null, ici: d === cetteSemaine };
-  });
-  const fermer = () => { setOuvert(null); if (location.hash !== '#/sport') history.replaceState(null, '', '#/sport'); };
-
-  async function importer(f: File | undefined) {
-    if (!f) return;
-    setMessage('');
-    try {
-      if (f.size > 40_000_000) throw new Error('Ce fichier est trop volumineux.');
-      const trace = /\.fit$/i.test(f.name) ? await lireFit(await f.arrayBuffer()) : lireGpx(await f.text());
-      const deja = trace.debutLe && liste.some((a) => a.champs.debutLe === trace.debutLe);
-      if (deja) setMessage('Cette sortie est déjà dans Siloto.');
-      else setOuvert({ quoi: 'activite', trace });
-    } catch (e) { setMessage(e instanceof Error ? e.message : 'Fichier illisible.'); }
-    if (fichier.current) fichier.current.value = '';
-  }
-  const supprimer = (type: 'activite' | 'velo' | 'entretien', id: string, t: string) => { void saisir(type, id, 'supprimer'); fermer(); setEfface({ type, id, texte: t }); };
-
+function VueEnsemble({ d, ouvrir }: { d: Donnees; ouvrir: Ouvrir }) {
+  const mois = jourDe(new Date()).slice(0, 7), { velo, renforcement } = statistiques(d.activites, `${mois}-01`, `${mois}-31`);
   return (
-    <main className="page">
-      <Entete plein teinte="sport" icone="sport" titre="Sport" actions={<>
-        <button type="button" className="bouton principal" onClick={() => setOuvert({ quoi: 'activite' })}><Icone nom="plus" />Ajouter une activité</button>
-        <button type="button" className="bouton" onClick={() => fichier.current?.click()}><Icone nom="importer" />Importer un fichier GPX ou FIT</button>
-        <input ref={fichier} type="file" accept=".gpx,.fit,application/gpx+xml" aria-label="Fichier GPX ou FIT" hidden onChange={(e) => void importer(e.target.files?.[0])} />
-      </>}>
-        <div className="effort">
-          <div><p>Ce mois-ci</p>
-            <p className="chiffre grand">{connuesMois.length ? <>{km(connuesMois.reduce((t, a) => t + a.champs.distanceM!, 0)).replace(' km', '')} <span className="unite">km</span></> : duMois.length ? <>{duMois.length} <span className="unite">{duMois.length > 1 ? 'activités' : 'activité'}</span></> : <span className="attente">À vous de jouer</span>}</p>
-            <p>{duMois.length ? `${duMois.length} activité${duMois.length > 1 ? 's' : ''}${temps.length ? `, ${duree(temps.reduce((t, a) => t + a.champs.dureeS!, 0))} d'effort noté` : ''}${connuesMois.length && connuesMois.length < duMois.length ? `, dont ${duMois.length - connuesMois.length} sans distance` : ''}` : 'Aucune activité notée ce mois-ci.'}</p></div>
-          {semaines.some((s) => s.valeur) && <div><p>Distance par semaine, depuis huit semaines</p><MiniBarres titre={semaines.filter((s) => s.valeur).map((s) => `semaine du ${s.nom}, ${km(s.valeur!)}`).join(' ; ')} points={semaines} /></div>}
-        </div>
-      </Entete>
-      {message && <p role="status" className="carte alerte">{message}</p>}
-
-      {duMois.length > 0 && <section className="section" aria-label="Par discipline">
-        <h2>Par discipline</h2>
-        <ul className="disciplines">{SPORTS.map((s) => ({ s, a: duMois.filter((x) => x.champs.sport === s) })).filter((x) => x.a.length).map(({ s, a }) => {
-          const connues = a.filter((x) => x.champs.distanceM != null);
-          return (
-            <li key={s}><span className="tuile"><Icone nom={ICONES_SPORT[s]} taille={24} /></span><strong>{NOMS_SPORT[s]}</strong>
-              <span className="chiffre">{connues.length ? km(connues.reduce((t, x) => t + x.champs.distanceM!, 0)) : a.length > 1 ? `${a.length} séances` : 'Une séance'}</span>
-              <span className="discret">{a.length > 1 ? `${a.length} activités` : 'Une activité'}</span></li>
-          );
-        })}</ul>
-      </section>}
-
-      <Poids />
-
-      <div className="colonnes deux-tiers inverse">
-      <section className="section">
-        <div className="ligne"><h2>Vos vélos</h2><button type="button" className="bouton" onClick={() => setOuvert({ quoi: 'velo' })}><Icone nom="plus" taille={18} />Ajouter un vélo</button></div>
-        {!velos.length && <Vide>Ajoutez un vélo pour suivre son kilométrage et ses entretiens.</Vide>}
-        <div className="section">{velos.map((v) => {
-          const sorties = liste.filter((a) => a.champs.veloId === v.id), sans = sorties.filter((a) => a.champs.distanceM == null).length;
-          const total = (v.champs.departM ?? 0) + sorties.reduce((t, a) => t + (a.champs.distanceM ?? 0), 0);
-          return (
-            <article className="carte velo" key={v.id} aria-label={v.champs.nom}>
-              <button type="button" className="fiche" onClick={() => setOuvert({ quoi: 'velo', fiche: v })}><span className="tuile"><Icone nom="sport" /></span><span><strong>{v.champs.nom}</strong><span className="discret">{total ? km(total) : 'Aucune distance notée'}{sans ? `, ${sans} sortie${sans > 1 ? 's' : ''} sans distance` : ''}{v.champs.departM == null && total ? ', kilométrage de départ non renseigné' : ''}</span></span></button>
-              <ul className="section">{entretiens.filter((e) => e.champs.veloId === v.id).sort((a, b) => b.champs.jour.localeCompare(a.champs.jour)).map((e) => (
-                <li className="ligne" key={e.id}><div>{e.champs.quoi}<p className="discret">{quand(e.champs.jour)}{e.champs.coutCentimes != null ? `, ${euros(e.champs.coutCentimes)}` : ''}</p></div>
-                  <button type="button" className="rond nu" aria-label={`Supprimer l'entretien ${e.champs.quoi}`} onClick={() => supprimer('entretien', e.id, 'Entretien supprimé')}><Icone nom="corbeille" /></button></li>
-              ))}</ul>
-              <button type="button" className="bouton" onClick={() => setOuvert({ quoi: 'entretien', velo: v })}><Icone nom="outil" />Noter un entretien</button>
-            </article>
-          );
-        })}</div>
-      </section>
-
-      <section className="section">
-        <h2>Historique</h2>
-        {activites && !liste.length && <Vide>Vos activités apparaîtront ici.</Vide>}
-        <div className="section sorties">{liste.slice(0, combien).map((a) => (
-          <article key={a.id}><button type="button" className="fiche" onClick={() => setOuvert({ quoi: 'activite', fiche: a })}>
-            <span className="tuile"><Icone nom={ICONES_SPORT[a.champs.sport]} taille={24} /></span><span><strong>{a.champs.titre || NOMS_SPORT[a.champs.sport]}</strong><span className="discret">{quand(a.champs.jour)}</span><Mesures a={a.champs} /></span></button></article>
-        ))}</div>
-        {liste.length > combien && <button type="button" className="bouton" onClick={() => setCombien(combien + 40)}>Voir plus</button>}
-      </section>
+    <>
+      <div className="cartes-s">
+        <Carte nom="Vélo" icone="sport" vers="#/sport/statistiques" valeur={velo.distanceM !== null ? km(velo.distanceM) : velo.nombre ? pluriel(velo.nombre, 'sortie') : 'Rien de noté'} notes={velo.nombre ? `${pluriel(velo.nombre, 'sortie')} ce mois${velo.sansDistance ? `, dont ${velo.sansDistance} sans distance` : ''}` : 'Ce mois-ci'} />
+        <Carte nom="Renforcement" icone="renforcement" vers="#/sport/statistiques" valeur={renforcement.nombre ? pluriel(renforcement.nombre, 'séance') : 'Rien de noté'} notes={renforcement.dureeS !== null ? `${duree(renforcement.dureeS)} ce mois${renforcement.sansDuree ? `, dont ${renforcement.sansDuree} sans durée` : ''}` : 'Ce mois-ci'} />
+        <CartePoids d={d} ouvrir={ouvrir} />
       </div>
+      <div className="colonnes moities">
+        <ListeVelos d={d} ouvrir={ouvrir} />
+        <section className="panneau" aria-label="Activités récentes">
+          <div className="titre-s"><Icone nom="heure" taille={26} /><h2>Activités récentes</h2>{d.activites.length > 0 && <a className="lien-suite" href="#/sport/activites">Voir tout<Icone nom="apres" taille={18} /></a>}</div>
+          {d.pret && !d.activites.length ? <Vide>Vos activités apparaîtront ici.</Vide> : <ul>{d.activites.slice(0, 4).map((a) => <LigneActivite key={a.id} a={a} ouvrir={ouvrir} />)}</ul>}
+        </section>
+        <EvolutionPoids mesures={d.mesures} pret={d.pret} detail />
+        <MoisSport d={d} />
+      </div>
+    </>
+  );
+}
 
-      {ouvert?.quoi === 'activite' && <SaisieActivite fiche={ouvert.fiche} trace={ouvert.trace} velos={velos} fermer={fermer} supprimer={(id) => supprimer('activite', id, 'Activité supprimée')} />}
-      {ouvert?.quoi === 'velo' && <SaisieVelo fiche={ouvert.fiche} fermer={() => setOuvert(null)} supprimer={(id) => supprimer('velo', id, 'Vélo supprimé')} />}
-      {ouvert?.quoi === 'entretien' && <SaisieEntretien velo={ouvert.velo} fermer={() => setOuvert(null)} />}
-      {efface && <Annulable key={efface.id} texte={efface.texte} annuler={() => void saisir(efface.type, efface.id, 'restaurer')} fin={() => setEfface(null)} />}
+export function Sport({ adresse }: { adresse: string }) {
+  const [, partie = '', detail = ''] = adresse.split('/'), d = useDonnees(), t = useToutes(), maintenant = useMaintenant(), { reglage } = useReglagePriere();
+  const [ouvert, setOuvert] = useState<Ouvert | null>(partie === 'ajouter' ? { quoi: 'activite' } : null), [message, setMessage] = useState(''), fichier = useRef<HTMLInputElement>(null), effacement = useEffacer();
+  const fermer = () => { setOuvert(null); if (partie === 'ajouter') history.replaceState(null, '', '#/sport'); };
+  const ouvrir = (o: Ouvert) => { setMessage(''); setOuvert(o); };
+  const supprimer = (type: 'activite' | 'velo' | 'entretien' | 'planEntretien', texte: string) => (id: string) => { fermer(); void effacement.effacer(type, id, texte); };
+  const choisirFichiers = () => fichier.current?.click();
+  const page = partie === 'activites' ? '' : partie;
+  return (
+    <main className="page page-sport">
+      <header className="entete-s">
+        <Paysage moment={momentDe(maintenant, reglage)} />
+        <div className="nom-s"><span className="rond-s"><Icone nom="sport" taille={30} /></span><h1>Sport</h1></div>
+        {t && <Notifications t={t} aujourdhui={jourDe(maintenant)} />}
+        <p>Mes activités, mes vélos, mon poids et ma progression.</p>
+      </header>
+      <section className="onglets-s" aria-label="Rubriques de Sport">{PARTIES.map(([p, nom, icone]) => <a key={p} href={`#/sport${p ? `/${p}` : ''}`} aria-current={page === p || (p === '' && page === 'ajouter') ? 'page' : undefined}><Icone nom={icone} taille={24} /><span>{nom}</span></a>)}</section>
+      <input ref={fichier} type="file" multiple accept=".gpx,.fit,application/gpx+xml,application/octet-stream" aria-label="Fichiers GPX ou FIT" hidden onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; if (l.length) ouvrir({ quoi: 'import', fichiers: l }); }} />
+      {page !== 'poids' && page !== 'statistiques' && <div className="actions-s">
+        <button type="button" className="bouton principal" onClick={() => ouvrir({ quoi: 'activite' })}><Icone nom="plus" />Ajouter une séance</button>
+        <button type="button" className="bouton" onClick={choisirFichiers}><Icone nom="importer" />Importer GPX ou FIT</button>
+      </div>}
+      {message && <p role="status" className="message-s"><Icone nom="valide" />{message}</p>}
+      {partie === 'activites' ? <Historique d={d} ouvrir={ouvrir} /> : page === 'velos' ? (detail ? <FicheVelo key={detail} id={detail} d={d} ouvrir={ouvrir} /> : <ListeVelos d={d} ouvrir={ouvrir} />) : page === 'poids' ? <PagePoids d={d} ouvrir={ouvrir} /> : page === 'statistiques' ? <PageStatistiques d={d} /> : <VueEnsemble d={d} ouvrir={ouvrir} />}
+
+      {ouvert?.quoi === 'activite' && (ouvert.fiche || d.pret) && <SaisieActivite fiche={ouvert.fiche} d={d} fermer={fermer} importer={choisirFichiers} supprimer={supprimer('activite', 'Activité supprimée')} />}
+      {ouvert?.quoi === 'import' && <Import fichiers={ouvert.fichiers} d={d} fermer={fermer} fini={(m) => { fermer(); setMessage(m); }} />}
+      {ouvert?.quoi === 'velo' && <SaisieVelo fiche={ouvert.fiche} fermer={fermer} supprimer={supprimer('velo', 'Vélo supprimé')} />}
+      {ouvert?.quoi === 'plan' && <SaisiePlan velo={ouvert.velo} fiche={ouvert.fiche} d={d} fermer={fermer} supprimer={supprimer('planEntretien', 'Entretien retiré du suivi')} />}
+      {ouvert?.quoi === 'entretien' && <SaisieEntretien velo={ouvert.velo} fiche={ouvert.fiche} planId={ouvert.planId} d={d} fermer={fermer} supprimer={supprimer('entretien', 'Entretien supprimé')} />}
+      {ouvert?.quoi === 'pesee' && <SaisiePesee fiche={ouvert.fiche} d={d} fermer={fermer} supprimer={(m) => { fermer(); void retirerPesee(m, effacement); }} />}
+      {ouvert?.quoi === 'objectif' && <SaisieObjectif objectifG={d.objectifG} fermer={fermer} />}
+      {effacement.message}
     </main>
-  );
-}
-
-function sportDuFichier(t: string | null | undefined): NomSport | '' {
-  if (!t) return '';
-  if (/mountain|mtb|vtt/i.test(t)) return 'vtt';
-  if (/cycl|bik|ride|v[ée]lo/i.test(t)) return 'veloRoute';
-  if (/soccer|foot/i.test(t)) return 'football';
-  if (/strength|training/i.test(t)) return 'renforcement';
-  if (/walk|hik|march|rando/i.test(t)) return 'marche';
-  return '';
-}
-
-function SaisieActivite({ fiche, trace, velos, fermer, supprimer }: { fiche?: F<Activite>; trace?: Trace; velos: F<Velo>[]; fermer: () => void; supprimer: (id: string) => void }) {
-  const a = fiche?.champs;
-  const [sport, setSport] = useState<NomSport | ''>(a?.sport ?? sportDuFichier(trace?.sport));
-  const distance = a?.distanceM ?? trace?.distanceM, temps = a?.dureeS ?? trace?.dureeS, montee = a?.deniveleM ?? trace?.deniveleM;
-  const { envoi, erreur } = useEnvoi(async (d) => {
-    const dist = nombre(d, 'distance'), h = nombre(d, 'heures'), m = nombre(d, 'minutes'), den = nombre(d, 'denivele');
-    const minutesAvant = temps == null ? null : Math.floor(temps / 60), minutesIci = h === null && m === null ? null : (h ?? 0) * 60 + (m ?? 0);
-    await saisir('activite', fiche?.id ?? crypto.randomUUID(), 'modifier', {
-      sport, jour: d.get('jour'), titre: texte(d, 'titre'), note: texte(d, 'note'),
-      // Une valeur affichée arrondie et laissée telle quelle garde sa précision d'origine.
-      distanceM: dist === null ? null : distance != null && dist === Math.round(distance / 10) / 100 ? distance : Math.round(dist * 1000),
-      dureeS: minutesIci === minutesAvant ? (temps ?? null) : minutesIci === null ? null : Math.round(minutesIci * 60),
-      deniveleM: den === null ? null : Math.round(den),
-      veloId: sport && aVelo(sport) ? texte(d, 'velo') : null,
-      ...(fiche ? {} : { debutLe: trace?.debutLe ?? null, creeLe: new Date().toISOString() }),
-    });
-  }, fermer);
-  return (
-    <Boite titre={fiche ? 'Activité' : trace ? 'Sortie importée' : 'Nouvelle activité'} fermer={fermer}>
-      <form onSubmit={envoi}>
-        {trace && <p className="discret">Vérifiez avant d'enregistrer. Avec un fichier GPX, la durée comprend les pauses et la montée est estimée. Le tracé du parcours n'est pas conservé.</p>}
-        <label>Sport<select name="sport" required value={sport} onChange={(e) => setSport(e.target.value as NomSport)}><option value="" disabled>Choisir</option>{SPORTS.map((s) => <option key={s} value={s}>{NOMS_SPORT[s]}</option>)}</select></label>
-        <label>Date<input name="jour" type="date" required defaultValue={a?.jour ?? jourDe(trace?.debutLe ? new Date(trace.debutLe) : new Date())} /></label>
-        <p className="discret">Tout le reste est facultatif.</p>
-        <div className="deux">
-          <label>Distance (km)<input name="distance" inputMode="decimal" defaultValue={distance == null ? '' : String(Math.round(distance / 10) / 100).replace('.', ',')} /></label>
-          <label>Montée (m)<input name="denivele" inputMode="numeric" defaultValue={montee ?? ''} /></label>
-          <label>Heures<input name="heures" inputMode="numeric" defaultValue={temps == null ? '' : Math.floor(temps / 3600)} /></label>
-          <label>Minutes<input name="minutes" inputMode="numeric" defaultValue={temps == null ? '' : Math.floor((temps % 3600) / 60)} /></label>
-        </div>
-        {sport && aVelo(sport) && velos.length > 0 && <label>Vélo<select name="velo" defaultValue={a?.veloId ?? (!fiche && velos.length === 1 ? velos[0]!.id : '')}><option value="">Non renseigné</option>{velos.map((v) => <option key={v.id} value={v.id}>{v.champs.nom}</option>)}</select></label>}
-        <label>Titre<input name="titre" maxLength={200} defaultValue={a?.titre ?? trace?.nom ?? ''} /></label>
-        <label>Note<textarea name="note" rows={3} maxLength={20000} defaultValue={a?.note ?? ''} /></label>
-        {erreur}
-        <div className="actions"><button className="bouton principal">Enregistrer</button>{fiche && <button type="button" className="bouton" onClick={() => supprimer(fiche.id)}><Icone nom="corbeille" />Supprimer</button>}</div>
-      </form>
-    </Boite>
-  );
-}
-
-function SaisieVelo({ fiche, fermer, supprimer }: { fiche?: F<Velo>; fermer: () => void; supprimer: (id: string) => void }) {
-  const { envoi, erreur } = useEnvoi(async (d) => {
-    const depart = nombre(d, 'depart');
-    await saisir('velo', fiche?.id ?? crypto.randomUUID(), 'modifier', { nom: texte(d, 'nom'), departM: depart === null ? null : Math.round(depart * 1000), ...(fiche ? {} : { creeLe: new Date().toISOString() }) });
-  }, fermer);
-  return (
-    <Boite titre={fiche ? 'Vélo' : 'Nouveau vélo'} fermer={fermer}>
-      <form onSubmit={envoi}>
-        <label>Nom du vélo<input name="nom" required maxLength={100} defaultValue={fiche?.champs.nom} /></label>
-        <label>Kilomètres déjà parcourus avant Siloto<input name="depart" inputMode="decimal" defaultValue={fiche?.champs.departM == null ? '' : String(fiche.champs.departM / 1000).replace('.', ',')} /></label>
-        <p className="discret">Facultatif. Les sorties liées à ce vélo s'ajoutent ensuite.</p>
-        {erreur}
-        <div className="actions"><button className="bouton principal">Enregistrer</button>{fiche && <button type="button" className="bouton" onClick={() => supprimer(fiche.id)}><Icone nom="corbeille" />Supprimer</button>}</div>
-      </form>
-    </Boite>
-  );
-}
-
-function SaisieEntretien({ velo, fermer }: { velo: F<Velo>; fermer: () => void }) {
-  const { envoi, erreur } = useEnvoi(async (d) => {
-    const cout = nombre(d, 'cout');
-    await saisir('entretien', crypto.randomUUID(), 'modifier', { veloId: velo.id, jour: d.get('jour'), quoi: texte(d, 'quoi'), coutCentimes: cout === null ? null : Math.round(cout * 100), creeLe: new Date().toISOString() });
-  }, fermer);
-  return (
-    <Boite titre={`Entretien, ${velo.champs.nom}`} fermer={fermer}>
-      <form onSubmit={envoi}>
-        <label>Intervention<input name="quoi" required maxLength={200} placeholder="Chaîne, freins, pneus" /></label>
-        <label>Date<input name="jour" type="date" required defaultValue={jourDe(new Date())} /></label>
-        <label>Coût en euros<input name="cout" inputMode="decimal" /></label>
-        <p className="discret">Le coût est facultatif.</p>
-        {erreur}
-        <button className="bouton principal">Enregistrer</button>
-      </form>
-    </Boite>
   );
 }

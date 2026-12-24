@@ -13,6 +13,7 @@ const QUOI: Partial<Record<TypeFiche, Lecture>> = {
   activite: ['Sport', 'sport', (c) => t(c.titre) || 'Activité sportive', ['note']],
   velo: ['Sport', 'sport', (c) => t(c.nom), []],
   entretien: ['Sport', 'sport', (c, nom) => [t(c.quoi), nom(c.veloId)].filter(Boolean).join(', '), []],
+  planEntretien: ['Sport', 'sport', (c, nom) => [t(c.nom), nom(c.veloId)].filter(Boolean).join(', '), []],
   mouvement: ['Finances', 'finances/operations', (c, nom) => t(c.libelle) || nom(c.recurrentId) || nom(c.coffreId) || nom(c.enveloppeId) || t(c.categorie) || 'Mouvement', ['commentaire']],
   recurrent: ['Finances', 'finances/echeances', (c) => t(c.nom), []],
   enveloppe: ['Finances', 'finances/budgets', (c) => t(c.nom), []],

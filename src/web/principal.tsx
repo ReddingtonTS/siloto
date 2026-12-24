@@ -20,6 +20,7 @@ import './style/cours.css';
 import './style/revisions.css';
 import './style/bibliotheque.css';
 import './style/finances.css';
+import './style/sport.css';
 
 /** Une mise à jour recharge la page, mais jamais pendant une saisie. */
 const recharger = () => {

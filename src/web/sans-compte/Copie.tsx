@@ -89,7 +89,7 @@ const NOMS: Partial<Record<TypeFiche, [string, string]>> = { mouvement: ['opéra
 
 function decrire(v: Awaited<ReturnType<typeof verifierCopie>>) {
   const types = Object.entries(v.parType) as [TypeFiche, number][], reste = types.reduce((s, [t, n]) => s + (NOMS[t] ? 0 : n), 0);
-  const parts = [...types.flatMap(([t, n]) => { const m = NOMS[t]; return m ? [compte(n, ...m)] : []; }), ...(reste ? [compte(reste, 'autre élément', 'autres éléments')] : []), ...(v.livres ? [compte(v.livres, 'livre', 'livres')] : []), ...(v.documents ? [compte(v.documents, 'document', 'documents')] : []), ...(v.corbeille ? [`${v.corbeille} dans la corbeille`] : [])];
+  const parts = [...types.flatMap(([t, n]) => { const m = NOMS[t]; return m ? [compte(n, ...m)] : []; }), ...(reste ? [compte(reste, 'autre élément', 'autres éléments')] : []), ...(v.livres ? [compte(v.livres, 'livre', 'livres')] : []), ...(v.sorties ? [compte(v.sorties, 'fichier GPX ou FIT', 'fichiers GPX ou FIT')] : []), ...(v.documents ? [compte(v.documents, 'document', 'documents')] : []), ...(v.corbeille ? [`${v.corbeille} dans la corbeille`] : [])];
   return `Cette copie${v.creeLe ? ` du ${jour(v.creeLe)}` : ''} s'ouvre et peut être reprise. Elle contient : ${parts.join(', ') || 'aucun élément'}. ${v.manquants ? `${compte(v.manquants, "élément de cet appareil n'y est pas, ou y est", "éléments de cet appareil n'y sont pas, ou y sont")} dans une version plus ancienne.` : "Tout ce qui est sur cet appareil s'y trouve."} Rien n'a été modifié.`;
 }
 

@@ -38,8 +38,8 @@ test('programme du jour : du planning à la réalisation', async ({ browser }) =
   await test.step('une sortie notée dans Sport avance la séance, une seule fois', async () => {
     await ligne(page, 'Vélo').getByRole('link').click();
     for (const km of ['12,5', '13']) {
-      await page.getByRole('button', { name: 'Ajouter une activité' }).click();
-      await page.getByRole('combobox', { name: 'Sport' }).selectOption('veloRoute');
+      await page.getByRole('button', { name: 'Ajouter une séance' }).click();
+      await page.getByLabel('Type d’activité').selectOption('veloRoute');
       await page.getByLabel('Distance (km)').fill(km);
       await enregistrer(page);
       await expect(boite(page)).toHaveCount(0);

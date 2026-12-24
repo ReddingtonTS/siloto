@@ -43,8 +43,8 @@ const schemaContenu = z.object({
   fichiers: z.array(z.object({ id: z.uuid(), iterations: z.number().int().min(100_000).max(5_000_000), sel: z.base64(), iv: z.base64(), donnees: z.base64() })).max(10_000).optional(),
   /** Livres importés, avec leur empreinte et leur index. Absents des premières copies. */
   ouvrages: z.array(z.object({ cle: z.string().regex(/^[a-z0-9-]{1,60}$/), titre: z.string().max(300), nomFichier: z.string().max(300), empreinte: z.string().regex(/^[0-9a-f]{64}$/), ajouteLe: z.iso.datetime(), donnees: z.base64(), index: z.unknown().optional(), carnet: z.unknown().optional(), inventaire: z.unknown().optional() })).max(100).optional(),
-  /** PDF de « Ma bibliothèque ». Absents des premières copies. */
-  livres: z.array(z.object({ id: z.uuid(), empreinte: z.string().regex(/^[0-9a-f]{64}$/), donnees: z.base64() })).max(1_000).optional(),
+  /** PDF de « Ma bibliothèque », et fichiers de sortie de Sport. Absents des premières copies. */
+  livres: z.array(z.object({ id: z.uuid(), empreinte: z.string().regex(/^[0-9a-f]{64}$/), donnees: z.base64() })).max(50_000).optional(),
 });
 const schemaEnveloppe = z.object({
   format: z.literal('siloto-copie'), version: z.literal(1),
@@ -123,13 +123,13 @@ async function lireCopie(texte: string, phrase: string) {
 
 /** Relit une copie comme si elle allait être reprise, puis la compare à l'appareil. Rien n'est écrit. */
 export async function verifierCopie(b: BaseLocale, texte: string, phrase: string) {
-  const c = await lireCopie(texte, phrase), copie = new Map(c.fiches.map((f) => [f.id, f.modifieLe])), livres = new Set((c.livres ?? []).map((l) => l.id)), ouvrages = new Set((c.ouvrages ?? []).map((o) => o.cle)), fichiers = new Set((c.fichiers ?? []).map((f) => f.id));
+  const c = await lireCopie(texte, phrase), copie = new Map(c.fiches.map((f) => [f.id, f.modifieLe])), livres = new Set((c.livres ?? []).map((l) => l.id)), sorties = new Set(c.fiches.filter((f) => f.type === 'activite').map((f) => f.id)), ouvrages = new Set((c.ouvrages ?? []).map((o) => o.cle)), fichiers = new Set((c.fichiers ?? []).map((f) => f.id));
   for (const l of [...(c.ouvrages ?? []), ...(c.livres ?? [])]) if ((await empreinte(depuisBase64(l.donnees))) !== l.empreinte) throw new ErreurCopie("Un livre de cette copie n'est pas identique à son original. Rien n'a été modifié.");
   const parType: Partial<Record<TypeFiche, number>> = {};
   for (const f of c.fiches) if (!f.supprimeLe) parType[f.type] = (parType[f.type] ?? 0) + 1;
   const absents = async (t: { toCollection(): { primaryKeys(): PromiseLike<string[]> } }, la: Set<string>) => (await t.toCollection().primaryKeys()).filter((k) => !la.has(k)).length;
   return {
-    creeLe: c.creeLe, parType, corbeille: c.fiches.filter((f) => f.supprimeLe).length, livres: livres.size + ouvrages.size, documents: fichiers.size,
+    creeLe: c.creeLe, parType, corbeille: c.fiches.filter((f) => f.supprimeLe).length, livres: [...livres].filter((id) => !sorties.has(id)).length + ouvrages.size, /** Fichiers GPX et FIT d'origine. */ sorties: [...livres].filter((id) => sorties.has(id)).length, documents: fichiers.size,
     /** Ce que l'appareil a de plus, ou de plus récent, que la copie. */
     manquants: (await b.fiches.filter((f) => { const m = copie.get(f.id); return m === undefined || m < (f.modifieLe ?? ''); }).count()) + (await absents(b.livres, livres)) + (await absents(b.ouvrages, ouvrages)) + (await absents(b.fichiers, fichiers)),
   };

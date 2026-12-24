@@ -29,7 +29,6 @@ ul.carte { gap: 0; padding-block: 6px; } ul.carte > li { padding: 12px 0; } ul.c
 .profonde .anneau .piste, .plein .anneau .piste { stroke: rgb(255 255 255 / .18); } .profonde .anneau .part, .plein .anneau .part { stroke: var(--m-eclat); }
 .repartition { display: flex; gap: 2px; height: 16px; border-radius: 8px; overflow: hidden; } .repartition i { min-width: 4px; } .legende-r { display: flex; flex-wrap: wrap; gap: 8px 20px; } .legende-r li { display: flex; align-items: center; gap: 8px; font-size: 14.5px; } .legende-r i { width: 11px; height: 11px; border-radius: 4px; flex: none; } .legende-r strong { font-weight: 640; font-variant-numeric: tabular-nums; }
 .s1 { background: var(--serie-1); } .s2 { background: var(--serie-2); } .s3 { background: var(--serie-3); }
-.mini { display: flex; align-items: flex-end; gap: 5px; height: 74px; } .mini > span { flex: 1; display: flex; flex-direction: column; gap: 5px; justify-content: flex-end; align-items: center; height: 100%; font-size: 12px; color: var(--discret); text-transform: uppercase; } .mini i { width: 100%; max-width: 30px; border-radius: 6px 6px 3px 3px; background: var(--m); min-height: 4px; flex: none; } .mini i.rien { background: color-mix(in srgb, var(--m) 20%, transparent); height: 4px; border-radius: 2px; } .mini .ici { color: var(--m); font-weight: 700; }
 .apercu { width: 100%; max-height: 62dvh; object-fit: contain; border-radius: var(--r-2); background: var(--creux); }
 
 /* Course du soleil */

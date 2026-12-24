@@ -71,7 +71,7 @@ it('lit une sortie FIT et laisse vide ce qui manque', async () => {
     return octets.slice().buffer;
   };
   expect(await lireFit(fit([5, FitBaseType.Enum, 2], [8, FitBaseType.Uint32, 3_600_000], [9, FitBaseType.Uint32, 2_512_300], [22, FitBaseType.Uint16, 310])))
-    .toEqual({ distanceM: 25_123, dureeS: 3600, deniveleM: 310, debutLe: debut.toISOString(), nom: null, sport: 'cycling' });
-  expect(await lireFit(fit([5, FitBaseType.Enum, 11]))).toMatchObject({ distanceM: null, dureeS: null, deniveleM: null, sport: 'walking' });
+    .toEqual([{ distanceM: 25_123, dureeS: 3600, deniveleM: 310, debutLe: debut.toISOString(), nom: null, sport: 'cycling' }]);
+  expect(await lireFit(fit([5, FitBaseType.Enum, 11]))).toMatchObject([{ distanceM: null, dureeS: null, deniveleM: null, sport: 'walking' }]);
   await expect(lireFit(new TextEncoder().encode('bonjour').buffer as ArrayBuffer)).rejects.toThrow('lisible');
 });

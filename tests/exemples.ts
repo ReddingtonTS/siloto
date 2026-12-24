@@ -21,7 +21,7 @@ function valeur(s: Noeud, k: string): unknown {
     case 'literal': return d.values![0];
     case 'record': return {};
     case 'boolean': return true;
-    case 'number': return premiere([12, 1, 0.5, 0, 48, 250]);
+    case 'number': return premiere([12, 1, 0.5, 0, 48, 250, 500_000]);
     default: return premiere(TEXTES(k));
   }
 }

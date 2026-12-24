@@ -25,12 +25,6 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 /* Un chiffre absent, écrit en toutes lettres */
 .attente { font-size: .68em; } .plein .attente { font-size: .55em; letter-spacing: -.02em; color: rgb(255 255 255 / .9); }
 
-/* Sport : grands chiffres, élan */
-.effort { display: grid; gap: 22px; } .effort .chiffre.grand { color: #fff; font-size: clamp(60px, 17vw, 124px); font-weight: 790; letter-spacing: -.06em; margin: 4px 0 10px; } .effort .unite { font-size: .34em; letter-spacing: -.02em; color: var(--m-eclat); } .effort .mini { height: 118px; margin-top: 12px; } .plein .mini > span { color: rgb(255 255 255 / .8); } .plein .mini i { max-width: 44px; background: rgb(255 255 255 / .42); } .plein .mini .ici i, .plein .mini .ici { background: none; color: var(--m-eclat); } .plein .mini .ici i { background: var(--m-eclat); } .plein .mini i.rien { background: rgb(255 255 255 / .2); }
-.effort .attente { display: block; font-size: .42em; letter-spacing: -.03em; line-height: 1.1; }
-.disciplines { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } .disciplines li { display: grid; align-content: start; gap: 3px; padding: 16px; border-radius: 20px; background: linear-gradient(165deg, var(--m-doux), var(--carte) 78%); box-shadow: var(--reflet), var(--ombre-1); } .disciplines .tuile { margin-bottom: 10px; background: var(--m); color: var(--carte); } .disciplines .chiffre { font-size: 25px; }
-.sorties { gap: 9px; } .sorties article { border-radius: 20px; background: var(--carte); box-shadow: var(--ombre-1); padding: 14px; border-left: 5px solid var(--m); } .mesures { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; } .mesures b { font-weight: 620; font-size: 14px; padding: 3px 9px; border-radius: 9px; background: var(--m-doux); color: var(--m); font-variant-numeric: tabular-nums; } .velo ul { display: grid; gap: 4px; } .velo .fiche .tuile { background: var(--m); color: var(--carte); } .velo .bouton { justify-self: start; }
-
 /* Famille */
 .portrait { position: relative; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; flex: none !important; color: #fff; font: 700 18px/1 var(--titre); background: var(--teint, var(--m)); box-shadow: 0 0 0 3px var(--carte), 0 0 0 5px color-mix(in srgb, var(--m) 24%, transparent); } .portrait.signe { box-shadow: 0 0 0 3px var(--carte), 0 0 0 5.5px var(--ble); }
 .tour { position: relative; width: 74px; height: 74px; flex: none !important; display: grid; place-items: center; } .tour .anneau { position: absolute; inset: 0; } .tour .portrait { box-shadow: none; } .proche { background: linear-gradient(150deg, var(--carte) 40%, color-mix(in srgb, var(--m-doux) 70%, var(--carte))); } .proche .fiche strong { font: 660 19px/1.25 var(--titre); } .proche > .bouton { justify-self: start; }
@@ -60,9 +54,8 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 
 @media (max-width: 420px) { .themes strong { font-size: 13.5px; } .themes strong, .themes small { padding: 0 1px; } .prieres .choix button { padding: 0 11px; } .rapport dl > div { grid-template-columns: 1fr; } .rapport .discret { grid-column: 1; } }
 @media (min-width: 720px) {
-  .effort { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: end; gap: 34px; }
   .lutrin { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); padding: 34px 38px; gap: 34px; } .agenda { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } .mois button { min-height: 62px; } .suite { display: grid; grid-template-columns: 1fr 1fr; column-gap: 34px; } .suite > li:nth-child(2) { border-top: 0 !important; }
    .onglets { gap: 9px; } .apercu-theme { height: 116px; }
 }
 @media (min-width: 720px) and (max-width: 1000px) { .agenda { grid-template-columns: minmax(0, 1fr); } }
-@media (min-width: 1100px) { .kanban { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); } .inverse { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); } }
+@media (min-width: 1100px) { .kanban { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); } }

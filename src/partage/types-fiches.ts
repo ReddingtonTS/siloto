@@ -47,10 +47,13 @@ const reglagePriere = z.strictObject({
 });
 
 export const SPORTS = ['veloRoute', 'vtt', 'marche', 'football', 'renforcement'] as const;
+/** Une activité notée peut aussi être « autre » : son nom est alors dans `titre`. Le planning garde la liste `SPORTS`. */
+export const DISCIPLINES = [...SPORTS, 'autre'] as const;
 const entier = (max: number) => z.number().int().nonnegative().max(max).nullable().optional();
 const activite = z.strictObject({
-  sport: z.enum(SPORTS),
+  sport: z.enum(DISCIPLINES),
   jour: z.iso.date(),
+  heure: z.iso.time({ precision: -1 }).nullable().optional(),
   titre: z.string().max(200).nullable().optional(),
   distanceM: entier(2_000_000),
   dureeS: entier(1_000_000),
@@ -59,6 +62,10 @@ const activite = z.strictObject({
   note: z.string().max(20000).nullable().optional(),
   /** Départ enregistré par l'appareil de sport : sert à reconnaître un fichier déjà importé. */
   debutLe: z.iso.datetime().nullable().optional(),
+  /** SHA-256 du fichier GPX ou FIT importé, et rang de la sortie s'il en contient plusieurs. */
+  empreinte: z.string().regex(/^[0-9a-f]{64}(-\d{1,4})?$/).nullable().optional(),
+  /** Nom et poids du fichier gardé. Son contenu, compressé, est dans la table `livres`, sous l'identifiant de l'activité. */
+  fichierNom: z.string().min(1).max(300).nullable().optional(), fichierOctets: entier(40_000_000),
   creeLe: z.iso.datetime(),
 });
 
@@ -66,6 +73,12 @@ const velo = z.strictObject({
   nom: z.string().trim().min(1).max(100),
   /** Kilométrage avant Siloto. */
   departM: entier(1_000_000_000),
+  /** Sorties que ce vélo peut recevoir. Absent sur les fiches anciennes : il est alors demandé, jamais deviné pour compter des kilomètres. */
+  genre: z.enum(['vtt', 'veloRoute']).nullable().optional(),
+  marque: z.string().max(100).nullable().optional(), modele: z.string().max(100).nullable().optional(),
+  acheteLe: z.iso.date().nullable().optional(), utiliseLe: z.iso.date().nullable().optional(),
+  /** Petite image JPEG, réduite sur l'appareil. */
+  photo: z.string().regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/).max(200_000).nullable().optional(),
   creeLe: z.iso.datetime(),
 });
 
@@ -74,8 +87,22 @@ const entretien = z.strictObject({
   jour: z.iso.date(),
   quoi: z.string().trim().min(1).max(200),
   coutCentimes: entier(10_000_000),
+  /** Type d'entretien suivi. Absent : une intervention notée à part, qui ne change aucune échéance. */
+  planId: z.uuid().nullable().optional(),
+  /** Kilométrage du vélo ce jour-là, tel qu'il a été renseigné. */
+  compteurM: entier(1_000_000_000),
   creeLe: z.iso.datetime(),
 });
+
+/** Un entretien à refaire tous les tant de kilomètres. L'échéance n'est pas enregistrée : elle se calcule (`sport.ts`). */
+const planEntretien = z.strictObject({
+  veloId: z.uuid(), nom: z.string().trim().min(1).max(100), intervalleM: z.number().int().min(1_000).max(100_000_000),
+  /** Kilométrage du vélo au dernier entretien fait avant Siloto. Absent : compté depuis le kilomètre zéro. */
+  departM: entier(1_000_000_000),
+  creeLe: z.iso.datetime(),
+});
+
+const reglageSport = z.strictObject({ objectifPoidsG: z.number().int().min(1_000).max(500_000).nullable().optional() });
 
 /** Montants en centimes entiers, toujours positifs : c'est le sens du mouvement qui dit s'il entre ou sort. */
 const montant = z.number().int().positive().max(100_000_000_00);
@@ -233,9 +260,10 @@ const avancee = z.strictObject({ objectifId: z.uuid(), jour, valeur: z.number().
 const habitude = z.strictObject({ nom: titre, rythme: z.enum(['jour', 'semaine']), pause: z.boolean().optional(), creeLe: cree });
 const pointage = z.strictObject({ habitudeId: z.uuid(), jour, fait: z.boolean() });
 
-// Corps : une fiche par jour
+// Corps. Les anciennes fiches sont une par jour ; une pesée notée dans Sport a la sienne, avec `noteLe`.
 const mesure = z.strictObject({
   jour, poidsG: entier(500_000), tailleMm: entier(5_000), hanchesMm: entier(5_000), poitrineMm: entier(5_000), brasMm: entier(5_000), cuisseMm: entier(5_000),
+  notePoids: z.string().max(2_000).nullable().optional(), /** Moment de la saisie : départage deux pesées du même jour. */ noteLe: z.iso.datetime().optional(),
   sommeilMin: entier(1_440), recuperation: z.enum(['1', '2', '3', '4', '5']).nullable().optional(), note: long,
 });
 
@@ -356,7 +384,7 @@ const livre = z.strictObject({
   pages: z.number().int().min(1).max(5_000), octets: z.number().int().positive(), nomFichier: z.string().min(1).max(300), empreinte: z.string().regex(/^[0-9a-f]{64}$/), creeLe: cree,
 });
 
-export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, mouvement, correction, importBancaire, recurrent, enveloppe, ajustement, solde, coffre, don, reglageDon, calculZakat,
+export const SCHEMAS = { idee, priere, reglagePriere, activite, velo, entretien, planEntretien, reglageSport, mouvement, correction, importBancaire, recurrent, enveloppe, ajustement, solde, coffre, don, reglageDon, calculZakat,
   proche, echange, evenement, suivi, tache, projet, etape, objectif, avancee, habitude, pointage, mesure, lecture, sourate, versetMemo, reglageMemo, pageCoran, signetCoran, reglageCoran, jeune, reglageJeune, rappelJeune, dhikr, dhikrJour, cours, livre, lectureOuvrage, sessionRevision, reponseRevision, questionDeCote, reponseCours, carte, document, bilan, reglageAccueil,
 } as const;
 
@@ -366,9 +394,12 @@ export type NomPriere = (typeof PRIERES)[number];
 export type Priere = z.infer<typeof priere>;
 export type ReglagePriere = z.infer<typeof reglagePriere>;
 export type Sport = (typeof SPORTS)[number];
+export type Discipline = (typeof DISCIPLINES)[number];
 export type Activite = z.infer<typeof activite>;
 export type Velo = z.infer<typeof velo>;
 export type Entretien = z.infer<typeof entretien>;
+export type PlanEntretien = z.infer<typeof planEntretien>;
+export type ReglageSport = z.infer<typeof reglageSport>;
 export type Mouvement = z.infer<typeof mouvement>;
 export type Recurrent = z.infer<typeof recurrent>;
 export type Enveloppe = z.infer<typeof enveloppe>;

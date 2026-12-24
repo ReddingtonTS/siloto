@@ -171,11 +171,11 @@ function Ouverte({ nom, deconnecte, relier, efface }: { nom: string; deconnecte:
   useEffect(() => {
     // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.
     scrollTo(0, 0);
-  }, [page, seance, page === 'finances' && adresse, revision?.id]);
+  }, [page, seance, (page === 'finances' || page === 'sport') && adresse, revision?.id]);
   const ecran = () => {
     switch (page) {
       case 'salat': return <Salat />;
-      case 'sport': return <Sport key={detail} ajouter={detail === 'ajouter'} />;
+      case 'sport': return <Sport key={detail} adresse={adresse} />;
       case 'finances': return <Finances adresse={adresse} />;
       case 'calendrier': return <Calendrier ouverture={detail === 'moment' ? 'famille' : detail === 'nouveau' ? 'personnel' : undefined} />;
       case 'religion': return <Religion partie={detail} />;

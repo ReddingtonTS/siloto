@@ -41,7 +41,7 @@ export interface FichierChiffre { id: string; sel: Uint8Array<ArrayBuffer>; iter
 /** Un livre importé : ses octets d'origine, jamais modifiés, et l'index qui en est tiré. L'index peut toujours être refait à partir des octets. */
 export interface OuvrageLocal { cle: string; titre: string; nomFichier: string; /** SHA-256 des octets. */ empreinte: string; octets: ArrayBuffer; ajouteLe: string; index?: IndexOuvrage; /** Questions de révision, importées à part. */ carnet?: Carnet & { ajouteLe: string }; /** Contenu classé par notion, importé à part. */ inventaire?: Inventaire & { ajouteLe: string } }
 
-/** Le PDF d'un ouvrage de « Ma bibliothèque », jamais modifié. L'identifiant est celui de sa fiche `livre`. */
+/** Le PDF d'un ouvrage de « Ma bibliothèque », ou le fichier GPX ou FIT compressé d'une sortie : jamais modifié. L'identifiant est celui de sa fiche, `livre` ou `activite`. */
 export interface LivreLocal { id: string; /** SHA-256 des octets. */ empreinte: string; octets: ArrayBuffer }
 /** Ce qui se tire du PDF pour l'afficher sans l'ouvrir. Refait à partir du livre s'il manque : il n'est donc pas dans les copies. */
 export interface ApercuLivre { id: string; /** Largeur et hauteur de chaque page. */ formats: [number, number][]; /** Faux quand toutes les pages sont des images. */ texte: boolean; /** Première page, en JPEG. Absente si elle est vide ou illisible. */ couverture?: ArrayBuffer }

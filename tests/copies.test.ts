@@ -65,6 +65,16 @@ describe('sauvegarde complète', () => {
     expect((await contenu(neuf)).fiches).toEqual(avant.fiches);
   });
 
+  it('reprend une copie qui contient plus de mille fichiers de sorties', async () => {
+    const octets = new Uint8Array([1, 2, 3]).buffer, e = await empreinte(octets), l = Array.from({ length: 1_200 }, () => crypto.randomUUID());
+    await source.fiches.bulkPut(l.map((id) => ({ id, type: 'activite' as const, champs: { sport: 'vtt', jour: '2026-05-01', creeLe: '2026-12-05T10:00:00.000Z' }, supprimeLe: null, modifieLe: '2026-12-05T10:00:00.000Z', versions: {}, rev: 0, purgee: false })));
+    await source.livres.bulkPut(l.map((id) => ({ id, empreinte: e, octets })));
+    const copie = await creerCopie(source, PHRASE), neuf = await appareil();
+    expect(await verifierCopie(neuf, copie, PHRASE)).toMatchObject({ livres: 2, sorties: 1_200 });
+    await reprendreCopie(neuf, copie, PHRASE);
+    expect(await neuf.livres.count()).toBe(1_201);
+  });
+
   it('reprend une vraie copie faite par la version publiée le 23 décembre 2026', async () => {
     const neuf = await appareil(), copie = readFileSync('tests/copie-2026-12-23.json', 'utf8');
     const r = await reprendreCopie(neuf, copie, PHRASE), c = await contenu(neuf);

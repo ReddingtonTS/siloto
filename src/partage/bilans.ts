@@ -6,6 +6,7 @@ import { confirmees, pagesCoran } from './lecture-coran.ts';
 import { auNet } from './remboursements.ts';
 import { aLaMosquee, decaler, jourDe } from './salat.ts';
 import { PRIERES, type Activite, type Bilan, type Echange, type Habitude, type Idee, type Jeune, type Lecture, type Mesure, type Mouvement, type Pointage, type Priere } from './types-fiches.ts';
+import { ordrePesees } from './sport.ts';
 
 export type Periode = Bilan['periode'];
 export const PERIODES = [['jour', 'Jour'], ['semaine', 'Semaine'], ['mois', 'Mois'], ['an', 'Année']] as const;
@@ -34,7 +35,7 @@ export function calculer(t: Toutes, debut: string, fin: string, aujourdhui: stri
   const dedans = <C extends { jour: string }>(l: { id: string; champs: C }[]) => l.filter((x) => x.champs.jour >= debut && x.champs.jour <= fin);
   const jours = Math.max(0, joursEntre(debut, fin < aujourdhui ? fin : aujourdhui) + 1);
   const joursPrieres = dedans(de<Priere>(t, 'priere')), prieres = joursPrieres.flatMap((p) => PRIERES.map((n) => p.champs[n]));
-  const activites = dedans(de<Activite>(t, 'activite')), mouvements = dedans(de<Mouvement>(t, 'mouvement')), mesures = dedans(de<Mesure>(t, 'mesure')).sort((a, b) => a.champs.jour.localeCompare(b.champs.jour));
+  const activites = dedans(de<Activite>(t, 'activite')), mouvements = dedans(de<Mouvement>(t, 'mouvement')), mesures = dedans(de<Mesure>(t, 'mesure')).sort((a, b) => ordrePesees(a.champs, b.champs));
   const argent = (f: (m: Mouvement) => boolean) => { const l = mouvements.filter((m) => f(m.champs)); return l.length ? somme(l.map((m) => m.champs.montantCentimes)) : null; };
   const nettes = dedans(auNet(de<Mouvement>(t, 'mouvement'))).filter((m) => estDepense(m.champs)), depense = nettes.length ? somme(nettes.map((m) => m.champs.montantCentimes)) : null;
   const distances = activites.filter((a) => a.champs.distanceM != null), durees = activites.filter((a) => a.champs.dureeS != null);

@@ -12,8 +12,7 @@ import { Barres } from '../graphiques.tsx';
 import { Entete } from '../decor.tsx';
 import { Icone, type NomIcone } from '../icones.tsx';
 import type { Teinte } from '../modules.ts';
-import { kilos } from './Poids.tsx';
-import { km } from './Sport.tsx';
+import { kilos, km } from './sport/commun.tsx';
 
 const AUCUN = 'Rien de noté';
 const enHeures = (m: number) => `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;

@@ -21,7 +21,7 @@ const fiche = async (page: Page, j: string) => (await lire(page)).filter((f) => 
 
 test('suivi du poids dans Sport : historique, graphique, et rien de perdu', async ({ browser }) => {
   const { contexte, page, problemes } = await commencer(browser), boite = page.getByRole('dialog');
-  const suivi = page.getByRole('region', { name: 'Suivi du poids' }), poids = suivi.getByRole('list', { name: 'Poids notés' }).getByRole('listitem');
+  const suivi = page.getByRole('region', { name: 'Évolution du poids' }), poids = page.getByRole('list', { name: 'Poids notés' }).getByRole('listitem');
   await expect(page.getByRole('main')).toBeVisible();
   await aller(page, 'Sport');
   await expect(suivi).toContainText('Aucun poids noté pour le moment.');
@@ -39,6 +39,7 @@ test('suivi du poids dans Sport : historique, graphique, et rien de perdu', asyn
     await page.goto('./#/corps');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Sport', level: 1 })).toBeVisible();
+    await page.getByRole('region', { name: 'Rubriques de Sport' }).getByRole('link', { name: 'Mon poids' }).click();
     await expect(poids).toHaveCount(2);
     await expect(poids.first()).toContainText('71,3 kg');
     await expect(suivi.getByRole('img', { name: 'Évolution, de 72,4 kg à 71,3 kg' })).toBeVisible();
@@ -46,7 +47,7 @@ test('suivi du poids dans Sport : historique, graphique, et rien de perdu', asyn
   });
 
   await test.step('ajouter, corriger, retirer puis rétablir', async () => {
-    await suivi.getByRole('button', { name: 'Ajouter une mesure' }).click();
+    await page.getByRole('button', { name: 'Ajouter une pesée' }).click();
     await boite.getByLabel('Poids en kg').fill('0');
     await boite.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await expect(boite.getByRole('alert')).toContainText('entre 1 et 500 kg');
@@ -54,12 +55,14 @@ test('suivi du poids dans Sport : historique, graphique, et rien de perdu', asyn
     await boite.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await expect(poids).toHaveCount(3);
     // Le sommeil noté ce jour-là dans l'ancien espace n'est pas touché.
-    expect(await fiche(page, jour(0))).toEqual([{ jour: jour(0), poidsG: 70_800, sommeilMin: 435 }]);
+    expect(await fiche(page, jour(0))).toEqual([AVANT[2]]);
+    // La pesée a sa propre fiche.
+    expect((await lire(page)).filter((f) => f.champs.jour === jour(0) && f.champs.poidsG === 70_800)).toHaveLength(1);
 
-    await suivi.getByRole('button', { name: 'Ajouter une mesure' }).click();
-    await boite.getByLabel('Date').fill(jour(-12));
+    await page.getByRole('button', { name: 'Ajouter une pesée' }).click();
+    await boite.getByLabel('Date de la pesée').fill(jour(-12));
     await expect(boite.getByRole('status')).toContainText('Déjà noté ce jour : 71,3 kg');
-    await boite.getByLabel('Date').fill(jour(-5));
+    await boite.getByLabel('Date de la pesée').fill(jour(-5));
     await expect(boite.getByRole('status')).toHaveCount(0);
     await boite.getByLabel('Poids en kg').fill('71');
     await boite.getByRole('button', { name: 'Enregistrer', exact: true }).click();
@@ -73,7 +76,7 @@ test('suivi du poids dans Sport : historique, graphique, et rien de perdu', asyn
     expect(await fiche(page, jour(-40))).toEqual([{ ...AVANT[0], poidsG: 72_500 }]);
 
     await poids.last().getByRole('button').click();
-    await boite.getByRole('button', { name: 'Retirer ce poids' }).click();
+    await boite.getByRole('button', { name: 'Supprimer cette pesée' }).click();
     await expect(poids).toHaveCount(3);
     await page.getByRole('button', { name: 'Annuler' }).click();
     await expect(poids).toHaveCount(4);
