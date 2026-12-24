@@ -6,6 +6,9 @@ import { AccesCompte } from '../ecrans/AccesCompte.tsx';
 import { Theme } from '../ecrans/Apparence.tsx';
 import { CodesSecours } from '../ecrans/Seuil.tsx';
 import { Entete } from '../decor.tsx';
+import { AVerifier } from '../compte/AVerifier.tsx';
+import { EtatSynchro } from '../ecrans/Notifications.tsx';
+import { lancerSynchro, useEnAttente } from '../etat.ts';
 import { PROTEGEE } from '../mode.ts';
 import { donnerCle } from '../verrou/chiffrement.ts';
 import { allerConnexion } from '../verrou/session.ts';
@@ -35,7 +38,7 @@ function Protection({ surCodes }: { surCodes: (codes: string[]) => void }) {
       </div></section>
       <AccesCompte surCodes={surCodes} />
       <section className="section"><h2>Connexion de cet appareil</h2><div className="carte">
-        <p>Se déconnecter ferme l'accès en ligne. Vos données restent ici, chiffrées. Le mot de passe sera redemandé.</p>
+        <p>Se déconnecter ferme l'accès en ligne. Vos données restent dans votre compte et, chiffrées, sur cet appareil. Le mot de passe sera redemandé.</p>
         {erreur && <p role="alert" className="alerte">{erreur}</p>}
         <div className="actions"><button type="button" className="bouton" onClick={() => void envoyer('/deconnexion').then(allerConnexion, (e) => setErreur(messageErreur(e)))}>Se déconnecter</button></div>
       </div></section>
@@ -44,12 +47,14 @@ function Protection({ surCodes }: { surCodes: (codes: string[]) => void }) {
 }
 
 export function ReglagesSansCompte({ efface }: { efface: () => void }) {
-  const [confirmer, setConfirmer] = useState(false);
+  const [confirmer, setConfirmer] = useState(false), attente = useEnAttente();
   const [codes, setCodes] = useState<string[] | null>(null);
   if (codes) return <main className="page"><CodesSecours codes={codes} suite={() => setCodes(null)} /></main>;
   return (
     <main className="page reglages">
-      <Entete teinte="siloto" icone="reglages" titre="Réglages" mot="Tout reste sur cet appareil" />
+      <Entete teinte="siloto" icone="reglages" titre="Réglages" mot={PROTEGEE ? 'Les mêmes données sur tous vos appareils' : 'Tout reste sur cet appareil'} />
+      {PROTEGEE && <AVerifier />}
+      {PROTEGEE && <section className="section"><h2>Synchronisation</h2><div className="carte"><div className="ligne"><EtatSynchro /><button type="button" className="bouton" onClick={() => void lancerSynchro()}>Actualiser</button></div></div></section>}
       <section className="section"><h2>Apparence</h2><Theme /></section>
       <div className="colonnes moities">
       <section className="section"><h2>Faire une copie</h2><FaireCopie /></section>
@@ -70,9 +75,10 @@ export function ReglagesSansCompte({ efface }: { efface: () => void }) {
       <AnciennesRubriques />
       <section className="section"><h2>Confidentialité</h2><div className="carte creuse">
         {PROTEGEE
-          ? <p>Vos données restent dans le navigateur de cet appareil, chiffrées. Le serveur ne reçoit jamais votre mot de passe. Il ne connaît ni votre prénom ni vos fiches. Il garde une empreinte pour reconnaître votre mot de passe, vos clés d'accès, le type de vos appareils et la date de vos connexions, le temps nécessaire pour vous reconnaître. Effacer les données du navigateur efface aussi Siloto.</p>
+          ? <><p>Vos données sont chiffrées sur vos appareils avant d'être envoyées à votre compte en ligne. Le serveur ne reçoit jamais votre mot de passe et ne peut lire ni votre prénom, ni vos fiches, ni vos livres. Il voit seulement le nombre d'éléments, leur taille et le moment des envois.</p>
+            <p>Pour vous reconnaître, il garde une empreinte de votre mot de passe, vos clés d'accès, le type de vos appareils et la date de vos connexions.</p></>
           : <p>Vos données restent dans le navigateur de cet appareil. Une personne qui déverrouille l'appareil peut les lire, sauf le contenu des documents conservés, qui reste chiffré. Effacer les données du navigateur efface aussi Siloto.</p>}
-        {confirmer && <p className="alerte">Tout sera effacé de cet appareil, définitivement. Seule une copie permettra de retrouver vos données.</p>}
+        {confirmer && <p className="alerte">{PROTEGEE ? (attente ? `Attention : ${attente > 1 ? `${attente} saisies ne sont pas encore parties` : "une saisie n'est pas encore partie"} vers votre compte et seront perdues.` : 'Tout sera effacé de cet appareil. Vos données restent dans votre compte et sur vos autres appareils.') : 'Tout sera effacé de cet appareil, définitivement. Seule une copie permettra de retrouver vos données.'}</p>}
         <div className="actions">
           <button type="button" className="bouton" onClick={() => (confirmer ? void viderAppareil(local, true).then(() => { verrouiller(); donnerCle(null); location.hash = '#/'; efface(); }) : setConfirmer(true))}>{confirmer ? 'Confirmer et tout effacer' : 'Effacer Siloto de cet appareil'}</button>
           {confirmer && <button type="button" className="bouton" onClick={() => setConfirmer(false)}>Annuler</button>}

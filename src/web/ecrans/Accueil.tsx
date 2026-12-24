@@ -5,6 +5,7 @@ import { PRIERES, type Priere } from '../../partage/types-fiches.ts';
 import { useMaintenant } from '../composants.tsx';
 import { ArcJour, Logo, momentDe, Paysage } from '../decor.tsx';
 import { SANS_COMPTE, useToutes } from '../etat.ts';
+import { PROTEGEE } from '../mode.ts';
 import { Icone } from '../icones.tsx';
 import { EtatAppareil } from '../sans-compte/Copie.tsx';
 import { EtatSynchro, Notifications } from './Notifications.tsx';
@@ -46,7 +47,7 @@ export function Accueil({ nom }: { nom: string }) {
       )}
 
       {t && <Programme t={t} jour={aujourdhui} />}
-      {SANS_COMPTE ? <EtatAppareil /> : <EtatSynchro />}
+      {SANS_COMPTE && !PROTEGEE ? <EtatAppareil /> : <EtatSynchro />}
     </main>
   );
 }

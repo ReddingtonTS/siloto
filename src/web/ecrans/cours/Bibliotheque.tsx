@@ -9,6 +9,7 @@ import { useQuestions } from '../revisions/donnees.ts';
 import { ErreurOuvrage, importer, importerInventaire, useCles, useInventaire, useOuvrage, useReprise, type OuvragePret } from './ouvrages.ts';
 import { Parcours } from './Parcours.tsx';
 import { adresseVue, useHauteur, useVue } from './vues.ts';
+import { PROTEGEE } from '../../mode.ts';
 
 export function Bibliotheque() {
   const cles = useCles();
@@ -19,7 +20,7 @@ export function Bibliotheque() {
       <div><h2>Ajouter votre livre de cours</h2>
         <p>Choisissez le PDF d'origine de vos cours de sciences islamiques, en 29 séances et 80 pages. Siloto vérifie qu'il est identique à l'original, puis prépare son sommaire, ses thèmes et sa recherche.</p>
         <Importer />
-        <p className="discret">Le livre reste sur cet appareil et n'est envoyé nulle part. Il fait partie de vos copies de sauvegarde.</p></div>
+        <p className="discret">{PROTEGEE ? 'Le livre rejoint vos autres appareils, chiffré avant de partir.' : "Le livre reste sur cet appareil et n'est envoyé nulle part."} Il fait partie de vos copies de sauvegarde.</p></div>
     </div></section>
   );
 }

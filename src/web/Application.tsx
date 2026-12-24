@@ -1,3 +1,4 @@
+import { liveQuery } from 'dexie';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ErreurReseau, lire } from './api.ts';
 import { lireMeta, local } from './base-locale.ts';
@@ -17,7 +18,8 @@ import { Salat } from './ecrans/Salat.tsx';
 import { Sport } from './ecrans/Sport.tsx';
 import { RappelsJeune } from './rappels-jeune.tsx';
 import { Seuil } from './ecrans/Seuil.tsx';
-import { SANS_COMPTE, useSynchroAutomatique } from './etat.ts';
+import { lancerSynchro, SANS_COMPTE, useSynchroAutomatique } from './etat.ts';
+import { lireCleCompte } from './compte/trousseau.ts';
 import { Bienvenue } from './sans-compte/Bienvenue.tsx';
 import { ReglagesSansCompte } from './sans-compte/ReglagesSansCompte.tsx';
 import { Logo, Motif } from './decor.tsx';
@@ -39,7 +41,10 @@ const LecteurCours = lazy(() => import('./ecrans/cours/LecteurCours.tsx'));
 
 const LecteurLivre = lazy(() => import('./ecrans/bibliotheque/LecteurLivre.tsx'));
 
-type Phase = 'chargement' | 'indisponible' | 'installation' | 'connexion' | 'proteger' | 'verrouille' | 'choisir' | 'ouvert';
+/** Le prénom arrive parmi les premiers : inutile d'attendre les livres pour ouvrir Siloto. */
+const prenomRecu = () => new Promise<void>((fini) => { const s = liveQuery(() => lireMeta<string>(local, 'nom')).subscribe((n) => { if (n !== undefined) { fini(); setTimeout(() => s.unsubscribe()); } }); });
+
+type Phase = 'chargement' | 'reception' | 'indisponible' | 'installation' | 'connexion' | 'proteger' | 'verrouille' | 'choisir' | 'ouvert';
 
 export function Application() {
   const [phase, setPhase] = useState<Phase>('chargement');
@@ -50,6 +55,14 @@ export function Application() {
   /** Un compte d'avant le mot de passe en choisit un, une fois ses données ouvertes. */
   const aChoisir = useRef(false);
 
+  /** L'appareil n'a pas la clé actuelle du compte : le mot de passe la rend. Faux sans réseau, où rien ne peut être vérifié. */
+  const demanderMotDePasse = useCallback(async () => {
+    const { motDePasse } = await verifierSession();
+    if (motDePasse === undefined) return false;
+    setCompte((c) => ({ ...c, motDePasse }));
+    setPhase(motDePasse ? 'proteger' : 'choisir');
+    return true;
+  }, []);
   const verifier = useCallback(async () => {
     if (PROTEGEE && !estOuvert()) {
       // La connexion reste vérifiée à chaque rafraîchissement : seul le mot de passe n'est pas redemandé, ni après une fermeture si l'appareil s'en souvient.
@@ -61,8 +74,15 @@ export function Application() {
       if (autre || !((await rouvrir(local, cle)) || (await rouvrir(local, await cleDeConfiance(local))))) return setPhase((await aUnVerrou(local)) ? 'verrouille' : 'proteger');
     }
     if (aChoisir.current) return setPhase('choisir');
+    if (PROTEGEE && !(await lireCleCompte(local)) && (await demanderMotDePasse())) return;
     if (SANS_COMPTE) {
-      const prenom = await lireMeta<string>(local, 'nom');
+      let prenom = await lireMeta<string>(local, 'nom');
+      if (PROTEGEE && prenom === undefined) {
+        // Un nouvel appareil reçoit d'abord les données du compte, prénom compris.
+        setPhase('reception');
+        await Promise.race([lancerSynchro(), prenomRecu()]);
+        prenom = await lireMeta<string>(local, 'nom');
+      }
       setNom(prenom ?? '');
       return setPhase(prenom === undefined ? 'installation' : 'ouvert');
     }
@@ -81,7 +101,7 @@ export function Application() {
         setPhase('ouvert');
       } else setPhase('indisponible');
     }
-  }, []);
+  }, [demanderMotDePasse]);
   useEffect(() => void verifier(), [verifier]);
   useEffect(() => {
     if (!PROTEGEE || phase !== 'ouvert') return;
@@ -93,10 +113,12 @@ export function Application() {
   }, [phase]);
   // Dès que la clé existe, écran de bienvenue compris.
   useEffect(() => (PROTEGEE ? confierAuDepart() : undefined), []);
-  const deconnecte = useCallback(() => setPhase('connexion'), []);
+  const deconnecte = useCallback(() => (PROTEGEE ? void allerConnexion() : setPhase('connexion')), []);
+  const relier = useCallback(() => void demanderMotDePasse(), [demanderMotDePasse]);
 
   if (phase === 'chargement') return null;
-  if (phase === 'ouvert') return <><RappelsJeune /><Ouverte nom={nom} deconnecte={deconnecte} efface={() => void verifier()} /></>;
+  if (phase === 'reception') return <main className="page"><p className="carte" role="status">Vos données arrivent.</p></main>;
+  if (phase === 'ouvert') return <><RappelsJeune /><Ouverte nom={nom} deconnecte={deconnecte} relier={relier} efface={() => void verifier()} /></>;
   const deverrouille = () => { if (phase !== 'verrouille') aChoisir.current = false; void (compte.id ? lierCompte(local, compte.id) : Promise.resolve()).then(verifier); };
   if (phase === 'verrouille') return <Verrou autre={compte.autre} suite={deverrouille} />;
   if (phase === 'proteger') return <Proteger existe={compte.motDePasse === true} suite={deverrouille} />;
@@ -143,8 +165,8 @@ function Navigation({ page, adresse }: { page: string; adresse: string }) {
   );
 }
 
-function Ouverte({ nom, deconnecte, efface }: { nom: string; deconnecte: () => void; efface: () => void }) {
-  useSynchroAutomatique(deconnecte);
+function Ouverte({ nom, deconnecte, relier, efface }: { nom: string; deconnecte: () => void; relier: () => void; efface: () => void }) {
+  useSynchroAutomatique(deconnecte, relier);
   const adresse = useSyncExternalStore(surAdresse, () => adresseActuelle(location.hash.replace(/^#\/?/, ''))), [page = '', detail] = adresse.split('/'), seance = sourateOuverte(adresse), livre = SANS_COMPTE ? livreOuvert(adresse) : null, revision = SANS_COMPTE ? revisionOuverte(adresse) : null, ouvrage = SANS_COMPTE ? ouvrageOuvert(adresse) : null;
   useEffect(() => {
     // Accolades nécessaires : scrollTo renvoie une promesse dans les navigateurs récents.

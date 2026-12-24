@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getPlatformProxy } from 'wrangler';
 import { entretenir, ESSAIS_MAX, reseau, type BaseAcces, type Porte } from '../src/api/porte/acces.ts';
 import { creerPorte, estPublic } from '../src/api/porte/application.ts';
-import { empreinte, normaliserCode, nouveauCodeSecours } from '../src/api/crypto.ts';
+import { aleatoire, empreinte, normaliserCode, nouveauCodeSecours } from '../src/api/crypto.ts';
 import { cleLogicielle, type Triche } from './cle-logicielle.ts';
 import { ORIGINE } from './outils.ts';
 
@@ -19,7 +19,7 @@ beforeAll(async () => {
 });
 afterAll(() => hebergeur.dispose());
 beforeEach(async () => {
-  await base.batch(['motsdepasse', 'cles', 'codes', 'sessions', 'invitations', 'comptes', 'defis', 'tentatives', 'journal'].map((t) => base.prepare(`DELETE FROM ${t}`)));
+  await base.batch(['morceaux', 'objets', 'trousseaux', 'motsdepasse', 'cles', 'codes', 'sessions', 'invitations', 'comptes', 'defis', 'tentatives', 'journal'].map((t) => base.prepare(`DELETE FROM ${t}`)));
   await base.prepare("INSERT INTO comptes VALUES (1, 'AAAA', 0)").run();
   heure = Date.parse('2026-12-24T08:00:00Z');
   remis = [];
@@ -31,6 +31,8 @@ const lire = (chemin: string, entetes: Record<string, string> = {}) => app.reque
 const poster = (chemin: string, corps: unknown = {}, entetes: Record<string, string> = {}) => app.request(`${ORIGINE}/api${chemin}`, { method: 'POST', headers: { origin: ORIGINE, 'content-type': 'application/json', ...entetes }, body: JSON.stringify(corps) });
 const code = async (r: Response) => ((await r.json()) as { code: string }).code;
 const biscuit = (r: Response, nom: string) => r.headers.getSetCookie().find((x) => x.startsWith(`${nom}=`))?.split(';')[0];
+/** Des codes comme l'appareil les envoie : une preuve et une enveloppe, jamais le code. */
+const dixCodes = () => ({ codes: Array.from({ length: 10 }, () => ({ preuve: aleatoire(32), enveloppe: 'AAAA' })) });
 const second = () => base.prepare("INSERT INTO comptes VALUES (2, 'BBBB', 0)").run();
 const uneCle = (id: string, compte = 1) => base.prepare("INSERT INTO cles VALUES (?, ?, 'x', 0, '[]', ?, 0, NULL)").bind(id, compte, `Clé ${id}`).run();
 async function ouvrir(appareil = 'Essai', compte = 1) {
@@ -72,10 +74,13 @@ describe('porte', () => {
     expect((await lire('/', { cookie })).status).toBe(401);
   });
 
-  it('n’a aucune adresse pour recevoir ou rendre des données', async () => {
-    const { cookie } = await ouvrir();
-    for (const c of ['/synchro', '/export']) expect((await poster(c, {}, { cookie })).status, c).toBe(404);
-    expect((await app.request(`${ORIGINE}/`, { method: 'POST', headers: { cookie } })).status).toBe(404);
+  it('ne reçoit de données que chiffrées, et seulement d’un appareil connecté', async () => {
+    const { cookie } = await ouvrir(), trousseau = '7d0f7a34-6a0c-4c50-9d3c-0d6f1d1f0a01', envoi = (contenu: unknown) => ({ trousseau, curseur: 0, envois: [{ cle: 'A'.repeat(22), precedente: 0, contenu }] });
+    for (const x of ['{"nom":"Salon"}', 'du texte lisible', { nom: 'Salon' }]) expect(await code(await poster('/synchro', envoi(x), { cookie })), JSON.stringify(x)).toBe('demande_invalide');
+    for (const c of ['/synchro', '/trousseau', '/morceaux', '/morceaux/retirer']) expect((await poster(c)).status, c).toBe(401);
+    for (const c of ['/api/trousseau', '/api/morceaux/AAAAAAAAAAAAAAAAAAAAAA']) expect((await lire(c)).status, c).toBe(401);
+    expect((await poster('/export', {}, { cookie })).status).toBe(404);
+    expect((await app.request(`${ORIGINE}/`, { method: 'POST', headers: { origin: ORIGINE, cookie } })).status).toBe(404);
   });
 });
 
@@ -207,7 +212,7 @@ describe('deux personnes au maximum', () => {
     expect([JSON.stringify(sa.journal).includes('"B"'), JSON.stringify(sb.journal).includes('"A"'), sb.second]).toEqual([false, false, undefined]);
     expect((await poster('/cles/supprimer', { id: 'a1' }, { cookie: b.cookie })).status).toBe(404);
     expect((await poster('/appareils/deconnecter', { id: sa.appareils[0]!.id }, { cookie: b.cookie })).status).toBe(404);
-    await poster('/codes', {}, { cookie: b.cookie });
+    await poster('/codes', dixCodes(), { cookie: b.cookie });
     expect((await base.prepare('SELECT count(*) AS n FROM codes WHERE compte = 1').first<{ n: number }>())!.n).toBe(1);
     for (const c of ['/second/inviter', '/second/annuler', '/second/retirer']) expect(await code(await poster(c, {}, { cookie: b.cookie })), c).toBe('reserve');
   });
@@ -301,7 +306,7 @@ describe('clé d’accès : la preuve est vérifiée en ligne', () => {
     expect(await code((await prouver(deux.k, {}, un.cookie)).r)).toBe('autre_compte');
     expect(await code(await poster('/codes', {}, { cookie: un.cookie }))).toBe('preuve_requise');
     expect((await prouver(un.k, {}, un.cookie)).r.status).toBe(200);
-    expect((await poster('/codes', {}, { cookie: un.cookie })).status).toBe(200);
+    expect((await poster('/codes', dixCodes(), { cookie: un.cookie })).status).toBe(200);
     const compte = async (cookie: string) => ((await (await lire('/api/etat', { cookie })).json()) as { compte: string }).compte, sien = await compte(deux.cookie);
     expect(sien).not.toBe(await compte(un.cookie));
     expect(await compte(biscuit((await prouver(deux.k)).r, '__Host-siloto')!)).toBe(sien);
@@ -315,7 +320,7 @@ describe('clé d’accès : la preuve est vérifiée en ligne', () => {
     expect(await code(await creer('mauvais', A))).toBe('code_invalide');
     expect(await code(await creer('installation-de-test', 'un mot de passe en clair'))).toBe('demande_invalide');
     const r = await creer('installation-de-test', A), cookie = biscuit(r, '__Host-siloto')!;
-    expect(((await r.json()) as { codes: string[] }).codes).toHaveLength(10);
+    expect(r.status).toBe(200);
     expect(await code(await creer('installation-de-test', B))).toBe('code_invalide');
     expect(JSON.stringify((await base.prepare('SELECT * FROM motsdepasse').all()).results)).not.toContain(A);
     expect(await code(await entrer(B))).toBe('mot_de_passe_invalide');
@@ -362,7 +367,8 @@ describe('clé d’accès : la preuve est vérifiée en ligne', () => {
     const { results } = await base.prepare("SELECT m.name AS t, group_concat(c.name) AS c FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND m.name NOT LIKE '\\_%' ESCAPE '\\' AND m.name NOT LIKE 'sqlite%' GROUP BY m.name ORDER BY m.name").all<{ t: string; c: string }>();
     // Toute colonne ajoutée fait échouer cet essai : elle doit être justifiée ici et dans docs/securite.md.
     expect(Object.fromEntries(results.map((x) => [x.t, x.c]))).toEqual({
-      cles: 'id,compte,clePublique,compteur,transports,nom,creeLe,utiliseeLe', codes: 'empreinte,compte,utiliseLe', comptes: 'id,identifiant,creeLe', defis: 'empreinte,expireLe',
+      morceaux: 'compte,cle,taille,contenu', objets: 'compte,cle,rev,precedente,contenu', trousseaux: 'compte,id,enveloppe,modifieLe,rev',
+      cles: 'id,compte,clePublique,compteur,transports,nom,creeLe,utiliseeLe', codes: 'empreinte,compte,utiliseLe,enveloppe', comptes: 'id,identifiant,creeLe', defis: 'empreinte,expireLe',
       invitations: 'id,empreinte,expireLe', journal: 'id,compte,action,detail,le', motsdepasse: 'compte,empreinte,modifieLe', sel: 'id,valeur', sessions: 'id,compte,cle,empreinte,appareil,creeLe,vueLe,prouveeLe,expireLe', tentatives: 'provenance,nombre,finLe',
     });
   });

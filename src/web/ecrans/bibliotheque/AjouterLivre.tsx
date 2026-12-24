@@ -5,6 +5,7 @@ import { Boite, ErreurSaisie, useEnvoi } from '../../composants.tsx';
 import { lireChamp, Saisie, type Champ } from '../../formulaire.tsx';
 import { Couverture } from './Couverture.tsx';
 import { ajouter, analyser, messageLivre, type LivreLu } from './livres.ts';
+import { PROTEGEE } from '../../mode.ts';
 
 const ESSENTIELS: Champ[] = [
   { cle: 'titre', nom: 'Titre', genre: 'texte', requis: true }, { cle: 'auteur', nom: 'Auteur', genre: 'texte', requis: true },
@@ -40,7 +41,7 @@ export function AjouterLivre({ fermer, fini }: { fermer: () => void; fini: (mess
         <label>{lu ? 'Choisir un autre PDF' : 'Fichier PDF'}<input type="file" accept="application/pdf,.pdf" disabled={etat !== 'repos'} onChange={(e) => { void choisir(e.target.files?.[0]); e.target.value = ''; }} /></label>
         {etat === 'lecture' && <p role="status">Vérification du PDF…</p>}
         {refus && <p role="alert" className="alerte">{refus}</p>}
-        {!lu && <p className="discret">Le PDF reste sur cet appareil, sans aucune modification, et n'est envoyé nulle part. Ajoutez seulement des ouvrages que vous avez le droit de conserver.</p>}
+        {!lu && <p className="discret">{PROTEGEE ? 'Le PDF est gardé sans aucune modification. Il rejoint vos autres appareils, chiffré avant de partir.' : "Le PDF reste sur cet appareil, sans aucune modification, et n'est envoyé nulle part."} Ajoutez seulement des ouvrages que vous avez le droit de conserver.</p>}
         {lu && <>
           <div className="apercu-biblio"><Couverture image={lu.apercu.couverture} />
             <div><strong>{lu.nomFichier}</strong><p>{pluriel(lu.apercu.formats.length, 'page', 'pages')}, {taille(lu.octets.byteLength)}</p>

@@ -3,6 +3,7 @@ import { pluriel } from '../../../partage/bilans.ts';
 import { estExtraite, questionsDeDefinition, schemaCarnet, verifierCarnet, type Question } from '../../../partage/revisions.ts';
 import type { ModeRevision, QuestionDeCote, ReponseRevision, Resultat, SessionRevision } from '../../../partage/types-fiches.ts';
 import { local } from '../../base-locale.ts';
+import { marquer } from '../../compte/suivi.ts';
 import { visibles, type F } from '../../composants.tsx';
 import { saisir, useFiches } from '../../etat.ts';
 import { ErreurOuvrage, reglesDe, useCles, useOuvrage, type OuvragePret } from '../cours/ouvrages.ts';
@@ -55,6 +56,7 @@ export async function importerCarnet(fichier: File, ouvrage: OuvragePret): Promi
   const { questions, refusees } = verifierCarnet(ouvrage.index, c.data);
   if (refusees.length) throw new ErreurOuvrage(`${pluriel(refusees.length, 'question cite', 'questions citent')} un passage introuvable dans votre livre. Rien n'a été enregistré.`);
   await local.ouvrages.update(ouvrage.cle, { carnet: { ...c.data, ajouteLe: new Date().toISOString() } });
+  await marquer(local, [`carnet:${ouvrage.cle}`]);
   return questions.length;
 }
 

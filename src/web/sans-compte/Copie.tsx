@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { TypeFiche } from '../../partage/types-fiches.ts';
 import { lireMeta, local } from '../base-locale.ts';
 import { Icone } from '../icones.tsx';
+import { PROTEGEE } from '../mode.ts';
 import { choisirTheme, themeActuel } from '../theme.ts';
 import { creerCopie, ErreurCopie, remettre, reprendreCopie, verifierCopie } from './sauvegarde.ts';
 
@@ -32,7 +33,7 @@ export function InviteCopie() {
   return (
     <section className="carte">
       <h3>Garder une copie</h3>
-      <p>Vos données sont seulement sur cet appareil. Une copie dans un fichier vous protège en cas de perte ou de panne.</p>
+      <p>{PROTEGEE ? "Vos appareils partagent les mêmes données, mais une erreur s'y partage aussi. Une copie dans un fichier vous en protège." : 'Vos données sont seulement sur cet appareil. Une copie dans un fichier vous protège en cas de perte ou de panne.'}</p>
       <div><a className="bouton" href="#/reglages">Faire une copie</a></div>
     </section>
   );

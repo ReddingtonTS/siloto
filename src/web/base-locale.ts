@@ -46,7 +46,11 @@ export interface LivreLocal { id: string; /** SHA-256 des octets. */ empreinte: 
 /** Ce qui se tire du PDF pour l'afficher sans l'ouvrir. Refait à partir du livre s'il manque : il n'est donc pas dans les copies. */
 export interface ApercuLivre { id: string; /** Largeur et hauteur de chaque page. */ formats: [number, number][]; /** Faux quand toutes les pages sont des images. */ texte: boolean; /** Première page, en JPEG. Absente si elle est vide ou illisible. */ couverture?: ArrayBuffer }
 
+/** Version protégée : où en est chaque élément par rapport au compte en ligne (`compte/`). */
+export interface Suivi { id: string; /** 1 : à envoyer. 2 : un livre ou un document à recevoir. */ sale: 0 | 1 | 2; /** Change à chaque saisie : un envoi parti avant n'efface pas une saisie faite pendant. */ marque: number; /** Dernière version connue en ligne, 0 si aucune. */ rev: number; /** Son contenu, pour savoir qui a changé quoi. */ base?: unknown; /** Dernier contenu envoyé sans réponse reçue : s'il revient, c'est le nôtre. */ parti?: unknown }
+
 export class BaseLocale extends Dexie {
+  synchro?: EntityTable<Suivi, 'id'>;
   fiches!: EntityTable<FicheLocale, 'id'>;
   file!: EntityTable<OperationLocale, 'ordre'>;
   conflits!: EntityTable<Conflit, 'id'>;
@@ -62,7 +66,10 @@ export class BaseLocale extends Dexie {
     this.version(2).stores({ fichiers: 'id' });
     this.version(3).stores({ ouvrages: 'cle' });
     this.version(4).stores({ livres: 'id', apercus: 'id' });
-    if (protegee) this.use(chiffrement);
+    if (protegee) {
+      this.version(5).stores({ synchro: 'id, sale' });
+      this.use(chiffrement);
+    }
   }
 }
 
@@ -103,8 +110,10 @@ export async function enregistrer(b: BaseLocale, type: TypeFiche, ficheId: strin
 
 /** Retire les données lisibles de l'appareil. Les saisies non envoyées ne partent que sur demande. */
 export async function viderAppareil(b: BaseLocale, avecSaisies: boolean) {
-  await b.transaction('rw', [b.fiches, b.file, b.conflits, b.meta, b.fichiers, b.ouvrages, b.livres, b.apercus], async () => {
+  await b.transaction('rw', [b.fiches, b.file, b.conflits, b.meta, b.fichiers, b.ouvrages, b.livres, b.apercus, ...(b.synchro ? [b.synchro] : [])], async () => {
     // L'époque reste tant qu'il y a des saisies : elle dira si le serveur a été restauré entre-temps.
+    // Vider l'appareil n'efface rien ailleurs : son suivi part avec le reste.
+    await b.synchro?.clear();
     await Promise.all([b.fiches.clear(), b.fichiers.clear(), b.ouvrages.clear(), b.livres.clear(), b.apercus.clear(), avecSaisies ? b.meta.clear() : b.meta.where('cle').notEqual('epoque').delete()]);
     if (avecSaisies) await Promise.all([b.file.clear(), b.conflits.clear()]);
   });

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { dansAndroid } from '../android.ts';
 import { Boite } from '../composants.tsx';
-import { entrer } from '../connexion/motdepasse.ts';
+import { local } from '../base-locale.ts';
+import { entrer, renouvelerCodes } from '../connexion/motdepasse.ts';
+import { PROTEGEE } from '../mode.ts';
 import { ajouterCle, avecPreuve, confirmerAvec, envoyer, lire, messageErreur } from '../api.ts';
 
 interface Securite {
@@ -10,6 +11,8 @@ interface Securite {
   /** Absent dans la version avec comptes. */
   motDePasse?: boolean;
   codesRestants: number;
+  /** Codes qui rendent aussi les données. Les autres datent d'avant le compte partagé. */
+  codesComplets?: number;
   /** Pour le compte principal de la version protégée. */
   second?: { compte: { creeLe: string } | null; invitationJusquA: string | null };
   journal: { id: string; action: string; detail: string | null; le: string }[];
@@ -32,8 +35,8 @@ function SecondCompte({ s, agir, confirmer, apresConfirmation }: { s: NonNullabl
       {compte ? <>
         <div className="ligne"><div><strong>Compte ouvert</strong><p className="discret">{`Depuis le ${quand(compte.creeLe)}`}</p></div>
           <button type="button" className="bouton" onClick={apresConfirmation('second', () => agir(() => avecPreuve(() => envoyer('/second/retirer')), 'Second compte retiré.'))}>{confirmer === 'second' ? 'Confirmer le retrait' : "Retirer l'accès"}</button></div>
-        {confirmer === 'second' && <p className="alerte">Cette personne ne pourra plus se connecter. Demandez-lui de faire une copie avant.</p>}
-        <p className="discret">Siloto est complet : aucun autre compte ne peut être créé. Chaque compte ne voit que ses propres données, sur ses propres appareils.</p>
+        {confirmer === 'second' && <p className="alerte">Cette personne ne pourra plus se connecter. Ses données en ligne seront effacées. Demandez-lui de faire une copie avant.</p>}
+        <p className="discret">Siloto est complet : aucun autre compte ne peut être créé. Chaque compte ne voit que ses propres données.</p>
       </> : <>
         <p>Vous pouvez inviter une seule autre personne. Elle aura son propre accès et ne verra pas vos données.</p>
         {code && invitationJusquA && <><p>Transmettez-lui ce code, valable une fois. Il ne sera plus affiché.</p><p className="codes"><strong data-invitation>{code}</strong></p></>}
@@ -88,17 +91,18 @@ export function AccesCompte({ surCodes, children }: { surCodes: (codes: string[]
       {demande && <Confirmation fini={demande.fini} />}
       {message && <p role="alert" className="alerte">{message}</p>}
       {s && <>
-        {(s.cles.length > 0 || !dansAndroid()) && <section className="section"><h2>Clés d'accès</h2><div className="carte">
-          {s.motDePasse && <p>Facultatif : une clé d'accès ouvre aussi votre compte sur un nouvel appareil, sans remplacer le mot de passe.</p>}
+        {(s.cles.length > 0 || !PROTEGEE) && <section className="section"><h2>Clés d'accès</h2><div className="carte">
+          {PROTEGEE && <p>Votre mot de passe suffit désormais sur tous vos appareils. Ces clés ne servent plus et peuvent être supprimées.</p>}
           {s.cles.map((k) => <div className="ligne" key={k.id}><div><strong>{k.nom}</strong><p className="discret">{k.utiliseeLe ? `Utilisée le ${quand(k.utiliseeLe)}` : `Ajoutée le ${quand(k.creeLe)}`}</p></div>
             {(s.cles.length > 1 || s.motDePasse) && <button type="button" className="bouton" onClick={apresConfirmation(k.id, () => agir(() => avecPreuve(() => envoyer('/cles/supprimer', { id: k.id })), "Clé d'accès supprimée."))}>{confirmer === k.id ? 'Confirmer' : 'Supprimer'}</button>}</div>)}
           {s.cles.length === 1 && !s.motDePasse && <p className="discret">Ajoutez une clé sur un deuxième appareil pour ne pas dépendre d'un seul.</p>}
-          {!dansAndroid() && <button type="button" className={s.motDePasse ? 'bouton' : 'bouton principal'} onClick={() => agir(ajouterCle, "Clé d'accès ajoutée.")}>Ajouter une clé d'accès</button>}
+          {!PROTEGEE && <button type="button" className="bouton principal" onClick={() => agir(ajouterCle, "Clé d'accès ajoutée.")}>Ajouter une clé d'accès</button>}
         </div></section>}
         <section className="section"><h2>Codes de secours</h2><div className="carte">
           <p>{s.codesRestants > 1 ? `${s.codesRestants} codes encore utilisables` : s.codesRestants === 1 ? 'Un seul code encore utilisable' : 'Aucun code utilisable'}</p>
+          {s.codesComplets !== undefined && s.codesComplets < s.codesRestants && <p className="alerte">Ces codes datent d'avant le compte partagé : ils ouvrent votre compte, mais pas vos données en ligne. Renouvelez-les pour pouvoir tout retrouver si vous oubliez votre mot de passe.</p>}
           {confirmer === 'codes' && <p className="alerte">Les anciens codes ne fonctionneront plus.</p>}
-          <button type="button" className="bouton" onClick={apresConfirmation('codes', () => agir(async () => surCodes((await avecPreuve(() => envoyer<{ codes: string[] }>('/codes'))).codes)))}>{confirmer === 'codes' ? 'Confirmer le renouvellement' : 'Renouveler les codes'}</button>
+          <button type="button" className="bouton" onClick={apresConfirmation('codes', () => agir(async () => surCodes(await avecPreuve(() => (PROTEGEE ? renouvelerCodes(local) : envoyer<{ codes: string[] }>('/codes').then((r) => r.codes))))))}>{confirmer === 'codes' ? 'Confirmer le renouvellement' : 'Renouveler les codes'}</button>
         </div></section>
         <section className="section"><h2>Appareils connectés</h2><div className="carte">
           {s.appareils.map((a) => <div className="ligne" key={a.id}><div><strong>{a.appareil}</strong><p className="discret">{a.actuel ? 'Cet appareil' : `Vu le ${quand(a.vueLe)}`}</p></div>

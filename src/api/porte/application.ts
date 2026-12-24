@@ -7,6 +7,7 @@ import { lireSigne, signer } from '../crypto.ts';
 import { ErreurApi } from '../erreurs.ts';
 import { optionsConnexion } from '../modules/webauthn.ts';
 import * as acces from './acces.ts';
+import * as coffre from './coffre.ts';
 
 /** Les fichiers de l'application, tels que l'hébergeur les range. */
 export type Fichiers = (r: Request) => Promise<Response>;
@@ -23,6 +24,13 @@ export const estPublic = (chemin: string) => /^\/connexion\/(assets\/[\w-]+(\.[\
 const nom = z.string().trim().min(1).max(80);
 /** 32 octets tirés du mot de passe par l'appareil. Un mot de passe envoyé tel quel serait refusé. */
 const preuve = z.string().regex(/^[\w-]{43}$/);
+/** Un texte chiffré par l'appareil : la porte n'en vérifie que la forme. */
+const chiffre = (max: number) => z.string().regex(/^[A-Za-z0-9+/=]+$/).max(max);
+const trousseau = z.strictObject({ id: z.uuid(), enveloppe: chiffre(2_000) });
+const cleOpaque = z.string().regex(/^[\w-]{22}$/), rev = z.number().int().min(0);
+const echange = z.strictObject({ trousseau: z.uuid(), curseur: rev, envois: z.array(z.strictObject({ cle: cleOpaque, precedente: rev, contenu: chiffre(1_000_000) })).max(coffre.OBJETS_PAR_ECHANGE) });
+/** Les données chiffrées sont bien plus lourdes que les demandes de connexion. */
+const LOURDS = /^\/api\/(synchro|morceaux)$/;
 const reponse = z.looseObject({ id: z.string().max(2000), response: z.looseObject({}) });
 
 async function lire<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {
@@ -31,7 +39,7 @@ async function lire<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer
   return r.data;
 }
 
-/** La porte de Siloto : elle reconnaît la personne, puis remet les fichiers de l'application. Elle ne reçoit jamais de fiche. */
+/** La porte de Siloto : elle reconnaît la personne, remet les fichiers de l'application et garde ses données chiffrées. Elle ne peut pas les lire. */
 export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
   const app = new Hono<Env>();
   const session = (c: Context) => acces.lireSession(p, getCookie(c, SESSION));
@@ -51,7 +59,9 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
   /* ---- Accès public ---- */
 
   const api = new Hono<Env>();
-  api.use(bodyLimit({ maxSize: 100_000, onError: (c) => c.json({ code: 'trop_volumineux', message: 'Envoi trop volumineux.' }, 413) }));
+  const limite = (maxSize: number) => bodyLimit({ maxSize, onError: (c) => c.json({ code: 'trop_volumineux', message: 'Envoi trop volumineux.' }, 413) });
+  const legers = limite(100_000), lourds = limite(1_600_000);
+  api.use((c, suite) => (LOURDS.test(c.req.path) ? lourds : legers)(c, suite));
   api.use(async (c, suite) => {
     // Les cookies stricts bloquent déjà les autres sites ; l'origine est vérifiée en plus.
     if (c.req.method !== 'GET' && c.req.header('origin') !== p.config.origine) throw new ErreurApi(403, 'origine', 'Origine refusée.');
@@ -80,9 +90,8 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
   });
   api.post('/motdepasse/installation', async (c) => {
     const d = await lire(c, z.strictObject({ code: z.string().max(200), appareil: nom, preuve }));
-    const r = await acces.limiter(p, adresse(c), () => acces.installerParMotDePasse(p, d));
-    garderSession(c, r.jeton);
-    return c.json({ codes: r.codes });
+    garderSession(c, await acces.limiter(p, adresse(c), () => acces.installerParMotDePasse(p, d)));
+    return c.json({ ok: true });
   });
   api.post('/motdepasse/connexion', async (c) => {
     const d = await lire(c, z.strictObject({ appareil: nom, preuve })), ouverte = await session(c);
@@ -103,9 +112,10 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
     return c.json({ ok: true });
   });
   api.post('/secours', async (c) => {
-    const d = await lire(c, z.object({ code: z.string().max(100), appareil: nom }));
-    garderSession(c, await acces.limiter(p, adresse(c), () => acces.connecterParCode(p, d.code, d.appareil)));
-    return c.json({ ok: true });
+    const d = await lire(c, z.union([z.strictObject({ preuve, appareil: nom }), z.strictObject({ code: z.string().max(100), appareil: nom })]));
+    const r = await acces.limiter(p, adresse(c), () => acces.connecterParCode(p, d, d.appareil));
+    garderSession(c, r.jeton);
+    return c.json({ enveloppe: r.enveloppe });
   });
 
   /* ---- Tout ce qui suit exige une session ---- */
@@ -128,9 +138,30 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
   });
   api.get('/securite', async (c) => c.json(await acces.securite(p, c.get('session'))));
   api.post('/motdepasse', async (c) => {
-    await acces.changerMotDePasse(p, c.get('session'), (await lire(c, z.strictObject({ preuve }))).preuve);
+    const d = await lire(c, z.strictObject({ preuve, trousseau: trousseau.optional(), recommencer: z.boolean().optional() }));
+    await acces.changerMotDePasse(p, c.get('session'), d.preuve, d.trousseau, d.recommencer);
     return c.json({ ok: true });
   });
+
+  /* ---- Données du compte, chiffrées ---- */
+
+  api.get('/trousseau', async (c) => c.json({ trousseau: await coffre.lireTrousseau(p, c.get('session').compte) }));
+  api.post('/trousseau', async (c) => {
+    prouver(c);
+    await coffre.creerTrousseau(p, c.get('session').compte, await lire(c, trousseau));
+    return c.json({ ok: true });
+  });
+  api.post('/synchro', async (c) => c.json(await coffre.echanger(p, c.get('session').compte, await lire(c, echange))));
+  api.post('/morceaux', async (c) => {
+    await coffre.garderMorceau(p, c.get('session').compte, await lire(c, z.strictObject({ cle: cleOpaque, contenu: chiffre(1_500_000) })));
+    return c.json({ ok: true });
+  });
+  api.get('/morceaux/:cle', async (c) => c.json({ contenu: await coffre.lireMorceau(p, c.get('session').compte, c.req.param('cle')) }));
+  api.post('/morceaux/retirer', async (c) => {
+    await coffre.retirerMorceaux(p, c.get('session').compte, (await lire(c, z.strictObject({ cles: z.array(cleOpaque).max(1_000) }))).cles);
+    return c.json({ ok: true });
+  });
+
   api.post('/cles/options', async (c) => {
     prouver(c);
     const r = await acces.optionsAjout(p, c.get('session').compte);
@@ -150,7 +181,8 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
   });
   api.post('/codes', async (c) => {
     prouver(c);
-    return c.json({ codes: await acces.nouveauxCodes(p, c.get('session').compte) });
+    await acces.poserCodes(p, c.get('session').compte, (await lire(c, z.strictObject({ codes: z.array(z.strictObject({ preuve, enveloppe: chiffre(500) })).length(10) }))).codes);
+    return c.json({ ok: true });
   });
   api.post('/appareils/deconnecter', async (c) => {
     await acces.fermerSession(p, c.get('session').compte, (await lire(c, z.object({ id: z.uuid() }))).id, 'appareil.deconnecte');

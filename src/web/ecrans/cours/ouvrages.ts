@@ -5,6 +5,7 @@ import { preparer, schemaInventaire, type InventairePret } from '../../../partag
 import { divergences, indexer, VERSION_INDEX, type Divergence, type IndexOuvrage, type Lieu, type RegleDivergence } from '../../../partage/ouvrage.ts';
 import type { LectureOuvrage } from '../../../partage/types-fiches.ts';
 import { local, type OuvrageLocal } from '../../base-locale.ts';
+import { marquer } from '../../compte/suivi.ts';
 import { visibles } from '../../composants.tsx';
 import { useFiches } from '../../etat.ts';
 import { empreinte } from '../../sans-compte/sauvegarde.ts';
@@ -42,6 +43,7 @@ export async function importer(fichier: File) {
   if (index.formats.length !== attendu.pages || index.seances.length !== attendu.seances) throw new ErreurOuvrage(`La lecture du livre est incomplète : ${index.seances.length} séances trouvées sur ${attendu.seances}. Rien n'a été enregistré.`);
   const { carnet, inventaire } = (await local.ouvrages.get(attendu.cle)) ?? {};
   await local.ouvrages.put({ ...(carnet ? { carnet } : {}), ...(inventaire ? { inventaire } : {}), cle: attendu.cle, titre: titre || fichier.name.replace(/\.pdf$/i, ''), nomFichier: fichier.name.slice(0, 300), empreinte: e, octets, ajouteLe: new Date().toISOString(), index });
+  await marquer(local, [`ouvrage:${attendu.cle}`]);
 }
 
 export type OuvragePret = OuvrageLocal & { index: IndexOuvrage };
@@ -74,6 +76,7 @@ export async function importerInventaire(fichier: File, ouvrage: OuvragePret) {
   const { refuses } = preparer(ouvrage.index, i.data);
   if (refuses.length) throw new ErreurOuvrage(`${pluriel(refuses.length, 'élément cite', 'éléments citent')} un passage introuvable dans votre livre. Rien n'a été enregistré.`);
   await local.ouvrages.update(ouvrage.cle, { inventaire: { ...i.data, ajouteLe: new Date().toISOString() } });
+  await marquer(local, [`inventaire:${ouvrage.cle}`]);
 }
 
 /** L'inventaire du livre, prêt à lire. `null` : absent, ou un de ses passages n'est plus dans le livre. Les passages sont contrôlés à chaque ouverture. */

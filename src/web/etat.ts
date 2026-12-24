@@ -2,9 +2,10 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { ReponseSynchro } from '../partage/protocole.ts';
 import { TYPES_FICHES, type Champs, type TypeFiche } from '../partage/types-fiches.ts';
-import { ErreurReseau, ErreurServeur, envoyer } from './api.ts';
-import { enregistrer, lireFiches, local, viderAppareil, type Fiche } from './base-locale.ts';
-import { SANS_COMPTE } from './mode.ts';
+import { ErreurReseau, ErreurServeur, envoyer, lire } from './api.ts';
+import { enregistrer, lireFiches, lireMeta, local, viderAppareil, type Fiche } from './base-locale.ts';
+import { SansCle, synchroniserCompte, VersionAncienne, type Transport } from './compte/synchro.ts';
+import { PROTEGEE, SANS_COMPTE } from './mode.ts';
 import { ecrire, purger } from './sans-compte/fiches.ts';
 import { synchroniser } from './synchro.ts';
 
@@ -19,10 +20,35 @@ function definir(s: Situation) {
 }
 export const useSituation = () => useSyncExternalStore((f) => (abonnes.add(f), () => abonnes.delete(f)), () => situation);
 
-let surDeconnexion = () => {};
+let surDeconnexion = () => {}, surCle = () => {};
+
+/** Pourquoi la synchronisation du compte s'est arrêtée, quand la personne peut y faire quelque chose. */
+let motif = '';
+export const useMotif = () => useSyncExternalStore((f) => (abonnes.add(f), () => abonnes.delete(f)), () => motif);
+
+const porte: Transport = {
+  echanger: (d) => envoyer('/synchro', d),
+  envoyerMorceau: async (cle, contenu) => void (await envoyer('/morceaux', { cle, contenu })),
+  lireMorceau: async (cle) => (await lire<{ contenu: string }>(`/morceaux/${cle}`)).contenu,
+  retirerMorceaux: async (cles) => void (await envoyer('/morceaux/retirer', { cles })),
+};
+async function synchroniserProtegee() {
+  definir('en_cours');
+  try {
+    await synchroniserCompte(local, porte);
+    motif = '';
+    definir('a_jour');
+  } catch (e) {
+    motif = e instanceof VersionAncienne ? 'Un autre appareil utilise une version plus récente de Siloto. Fermez puis rouvrez Siloto ici.' : e instanceof ErreurServeur && e.code === 'plein' ? e.message : '';
+    if (e instanceof ErreurServeur && e.statut === 401) surDeconnexion();
+    if (e instanceof SansCle || (e instanceof ErreurServeur && e.code === 'autre_trousseau')) surCle();
+    definir(e instanceof ErreurReseau ? 'hors_ligne' : 'erreur');
+  }
+}
 
 export async function lancerSynchro() {
-  const faire = async () => {
+  if (SANS_COMPTE && !PROTEGEE) return;
+  const faire = PROTEGEE ? synchroniserProtegee : async () => {
     definir('en_cours');
     try {
       await synchroniser(local, (d) => envoyer<ReponseSynchro>('/synchro', d));
@@ -42,8 +68,8 @@ export async function lancerSynchro() {
 
 let attente: ReturnType<typeof setTimeout> | undefined;
 export async function saisir(type: TypeFiche, id: string, action: 'modifier' | 'supprimer' | 'restaurer', champs?: Champs) {
-  if (SANS_COMPTE) return ecrire(local, type, id, action, champs);
-  await enregistrer(local, type, id, action, champs);
+  await (SANS_COMPTE ? ecrire : enregistrer)(local, type, id, action, champs);
+  if (SANS_COMPTE && !PROTEGEE) return;
   clearTimeout(attente);
   attente = setTimeout(() => void lancerSynchro(), 400);
 }
@@ -60,15 +86,17 @@ export function changer(type: TypeFiche, id: string, calculer: (actuel: Champs) 
   return suite;
 }
 
-export function useSynchroAutomatique(deconnecte: () => void) {
+export function useSynchroAutomatique(deconnecte: () => void, relier = () => {}) {
   useEffect(() => {
     void navigator.storage?.persist?.();
-    if (SANS_COMPTE) return void purger(local);
+    if (SANS_COMPTE) void purger(local);
+    if (SANS_COMPTE && !PROTEGEE) return;
     surDeconnexion = deconnecte;
+    surCle = relier;
     const lancer = () => { if (document.visibilityState === 'visible') void lancerSynchro(); };
     lancer();
     // Une minute : assez vif entre deux appareils, et la base distante peut s'endormir dès que Siloto n'est plus affiché.
-    const m = setInterval(lancer, 60_000);
+    const m = setInterval(lancer, PROTEGEE ? 20_000 : 60_000);
     addEventListener('online', lancer);
     document.addEventListener('visibilitychange', lancer);
     return () => {
@@ -76,11 +104,16 @@ export function useSynchroAutomatique(deconnecte: () => void) {
       removeEventListener('online', lancer);
       document.removeEventListener('visibilitychange', lancer);
     };
-  }, [deconnecte]);
+  }, [deconnecte, relier]);
 }
 
 export const useFiches = (type: TypeFiche) => useLiveQuery(() => lireFiches(local, type), [type]);
 /** Toutes les fiches présentes, pour les écrans qui réunissent plusieurs modules. */
 export const useToutes = () => useLiveQuery(async () => Object.fromEntries(await Promise.all(TYPES_FICHES.map(async (t) => [t, (await lireFiches(local, t)).filter((f) => !f.supprimee)] as const))) as Record<TypeFiche, Fiche[]>, []);
-export const useEnAttente = () => useLiveQuery(() => local.file.count(), []) ?? 0;
+/** `undefined` tant que l'appareil n'a pas répondu : « tout est synchronisé » ne s'annonce pas avant de le savoir. */
+export const useEnAttente = () => useLiveQuery(async () => {
+  if (!local.synchro) return local.file.count();
+  // Avant le premier échange, rien n'est encore parti.
+  return (await lireMeta(local, 'curseur')) === undefined ? local.fiches.count() : local.synchro.where('sale').equals(1).count();
+}, []);
 export const useConflits = () => useLiveQuery(() => local.conflits.toArray(), []) ?? [];

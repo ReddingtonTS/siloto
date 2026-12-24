@@ -8,6 +8,7 @@ import { schemaInventaire } from '../../partage/inventaire.ts';
 import { schemaCarnet } from '../../partage/revisions.ts';
 import { VERSION_INDEX, type IndexOuvrage } from '../../partage/ouvrage.ts';
 import { lireMeta, type BaseLocale } from '../base-locale.ts';
+import { ID_NOM, marquer, suivi } from '../compte/suivi.ts';
 
 /** Message destiné à la personne. */
 export class ErreurCopie extends Error {}
@@ -80,7 +81,7 @@ export async function creerCopie(b: BaseLocale, phrase: string, theme?: string):
  * Une page du Coran vue le même jour sur deux appareils : la confirmation d'un côté ne doit pas disparaître parce que
  * la page a seulement été rouverte de l'autre. Entre deux réponses contraires, la plus récente est gardée.
  */
-function reunirPages(ancienne: Champs, recente: Champs): Champs {
+export function reunirPages(ancienne: Champs, recente: Champs): Champs {
   const lue = recente.lue ?? ancienne.lue, creeLe = [ancienne.creeLe, recente.creeLe].map(String).sort()[0];
   return { ...recente, creeLe, ...(ancienne.parcourue || recente.parcourue ? { parcourue: true } : {}), ...(lue === undefined ? {} : { lue }) };
 }
@@ -143,7 +144,7 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
   let ajoutees = 0, remplacees = 0;
   /** Un appareil déjà utilisé garde son propre thème. */
   const neuf = !(await b.meta.get('nom'));
-  await b.transaction('rw', [b.fiches, b.meta, b.fichiers, b.ouvrages, b.livres], async () => {
+  await b.transaction('rw', [b.fiches, b.meta, b.fichiers, b.ouvrages, b.livres, ...suivi(b)], async () => {
     for (const f of contenu.data.fiches) {
       const ici = await b.fiches.get(f.id);
       const garder = !!ici && (ici.modifieLe ?? '') >= f.modifieLe;
@@ -152,18 +153,21 @@ export async function reprendreCopie(b: BaseLocale, texte: string, phrase: strin
         if (memes(champs, ici.champs)) continue;
         remplacees++;
         await b.fiches.put({ ...ici, champs, modifieLe: garder ? ici.modifieLe! : f.modifieLe });
+        await marquer(b, [f.id]);
         continue;
       }
       if (garder) continue;
       if (ici) remplacees++; else ajoutees++;
       await b.fiches.put({ ...f, versions: {}, rev: 0, purgee: false });
+      await marquer(b, [f.id]);
     }
     await b.fichiers.bulkPut(fichiers);
     await b.ouvrages.bulkPut(ouvrages);
     await b.livres.bulkPut(livresBiblio);
     for (const { cle, carnet } of carnets) { const o = await b.ouvrages.get(cle); if (o?.empreinte === carnet.empreinte && (o.carnet?.edition ?? 0) < carnet.edition) await b.ouvrages.update(cle, { carnet }); }
     for (const { cle, inventaire } of inventaires) { const o = await b.ouvrages.get(cle); if (o?.empreinte === inventaire.empreinte && (o.inventaire?.edition ?? 0) < inventaire.edition) await b.ouvrages.update(cle, { inventaire }); }
-    if (!(await b.meta.get('nom'))) await b.meta.put({ cle: 'nom', valeur: contenu.data.nom });
+    if (!(await b.meta.get('nom'))) { await b.meta.put({ cle: 'nom', valeur: contenu.data.nom }); await marquer(b, [ID_NOM]); }
+    await marquer(b, [...fichiers.map((f) => `fichier:${f.id}`), ...livresBiblio.map((l) => `livre:${l.id}`), ...ouvrages.map((o) => `ouvrage:${o.cle}`), ...carnets.map((c) => `carnet:${c.cle}`), ...inventaires.map((i) => `inventaire:${i.cle}`)]);
   });
   return { ajoutees, remplacees, theme: neuf ? contenu.data.theme : undefined };
 }

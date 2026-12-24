@@ -29,13 +29,13 @@ async function noter(page: Page, texte: string) {
   await expect(page.getByRole('article').filter({ hasText: texte })).toBeVisible();
 }
 async function deverrouiller(page: Page, m = MOT) {
-  await page.getByLabel('Mot de passe de cet appareil').fill(m);
+  await page.getByLabel('Mot de passe', { exact: true }).fill(m);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
 }
 async function entrer(page: Page, m = MOT) {
-  await expect(page.getByRole('heading', { name: 'Bon retour' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connexion', exact: true })).toBeVisible();
   await page.getByLabel('Mot de passe', { exact: true }).fill(m);
-  await page.getByRole('button', { name: 'Ouvrir Siloto' }).click();
+  await page.getByRole('button', { name: 'Se connecter' }).click();
 }
 async function choisir(page: Page, libelle: string, m: string, encore = m) {
   await page.getByLabel(libelle, { exact: true }).fill(m);
@@ -44,6 +44,16 @@ async function choisir(page: Page, libelle: string, m: string, encore = m) {
 async function commencer(page: Page, nom = 'Camille') {
   await page.getByLabel('Votre prénom').fill(nom);
   await page.getByRole('button', { name: 'Commencer' }).click();
+}
+/** Revenir dans Siloto suffit à le mettre à jour. */
+const revenir = (page: Page) => page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
+const synchronise = async (page: Page) => { await page.evaluate(() => { location.hash = '#/'; }); await expect(page.getByText('Tout est synchronisé')).toBeVisible(); };
+async function renommer(page: Page, ancien: string, nouveau: string) {
+  await aller(page, 'Projets');
+  await page.getByRole('article').filter({ hasText: ancien }).getByRole('button', { name: ancien }).click();
+  await page.getByRole('dialog').getByLabel('Nom du projet').fill(nouveau);
+  await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await fiche(page, nouveau);
 }
 const verrouille = (page: Page) => expect(page.getByRole('heading', { name: 'Siloto est verrouillé' })).toBeVisible();
 const sansDebordement = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), page.url()).toBe(true);
@@ -87,7 +97,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
   await test.step('première connexion : le mot de passe n’est saisi qu’à cet endroit', async () => {
     const { page } = pc;
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Créer votre espace' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Créer votre compte' })).toBeVisible();
     await expect(page.getByLabel('Votre prénom')).toHaveCount(0);
     await page.getByLabel("Code d'installation").fill('mauvais code');
     const creer = () => page.getByRole('button', { name: 'Créer mon compte' }).click();
@@ -175,26 +185,24 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await expect(v.getByRole('status')).toContainText('Elle contient : 2 projets. Tout ce qui est sur cet appareil');
   });
 
-  await test.step('changement de téléphone : mot de passe exigé, puis reprise de la copie', async () => {
+  await test.step('second appareil : le même mot de passe, et les mêmes données arrivent seules', async () => {
     const { page } = tel;
     await page.goto('/');
     await sansDebordement(page);
     await photo(page, 'protegee-connexion');
-    await expect(page.getByText('Siloto se souviendra ensuite de cet appareil')).toBeVisible();
+    await expect(page.getByText('Vous resterez connecté sur cet appareil')).toBeVisible();
     // L'adresse doit pouvoir être installée par le menu de Chrome.
     const installable = async () => (await (await tel.contexte.newCDPSession(page)).send('Page.getInstallabilityErrors')).installabilityErrors.map((e) => e.errorId);
     expect((await installable()).filter((e) => e !== 'in-incognito')).toEqual([]);
     await entrer(page, 'un mauvais mot de passe');
     await expect(page.getByRole('alert')).toContainText('pas le bon');
     await entrer(page);
-    await page.getByRole('button', { name: "J'ai déjà une copie" }).click();
-    await page.getByLabel('Fichier de copie').setInputFiles({ name: 'copie.json', mimeType: 'application/json', buffer: readFileSync(copie) });
-    await page.getByLabel('Phrase secrète de la copie').fill('phrase de la copie');
-    await page.getByRole('button', { name: 'Reprendre cette copie' }).click();
+    // Le prénom et les données arrivent du compte : rien à reprendre, rien à ressaisir.
     await expect(page.getByRole('heading', { name: /^Bon(jour|soir) Camille$/ })).toBeVisible();
     await page.evaluate(() => navigator.serviceWorker.ready);
     await aller(page, 'Projets');
     await expect(page.getByRole('article')).toHaveCount(2);
+    await photo(page, 'protegee-memes-donnees');
     expect(await fouiller(page)).not.toMatch(/étagères|hors ligne/);
     // Une nouvelle page ne reçoit rien de la précédente : seul ce que l'appareil garde peut l'ouvrir.
     const seconde = await tel.contexte.newPage();
@@ -221,6 +229,56 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await tel.contexte.setOffline(false);
   });
 
+  await test.step('ce qui est saisi sur l’un apparaît sur l’autre, dans les deux sens', async () => {
+    await noter(pc.page, 'Noté sur l’ordinateur');
+    await synchronise(pc.page);
+    await revenir(tel.page);
+    await fiche(tel.page, 'Noté sur l’ordinateur');
+    await noter(tel.page, 'Noté sur le téléphone');
+    await synchronise(tel.page);
+    await aller(pc.page, 'Projets');
+    await revenir(pc.page);
+    await fiche(pc.page, 'Noté sur le téléphone');
+  });
+
+  await test.step('la même information changée des deux côtés hors ligne : les deux versions sont montrées', async () => {
+    await tel.contexte.setOffline(true);
+    await renommer(tel.page, 'Noté sur le téléphone', 'Version du téléphone');
+    await renommer(pc.page, 'Noté sur le téléphone', 'Version de l’ordinateur');
+    await synchronise(pc.page);
+    await tel.contexte.setOffline(false);
+    await revenir(tel.page);
+    await aller(tel.page, 'Réglages');
+    const carte = tel.page.locator('#a-verifier .carte');
+    await expect(carte).toHaveCount(1);
+    await expect(carte.locator('[data-version=ici]')).toContainText('Version du téléphone');
+    await expect(carte.locator('[data-version=la]')).toContainText('Version de l’ordinateur');
+    await sansDebordement(tel.page);
+    await photo(tel.page, 'protegee-a-verifier');
+    await carte.getByRole('button', { name: "Garder l'autre" }).click();
+    await expect(carte).toHaveCount(0);
+    await synchronise(tel.page);
+    await aller(tel.page, 'Projets');
+    await fiche(tel.page, 'Version de l’ordinateur');
+    await aller(pc.page, 'Projets');
+    await revenir(pc.page);
+    await expect(pc.page.getByText('Version du téléphone')).toHaveCount(0);
+    await expect(pc.page.getByRole('article')).toHaveCount(4);
+    await aller(pc.page, 'Réglages');
+    await expect(pc.page.locator('#a-verifier')).toHaveCount(0);
+  });
+
+  await test.step('reprendre une copie sur l’un : rien n’est doublé, et l’autre reste identique', async () => {
+    const f = pc.page.locator('form').filter({ has: pc.page.getByRole('button', { name: 'Reprendre cette copie' }) });
+    await f.getByLabel('Fichier de copie').setInputFiles({ name: 'copie.json', mimeType: 'application/json', buffer: readFileSync(copie) });
+    await f.getByLabel('Phrase secrète de la copie').fill('phrase de la copie');
+    await f.getByRole('button', { name: 'Reprendre cette copie' }).click();
+    await expect(f.getByRole('status')).toContainText('Copie reprise');
+    await aller(pc.page, 'Projets');
+    await expect(pc.page.getByRole('article')).toHaveCount(4);
+    await aller(pc.page, 'Réglages');
+  });
+
   await test.step('changement du mot de passe : les données et les autres appareils ne bougent pas', async () => {
     const { page } = pc;
     await page.getByText('Changer le mot de passe').first().click();
@@ -232,7 +290,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await expect(f.getByRole('alert')).toContainText('pas le bon');
     await f.getByLabel('Mot de passe actuel').fill(MOT);
     await f.getByRole('button', { name: 'Changer le mot de passe' }).click();
-    await expect(f.getByRole('status')).toContainText('Mot de passe changé.');
+    await expect(f.getByRole('status')).toContainText('Mot de passe changé');
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Réglages' })).toBeVisible();
   });
@@ -240,7 +298,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
   await test.step('déconnexion volontaire : la clé gardée disparaît, même sans réseau', async () => {
     const { page } = pc;
     await page.getByRole('button', { name: 'Se déconnecter' }).click();
-    await expect(page.getByRole('heading', { name: 'Bon retour' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Connexion', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.cookie)).toBe('');
     await pc.contexte.setOffline(true);
     await page.goto('/#/projets');
@@ -254,24 +312,17 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await fiche(page, 'étagères');
   });
 
-  await test.step('déconnexion à distance, puis ancien mot de passe de l’appareil demandé une dernière fois', async () => {
+  await test.step('déconnexion à distance : le nouveau mot de passe suffit, l’ancien n’est plus jamais demandé', async () => {
     await aller(pc.page, 'Réglages');
     await pc.page.getByRole('button', { name: 'Déconnecter', exact: true }).click();
     await pc.page.getByRole('button', { name: 'Confirmer', exact: true }).click();
     await expect(pc.page.getByText('Appareil déconnecté.')).toBeVisible();
     await tel.page.reload();
     await entrer(tel.page, NOUVEAU);
-    await expect(tel.page.getByRole('heading', { name: 'Une dernière vérification' })).toBeVisible();
-    await photo(tel.page, 'protegee-ancien');
-    await tel.page.getByLabel(/Ancienne phrase/).fill('un mauvais mot de passe');
-    await tel.page.getByRole('button', { name: 'Ouvrir mes données' }).click();
-    await expect(tel.page.getByRole('alert')).toContainText('pas le bon');
-    await tel.page.getByLabel(/Ancienne phrase/).fill(MOT);
-    await tel.page.getByRole('button', { name: 'Ouvrir mes données' }).click();
     await verrouille(tel.page);
     await deverrouiller(tel.page, NOUVEAU);
     await aller(tel.page, 'Projets');
-    await expect(tel.page.getByRole('article')).toHaveCount(2);
+    await expect(tel.page.getByRole('article')).toHaveCount(4);
   });
 
   await test.step('navigateur entièrement fermé, puis rouvert : ni mot de passe ni connexion', async () => {
@@ -280,7 +331,6 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     let c = await chromium.launchPersistentContext(dossier, options), p = c.pages()[0]!;
     await p.goto('/');
     await entrer(p, NOUVEAU);
-    await commencer(p);
     await noter(p, 'Gardé après fermeture');
     await p.evaluate(() => navigator.serviceWorker.ready);
     for (const sansReseau of [false, true]) {
@@ -295,42 +345,12 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await c.setOffline(false);
     await p.evaluate(() => fetch('/api/deconnexion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }));
     await p.reload();
-    await expect(p.getByRole('heading', { name: 'Bon retour' })).toBeVisible();
+    await expect(p.getByRole('heading', { name: 'Connexion', exact: true })).toBeVisible();
     await c.setOffline(true);
     await p.goto('/#/projets');
     await verrouille(p);
     await c.close();
     rmSync(dossier, { recursive: true, force: true });
-  });
-
-  await test.step('clé d’accès facultative : ajoutée, utilisée, puis supprimée', async () => {
-    const { page } = pc;
-    await page.getByRole('button', { name: "Ajouter une clé d'accès" }).click();
-    await expect(page.getByText("Clé d'accès ajoutée.")).toBeVisible();
-    await sansDebordement(page);
-    await page.getByRole('button', { name: 'Se déconnecter' }).click();
-    await pc.reconnu(false);
-    await page.getByRole('button', { name: "Utiliser une clé d'accès" }).click();
-    await expect(page.getByRole('alert')).toBeVisible();
-    await expect(page).toHaveURL(/connexion/);
-    await pc.reconnu(true);
-    const attente = page.waitForRequest((r) => r.url().endsWith('/api/connexion'));
-    let defi = '';
-    page.on('response', (r) => { if (r.url().endsWith('/api/connexion/options')) void r.headerValue('set-cookie').then((v) => { defi = /__Host-siloto-defi=[^;]+/.exec(v ?? '')?.[0] ?? ''; }); });
-    await page.getByRole('button', { name: "Utiliser une clé d'accès" }).click();
-    await verrouille(page);
-    // Une preuve interceptée ne peut pas resservir.
-    const preuve = (await attente).postDataJSON() as unknown, base = new URL(baseURL!).origin;
-    expect(defi).not.toBe('');
-    const voleur = await browser.newContext(), r = await voleur.request.post(`${base}/api/connexion`, { headers: { origin: base, cookie: defi }, data: preuve });
-    expect([400, 401]).toContain(r.status());
-    expect((await voleur.request.get(`${base}/index.html`)).status()).toBe(401);
-    await voleur.close();
-    await deverrouiller(page, NOUVEAU);
-    await aller(page, 'Réglages');
-    await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
-    await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
-    await expect(page.getByText("Clé d'accès supprimée.")).toBeVisible();
   });
 
   const autre = await appareil(browser, 800, 1280);
@@ -374,7 +394,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await pc.page.getByRole('button', { name: 'Confirmer le retrait' }).click();
     await expect(pc.page.getByText('Second compte retiré.')).toBeVisible();
     await autre.page.reload();
-    await expect(autre.page.getByRole('heading', { name: 'Bon retour' })).toBeVisible();
+    await expect(autre.page.getByRole('heading', { name: 'Connexion', exact: true })).toBeVisible();
     expect(await fouiller(autre.page)).not.toMatch(/Sacha/);
   });
 
@@ -382,31 +402,37 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     const { page } = tel;
     await aller(page, 'Réglages');
     await page.getByRole('button', { name: 'Se déconnecter' }).click();
-    await page.getByRole('button', { name: 'Mot de passe oublié ou jamais choisi' }).click();
+    await page.getByRole('button', { name: 'Mot de passe oublié' }).click();
     await page.getByLabel('Code de secours').fill(codes[0]!);
     await page.getByRole('button', { name: 'Continuer' }).click();
-    await verrouille(page);
-    await page.getByRole('button', { name: "J'ai oublié mon mot de passe" }).click();
-    await page.getByRole('button', { name: 'Tout effacer de cet appareil' }).click();
-    await page.getByRole('button', { name: "J'ai oublié mon mot de passe" }).click();
     await choisir(page, 'Nouveau mot de passe', 'troisieme mot de passe');
+    await photo(page, 'protegee-nouveau');
     await page.getByRole('button', { name: 'Enregistrer et continuer' }).click();
-    await expect(page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible();
+    // Rien n'est perdu, et l'ancien mot de passe ne sert plus.
+    await verrouille(page);
+    await deverrouiller(page, 'troisieme mot de passe');
+    await aller(page, 'Projets');
+    await expect(page.getByRole('article')).toHaveCount(5);
   });
 
-  await test.step('effacement depuis les Réglages : le mot de passe est exigé avant toute saisie', async () => {
+  await test.step('effacement d’un appareil : le compte garde tout, et le mot de passe le rend', async () => {
     const { page } = tel;
-    await commencer(page);
     await aller(page, 'Réglages');
     await page.getByRole('button', { name: 'Effacer Siloto de cet appareil' }).click();
+    await expect(page.getByText('Vos données restent dans votre compte et sur vos autres appareils')).toBeVisible();
     await page.getByRole('button', { name: 'Confirmer et tout effacer' }).click();
-    await expect(page.getByRole('heading', { name: 'Ouvrir Siloto sur cet appareil' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Confirmez votre mot de passe' })).toBeVisible();
+    await photo(page, 'protegee-confirmer');
     await page.getByLabel('Mot de passe', { exact: true }).fill('troisieme mot de passe');
-    await page.getByRole('button', { name: 'Ouvrir Siloto' }).click();
-    await commencer(page);
+    await page.getByRole('button', { name: 'Continuer' }).click();
+    await expect(page.getByRole('heading', { name: /^Bon(jour|soir) Camille$/ })).toBeVisible();
     await noter(page, 'Après effacement');
-    await page.reload();
-    await fiche(page, 'Après effacement');
+    await expect(page.getByRole('article')).toHaveCount(6);
+    // L'ordinateur, resté ouvert, continue de recevoir après le changement de mot de passe.
+    await aller(pc.page, 'Projets');
+    await synchronise(page);
+    await revenir(pc.page);
+    await fiche(pc.page, 'Après effacement');
   });
 
   await test.step('essais répétés : bloqués', async () => {
@@ -416,10 +442,10 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await c.close();
   });
 
-  await test.step('aucune donnée ni aucun mot de passe n’est jamais parti', async () => {
+  await test.step('rien de lisible ni aucun mot de passe n’est jamais parti', async () => {
     const tout = [...tel.envois, ...pc.envois, ...autre.envois];
-    expect(tout.every((e) => /^\/api\/(motdepasse|connexion|secours|cles|appareils|deconnexion|second)/.test(e)), tout.join('\n').slice(0, 2000)).toBe(true);
-    expect(tout.join()).not.toMatch(/Camille|Sacha|étagères|hors ligne|quatre mots|cinq autres|encore un autre|troisieme|mauvais mot|phrase de la copie/);
+    expect(tout.every((e) => /^\/api\/(motdepasse|connexion|secours|codes|synchro|trousseau|morceaux|appareils|deconnexion|second)/.test(e)), tout.join('\n').slice(0, 2000)).toBe(true);
+    expect(tout.join()).not.toMatch(/Camille|Sacha|étagères|hors ligne|Noté sur|Version d|fermeture|effacement|quatre mots|cinq autres|encore un autre|troisieme|mauvais mot|phrase de la copie/);
     // Une simple lecture pourrait aussi porter une donnée : chaque adresse demandée est celle d'un fichier de Siloto ou de la connexion.
     const lues = [...tel.adresses, ...pc.adresses, ...autre.adresses], fichier = /^\/($|index\.html$|assets\/|connexion\/|coran\/|pdfjs\/|api\/|workbox-[\w-]+\.js$|(sw|theme|rappels-sw|verrou-sw|registerSW)\.js$|manifest\.webmanifest$|icone)/;
     expect(lues.filter((a) => { const u = new URL(a); return u.origin !== new URL(baseURL!).origin || !fichier.test(u.pathname) || /[^\w=&.-]/.test(u.search.slice(1)); })).toEqual([]);

@@ -17,8 +17,12 @@ export const cleOuverte = () => cle;
 export const LIGNE_VERROU = 'verrou';
 /** Ligne d'un appareil qui reste ouvert (`confiance.ts`). */
 export const LIGNE_CONFIANCE = 'confiance';
+/** Clé du compte, chiffrée comme les données. */
+export const LIGNE_CLE_COMPTE = 'cleCompte';
+/** Clé de l'appareil, chiffrée par celle du compte (`compte/trousseau.ts`). */
+export const LIGNE_VERROU_COMPTE = 'verrouCompte';
 /** Lues avant l'ouverture, donc écrites telles quelles. `compteAppareil` est un numéro tiré au hasard. */
-const LIBRES: unknown[] = [LIGNE_VERROU, LIGNE_CONFIANCE, 'compteAppareil'];
+const LIBRES: unknown[] = [LIGNE_VERROU, LIGNE_CONFIANCE, LIGNE_VERROU_COMPTE, 'compteAppareil'];
 
 type Ligne = Record<string, unknown>;
 interface Chiffree extends Ligne { _c: Uint8Array<ArrayBuffer>[] }
@@ -86,6 +90,6 @@ function proteger(t: DBCoreTable): DBCoreTable {
 /** Au plus près d'IndexedDB : tout ce que Dexie fait au-dessus voit les lignes en clair. */
 export const chiffrement: Middleware<DBCore> = {
   stack: 'dbcore', name: 'chiffrement', level: -10,
-  // `file` et `conflits` ne servent qu'à la version avec comptes.
-  create: (base) => ({ ...base, table: (nom) => { const t = base.table(nom); return nom === 'file' || nom === 'conflits' ? t : proteger(t); } }),
+  // `file` ne sert qu'à la version avec comptes.
+  create: (base) => ({ ...base, table: (nom) => { const t = base.table(nom); return nom === 'file' ? t : proteger(t); } }),
 };

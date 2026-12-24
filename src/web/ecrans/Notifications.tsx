@@ -7,18 +7,19 @@ import { dateDe, decaler } from '../../partage/salat.ts';
 import { ID_REGLAGE_JEUNE, suggestion } from '../../partage/jeunes.ts';
 import type { DocumentFiche, RappelJeune, ReglageDon, ReglageJeune } from '../../partage/types-fiches.ts';
 import { Boite } from '../composants.tsx';
-import { SANS_COMPTE, useConflits, useEnAttente, useSituation, type useToutes } from '../etat.ts';
+import { SANS_COMPTE, useConflits, useEnAttente, useMotif, useSituation, type useToutes } from '../etat.ts';
 import { Icone } from '../icones.tsx';
 import { InviteCopie, useCopieConseillee } from '../sans-compte/Copie.tsx';
 
 type Tout = NonNullable<ReturnType<typeof useToutes>>;
 
 export function EtatSynchro() {
-  const s = useSituation();
+  const s = useSituation(), motif = useMotif();
   const attente = useEnAttente();
+  if (attente === undefined) return null;
   const saisies = attente > 1 ? `${attente} saisies en attente` : 'une saisie en attente';
   const texte = s === 'hors_ligne' ? (attente ? `Hors ligne, ${saisies}` : 'Hors ligne, dernières données connues')
-    : s === 'erreur' ? `Synchronisation interrompue${attente ? `, ${saisies}` : ''}`
+    : motif || s === 'erreur' ? motif || `Synchronisation interrompue${attente ? `, ${saisies}` : ''}`
     : attente || s === 'en_cours' ? 'Synchronisation en cours' : 'Tout est synchronisé';
   return <p className="etat" role="status"><Icone nom={s === 'a_jour' && !attente ? 'coche' : 'nuage'} taille={18} />{texte}</p>;
 }

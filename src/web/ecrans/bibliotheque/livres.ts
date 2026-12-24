@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { idLecture, idLivre, taille } from '../../../partage/bibliotheque.ts';
 import type { Champs, LectureOuvrage, Livre } from '../../../partage/types-fiches.ts';
 import { local, type ApercuLivre } from '../../base-locale.ts';
+import { marquer, suivi } from '../../compte/suivi.ts';
 import { visibles } from '../../composants.tsx';
 import { saisir, useFiches } from '../../etat.ts';
 import { empreinte, ErreurCopie, LIVRES_MAX, remettre } from '../../sans-compte/sauvegarde.ts';
@@ -71,7 +72,7 @@ export async function analyser(fichier: File): Promise<LivreLu | { remis: string
     throw new ErreurLivre('Ce PDF est abîmé ou incomplet : ses pages ne peuvent pas être lues.');
   }
   if (fiche && !fiche.supprimeLe) {
-    await enregistrer(() => local.transaction('rw', local.livres, local.apercus, async () => { await local.livres.put({ id, empreinte: e, octets }); await local.apercus.put({ id, ...apercu }); }));
+    await enregistrer(() => local.transaction('rw', [local.livres, local.apercus, ...suivi(local)], async () => { await local.livres.put({ id, empreinte: e, octets }); await marquer(local, [`livre:${id}`]); await local.apercus.put({ id, ...apercu }); }));
     return { remis: String(fiche.champs.titre) };
   }
   return { id, empreinte: e, octets, nomFichier: fichier.name.slice(-300) || 'livre.pdf', apercu, ...(fiche ? { ancien: fiche.champs } : {}) };
@@ -85,7 +86,8 @@ async function enregistrer(faire: () => PromiseLike<unknown>) {
 }
 
 /** Le PDF et sa fiche ensemble, ou rien. */
-export const ajouter = (l: LivreLu, champs: Champs) => enregistrer(() => local.transaction('rw', local.livres, local.apercus, local.fiches, async () => {
+export const ajouter = (l: LivreLu, champs: Champs) => enregistrer(() => local.transaction('rw', [local.livres, local.apercus, local.fiches, ...suivi(local)], async () => {
+  await marquer(local, [`livre:${l.id}`]);
   await local.livres.put({ id: l.id, empreinte: l.empreinte, octets: l.octets });
   await local.apercus.put({ id: l.id, ...l.apercu });
   await saisir('livre', l.id, 'modifier', { ...champs, pages: l.apercu.formats.length, octets: l.octets.byteLength, nomFichier: l.nomFichier, empreinte: l.empreinte, creeLe: new Date().toISOString() });

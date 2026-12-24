@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { messageErreur } from '../api.ts';
+import { envoyer, messageErreur } from '../api.ts';
 import { local, viderAppareil } from '../base-locale.ts';
-import { NouveauMotDePasse, Souvenir } from '../connexion/Entree.tsx';
-import { entrer, estPreuveRequise, ouvrirAppareil, poserMotDePasse, refus } from '../connexion/motdepasse.ts';
+import { DonneesAnciennes, NouveauMotDePasse, Souvenir } from '../connexion/Entree.tsx';
+import { CleManquante, deverrouiller, estPreuveRequise, poserMotDePasse, refus, relierOuvert, reprendreAvecAncien } from '../connexion/motdepasse.ts';
 import { Logo, momentDe, Paysage } from '../decor.tsx';
-import { choisirRester, resteOuvert, retenir, sorteDAppareil } from './confiance.ts';
-import { ErreurVerrou, ouvrirVerrou } from './verrou.ts';
+import { choisirRester, resteOuvert, sorteDAppareil } from './confiance.ts';
+import { allerConnexion } from './session.ts';
+import { ErreurVerrou } from './verrou.ts';
 
 const dire = (e: unknown) => (e instanceof ErreurVerrou ? e.message : messageErreur(e));
 const Cadre = ({ children, erreur }: { children: ReactNode; erreur: string }) => (
@@ -29,12 +30,21 @@ const Ancre = () => <input type="text" name="username" value="Siloto" autoComple
 
 /** L'appareil a des données, mais ne se souvient pas du mot de passe : il a été verrouillé, ou son navigateur ne sait pas protéger la clé. */
 export function Verrou({ autre, suite }: { /** Ces données viennent d'un autre compte que celui connecté. */ autre: boolean; suite: () => void }) {
-  const { erreur, occupe, envoi } = useSaisie(), [oubli, setOubli] = useState(false);
+  const { erreur, setErreur, occupe, envoi } = useSaisie(), [oubli, setOubli] = useState(false), [motDePasse, setMotDePasse] = useState('');
+  if (motDePasse) return (
+    <Cadre erreur={erreur}>
+      <form className="section" key="ancien" onSubmit={(e) => void envoi(async (d) => { await reprendreAvecAncien(local, String(d.get('ancien')), motDePasse); suite(); })(e)}>
+        <DonneesAnciennes bouton={<button className="bouton principal" disabled={occupe}>{occupe ? 'Vérification en cours' : 'Ouvrir mes données'}</button>} />
+        <button type="button" className="bouton" onClick={() => { setErreur(''); setMotDePasse(''); setOubli(true); }}>Je ne l'ai plus</button>
+      </form>
+    </Cadre>
+  );
   if (oubli) return (
     <Cadre erreur="">
       <h1>Mot de passe oublié</h1>
-      <p>Personne ne peut ouvrir les données de cet appareil sans lui. Vous pouvez effacer Siloto de cet appareil, choisir un nouveau mot de passe avec un code de secours, puis reprendre une copie de sauvegarde.</p>
-      <p className="alerte">Ce qui n'est pas dans une copie sera perdu définitivement.</p>
+      <p>Le plus simple : déconnectez cet appareil, puis touchez « Mot de passe oublié » et saisissez un code de secours.</p>
+      <button type="button" className="bouton" onClick={() => void envoyer('/deconnexion').catch(() => {}).then(allerConnexion)}>Me déconnecter</button>
+      <p className="alerte">Sinon, vous pouvez effacer Siloto de cet appareil. Ce qui n'est ni dans votre compte, ni dans une copie sera perdu définitivement.</p>
       <button type="button" className="bouton principal" onClick={() => setOubli(false)}>Revenir</button>
       <button type="button" className="bouton" onClick={() => void viderAppareil(local, true).then(() => location.reload())}>Tout effacer de cet appareil</button>
     </Cadre>
@@ -44,10 +54,10 @@ export function Verrou({ autre, suite }: { /** Ces données viennent d'un autre 
       <h1>Siloto est verrouillé</h1>
       <p>Saisissez votre mot de passe pour ouvrir vos données.</p>
       {autre && <p className="alerte">Cet appareil garde les données d'un autre compte que le vôtre. Si ce ne sont pas les vôtres, utilisez votre propre appareil, ou un autre profil dans ce navigateur.</p>}
-      <form className="section" onSubmit={(e) => void envoi(async (d) => { await ouvrirVerrou(local, String(d.get('phrase'))); if (!autre) await retenir(local); suite(); })(e)}>
+      <form className="section" onSubmit={(e) => void envoi(async (d) => { const m = String(d.get('phrase')); if ((await deverrouiller(local, m, autre)) === 'ancien') return setMotDePasse(m); suite(); })(e)}>
         <Ancre />
-        <label>Mot de passe de cet appareil<input name="phrase" type="password" required autoComplete="current-password" autoFocus /></label>
-        {erreur && <p className="discret">Si vous l'avez changé sur un autre appareil, celui-ci garde l'ancien. Si vous n'en avez jamais choisi, saisissez votre phrase.</p>}
+        <label>Mot de passe<input name="phrase" type="password" required autoComplete="current-password" autoFocus /></label>
+        {erreur && <p className="discret">Sans réseau, un mot de passe changé sur un autre appareil n'est pas encore connu ici : essayez l'ancien.</p>}
         <Souvenir />
         <button className="bouton principal" disabled={occupe}>{occupe ? 'Vérification en cours' : 'Ouvrir'}</button>
       </form>
@@ -56,19 +66,19 @@ export function Verrou({ autre, suite }: { /** Ces données viennent d'un autre 
   );
 }
 
-/** Connecté, mais sans données protégées ici : après un code de secours, une clé d'accès ou un effacement. */
+/** Connecté, mais cet appareil n'a pas encore les données du compte : après un effacement, ou à la première ouverture depuis que le compte est partagé. */
 export function Proteger({ existe, suite }: { /** Le compte a déjà un mot de passe. */ existe: boolean; suite: () => void }) {
   const [choisir, setChoisir] = useState(!existe), { erreur, occupe, envoi } = useSaisie();
   if (choisir) return <ChoisirMotDePasse suite={suite} />;
   return (
     <Cadre erreur={erreur}>
-      <h1>Ouvrir Siloto sur cet appareil</h1>
-      <p>Saisissez votre mot de passe. Il protégera aussi les données de cet appareil.</p>
-      <form className="section" onSubmit={(e) => void envoi(async (d) => { const m = String(d.get('motdepasse')); await entrer(m); await ouvrirAppareil(local, m); suite(); })(e)}>
+      <h1>Confirmez votre mot de passe</h1>
+      <p>Une seule fois sur cet appareil. Vous y retrouverez ensuite les mêmes données que sur vos autres appareils.</p>
+      <form className="section" onSubmit={(e) => void envoi(async (d) => { const m = String(d.get('motdepasse')); await relierOuvert(local, m); suite(); })(e)}>
         <Ancre />
         <label>Mot de passe<input name="motdepasse" type="password" required autoComplete="current-password" autoFocus /></label>
         <Souvenir />
-        <button className="bouton principal" disabled={occupe}>{occupe ? 'Vérification en cours' : 'Ouvrir Siloto'}</button>
+        <button className="bouton principal" disabled={occupe}>{occupe ? 'Vérification en cours' : 'Continuer'}</button>
       </form>
       <button type="button" className="bouton" onClick={() => setChoisir(true)}>J'ai oublié mon mot de passe</button>
     </Cadre>
@@ -81,11 +91,11 @@ export function ChoisirMotDePasse({ suite }: { suite: () => void }) {
   return (
     <Cadre erreur={erreur}>
       <h1>Choisir votre mot de passe</h1>
-      <p>Un seul mot de passe remplace désormais la phrase de l'appareil et la clé d'accès. Vos données ne changent pas.</p>
+      <p>Il sera le même sur tous vos appareils. Vos données ne changent pas.</p>
       <form className="section" onSubmit={(e) => void envoi(async (d) => {
         const m = String(d.get('nouveau')), non = refus(m, String(d.get('encore')));
         if (non) return setErreur(non);
-        try { await poserMotDePasse(local, m); } catch (x) { if (!estPreuveRequise(x)) throw x; return setErreur('Déconnectez-vous, puis entrez avec un code de secours pour choisir un nouveau mot de passe.'); }
+        try { await poserMotDePasse(local, m); } catch (x) { if (!estPreuveRequise(x) && !(x instanceof CleManquante)) throw x; return setErreur('Déconnectez-vous, puis touchez « Mot de passe oublié » et saisissez un code de secours.'); }
         suite();
       })(e)}>
         <NouveauMotDePasse libelle="Nouveau mot de passe" />
@@ -120,7 +130,7 @@ export function ChangerMotDePasse() {
       if (non) return setErreur(non);
       await poserMotDePasse(local, m, String(d.get('actuel')));
       f.reset();
-      setRetour('Mot de passe changé. Vos autres appareils restent ouverts, et vos anciennes copies gardent leur phrase.');
+      setRetour('Mot de passe changé pour tout votre compte. Vos autres appareils restent ouverts, et vos anciennes copies gardent leur phrase.');
     })(e); }}>
       <label>Mot de passe actuel<input name="actuel" type="password" required autoComplete="current-password" /></label>
       <NouveauMotDePasse libelle="Nouveau mot de passe" />

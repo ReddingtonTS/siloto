@@ -1,6 +1,7 @@
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import { aleatoire, empreinte, memeSecret, normaliserCode, nouveauCodeSecours } from '../crypto.ts';
 import { ErreurApi } from '../erreurs.ts';
+import { lireTrousseau, remplacerTrousseau } from './coffre.ts';
 import { lireDefi, optionsCreation, verifierConnexion, verifierEnregistrement, type Cadre, type Cle, type Defi } from '../modules/webauthn.ts';
 
 /** Ce que Siloto utilise de D1, la base de Cloudflare. Un `batch` est une transaction : tout passe, ou rien. */
@@ -97,14 +98,15 @@ const poser = async (p: Porte, compte: number, preuve: string) => r(p, 'INSERT I
 const dejaPris = { motsdepasse: new ErreurApi(409, 'mot_de_passe_refuse', 'Ce mot de passe ne peut pas être utilisé. Choisissez-en un autre.') };
 
 export async function installerParMotDePasse(p: Porte, e: { code: string; preuve: string; appareil: string }) {
-  const compte = await placeOuverte(p, e.code), s = await ouvrirSession(p, compte, e.appareil, null), c = await renouvelerCodes(p, compte);
+  const compte = await placeOuverte(p, e.code), s = await ouvrirSession(p, compte, e.appareil, null);
   await ensemble(p, [
     r(p, 'INSERT INTO comptes (id, identifiant, creeLe) VALUES (?, ?, ?)', compte, aleatoire(32), le(p)),
     r(p, 'DELETE FROM invitations WHERE id = ?', compte),
-    await poser(p, compte, e.preuve), ...c.requetes, s.requete, noter(p, compte, 'compte.cree', e.appareil),
+    await poser(p, compte, e.preuve), s.requete, noter(p, compte, 'compte.cree', e.appareil),
     ...(compte === INVITE ? [noter(p, PRINCIPAL, 'invitation.acceptee')] : []),
   ], { comptes: placePrise(), ...dejaPris });
-  return { codes: c.codes, jeton: s.jeton };
+  // Les codes de secours viennent ensuite de l'appareil : lui seul peut y enfermer la clé des données.
+  return s.jeton;
 }
 
 /** Avec une session ouverte, renouvelle seulement la preuve d'identité ; sinon ouvre une session. */
@@ -122,9 +124,12 @@ export async function connecterParMotDePasse(p: Porte, e: { preuve: string; appa
 }
 
 /** Le premier mot de passe d'un compte ancien se pose avec la seule session. Ensuite, il faut une preuve récente. */
-export async function changerMotDePasse(p: Porte, s: Session, preuve: string) {
+export async function changerMotDePasse(p: Porte, s: Session, preuve: string, trousseau?: { id: string; enveloppe: string }, recommencer = false) {
   if (!preuveRecente(p, s) && (await aMotDePasse(p, s.compte))) throw new ErreurApi(403, 'preuve_requise', 'Confirmez votre identité pour continuer.');
-  await ensemble(p, [await poser(p, s.compte, preuve), noter(p, s.compte, 'motdepasse.change')], dejaPris);
+  // Changer le mot de passe sans la clé rendrait les données en ligne illisibles : il faut l'avoir, ou demander clairement à repartir de zéro.
+  const actuel = await lireTrousseau(p, s.compte);
+  if (actuel && !recommencer && trousseau?.id !== actuel.id) throw new ErreurApi(409, 'autre_trousseau', 'La clé de ce compte a changé.');
+  await ensemble(p, [...(trousseau ? remplacerTrousseau(p, s.compte, trousseau, recommencer) : []), await poser(p, s.compte, preuve), noter(p, s.compte, 'motdepasse.change')], dejaPris);
 }
 
 /* ---- Second compte, géré par le compte principal ---- */
@@ -145,10 +150,10 @@ export async function annulerInvitation(p: Porte, s: Session) {
   await ensemble(p, [r(p, 'DELETE FROM invitations'), noter(p, s.compte, 'invitation.annulee')]);
 }
 
-/** Retire l'accès en ligne. Les données de cette personne sont sur ses appareils : elles y restent. */
+/** Retire l'accès en ligne et les données chiffrées qui s'y trouvent. Celles des appareils de cette personne y restent. */
 export async function retirerInvite(p: Porte, s: Session) {
   reserve(s);
-  await ensemble(p, [...['sessions', 'cles', 'codes', 'motsdepasse', 'journal'].map((t) => r(p, `DELETE FROM ${t} WHERE compte = ?`, INVITE)), r(p, 'DELETE FROM comptes WHERE id = ?', INVITE), noter(p, s.compte, 'compte.retire')]);
+  await ensemble(p, [...['sessions', 'cles', 'codes', 'motsdepasse', 'journal', 'objets', 'morceaux', 'trousseaux'].map((t) => r(p, `DELETE FROM ${t} WHERE compte = ?`, INVITE)), r(p, 'DELETE FROM comptes WHERE id = ?', INVITE), noter(p, s.compte, 'compte.retire')]);
 }
 
 export async function optionsAjout(p: Porte, compte: number) {
@@ -219,18 +224,22 @@ export async function connecter(p: Porte, e: { reponse: AuthenticationResponseJS
   return s.jeton;
 }
 
-export async function connecterParCode(p: Porte, code: string, appareil: string) {
-  const pris = await r(p, 'UPDATE codes SET utiliseLe = ? WHERE empreinte = ? AND utiliseLe IS NULL RETURNING compte', le(p), await empreinte(normaliserCode(code))).first<{ compte: number }>();
+/** `secret` : une preuve tirée du code par l'appareil, ou un code d'avant, tel quel. Le code qui ouvre les données n'arrive donc jamais ici. */
+export async function connecterParCode(p: Porte, secret: { code: string } | { preuve: string }, appareil: string) {
+  const pris = await r(p, 'UPDATE codes SET utiliseLe = ? WHERE empreinte = ? AND utiliseLe IS NULL RETURNING compte, enveloppe', le(p), await empreinte('preuve' in secret ? secret.preuve : normaliserCode(secret.code))).first<{ compte: number; enveloppe: string | null }>();
   if (!pris) throw new ErreurApi(401, 'code_invalide', "Ce code de secours n'est pas valable ou a déjà servi.");
   const s = await ouvrirSession(p, pris.compte, appareil, null);
   await ensemble(p, [s.requete, noter(p, pris.compte, 'connexion.secours', appareil)]);
-  return s.jeton;
+  return { jeton: s.jeton, enveloppe: pris.enveloppe };
 }
 
-export async function nouveauxCodes(p: Porte, compte: number) {
-  const c = await renouvelerCodes(p, compte);
-  await ensemble(p, [...c.requetes, noter(p, compte, 'codes.renouveles')]);
-  return c.codes;
+/** Les codes sont créés sur l'appareil. Chacun enferme aussi la clé du compte : il rend les données, pas seulement la connexion. */
+export async function poserCodes(p: Porte, compte: number, codes: { preuve: string; enveloppe: string }[]) {
+  await ensemble(p, [
+    r(p, 'DELETE FROM codes WHERE compte = ?', compte),
+    ...(await Promise.all(codes.map(async (c) => r(p, 'INSERT INTO codes (empreinte, compte, enveloppe) VALUES (?, ?, ?)', await empreinte(c.preuve), compte, c.enveloppe)))),
+    noter(p, compte, 'codes.renouveles'),
+  ]);
 }
 
 /* ---- Sessions ---- */
@@ -257,15 +266,15 @@ export async function securite(p: Porte, actuelle: Session) {
   const motDePasse = await aMotDePasse(p, moi);
   const [cles, appareils, codes, journal, invites, invitations] = await p.base.batch<never>([
     r(p, 'SELECT id, nom, creeLe, utiliseeLe FROM cles WHERE compte = ? ORDER BY creeLe', moi), r(p, 'SELECT id, appareil, creeLe, vueLe FROM sessions WHERE compte = ? AND expireLe > ? ORDER BY vueLe DESC', moi, le(p)),
-    r(p, 'SELECT count(*) AS n FROM codes WHERE compte = ? AND utiliseLe IS NULL', moi), r(p, 'SELECT id, action, detail, le FROM journal WHERE compte = ? ORDER BY le DESC LIMIT 30', moi),
+    r(p, 'SELECT count(*) AS n, count(enveloppe) AS complets FROM codes WHERE compte = ? AND utiliseLe IS NULL', moi), r(p, 'SELECT id, action, detail, le FROM journal WHERE compte = ? ORDER BY le DESC LIMIT 30', moi),
     r(p, 'SELECT creeLe FROM comptes WHERE id = ?', INVITE), r(p, 'SELECT expireLe FROM invitations WHERE expireLe > ?', le(p)),
-  ]) as unknown as [{ results: LigneCle[] }, { results: Session[] }, { results: { n: number }[] }, { results: { id: string; action: string; detail: string | null; le: number }[] }, { results: { creeLe: number }[] }, { results: { expireLe: number }[] }];
+  ]) as unknown as [{ results: LigneCle[] }, { results: Session[] }, { results: { n: number; complets: number }[] }, { results: { id: string; action: string; detail: string | null; le: number }[] }, { results: { creeLe: number }[] }, { results: { expireLe: number }[] }];
   const invite = invites.results[0], invitation = invitations.results[0];
   return {
     cles: cles.results.map((k) => ({ ...k, creeLe: date(k.creeLe), utiliseeLe: date(k.utiliseeLe) })),
     appareils: appareils.results.map((a) => ({ id: a.id, appareil: a.appareil, creeLe: date(a.creeLe), vueLe: date(a.vueLe), actuel: a.id === actuelle.id })),
     motDePasse,
-    codesRestants: codes.results[0]!.n,
+    codesRestants: codes.results[0]!.n, codesComplets: codes.results[0]!.complets,
     journal: journal.results.map((j) => ({ ...j, le: date(j.le) })),
     // Le compte invité ne voit rien de l'autre, et le principal voit seulement que le second compte existe.
     ...(moi === PRINCIPAL ? { second: { compte: invite ? { creeLe: date(invite.creeLe) } : null, invitationJusquA: invitation ? date(invitation.expireLe) : null } } : {}),
