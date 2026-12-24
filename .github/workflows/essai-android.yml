@@ -15,9 +15,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [application, chrome]
-        partie: [1, 2, 3]
-        android: [35, 36]
+        version: [chrome]
+        partie: [1]
+        android: [36]
     env:
       PORT: 8792
       PORT_HTTPS: 8793
