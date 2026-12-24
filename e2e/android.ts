@@ -254,20 +254,6 @@ await situation('Première connexion, adresse et mot de passe saisis une fois', 
   if (CHROME) await attendreMs(35_000);
 });
 
-if (CHROME) await situation('Le menu de Chrome propose d’installer Siloto', async () => {
-  const erreurs = (await commande('Page.getInstallabilityErrors', {})) as unknown as { result: { installabilityErrors: unknown[] } };
-  if (erreurs.result.installabilityErrors.length) throw new Error(`Non installable : ${JSON.stringify(erreurs.result)}`);
-  await toucherAndroid(/^(Customize and control Google Chrome|More options)$/);
-  await attendreMs(2000);
-  photo('installer-menu');
-  await toucherAndroid(/^(Install app|Add to Home screen|Install and add to Home screen)/i);
-  await attendreMs(2500);
-  photo('installer');
-  // La suite passe par un service de Google, qui doit joindre l'adresse : impossible avec une adresse de cette machine.
-  await toucherAndroid(/^Cancel$/);
-}, '1');
-
-
 await situation('Fermeture complète, puis réouverture (deux fois)', async () => {
   for (let i = 0; i < 2; i++) { arreter(); lancer(); await accesDirect('Réouverture'); }
 }, '1');
@@ -327,6 +313,20 @@ await situation('Hors ligne : réouverture, lecture et saisie', async () => {
   arreter();
   lancer();
   await accesDirect('Retour du réseau', HORS_LIGNE);
+}, '1');
+
+// En dernier : sur Android 16 simulé, Chrome ne répond plus au lien de débogage après ce menu, une fois relancé.
+if (CHROME) await situation('Le menu de Chrome propose d’installer Siloto', async () => {
+  const erreurs = (await commande('Page.getInstallabilityErrors', {})) as unknown as { result: { installabilityErrors: unknown[] } };
+  if (erreurs.result.installabilityErrors.length) throw new Error(`Non installable : ${JSON.stringify(erreurs.result)}`);
+  await toucherAndroid(/^(Customize and control Google Chrome|More options)$/);
+  await attendreMs(2000);
+  photo('installer-menu');
+  await toucherAndroid(/^(Install app|Add to Home screen|Install and add to Home screen)/i);
+  await attendreMs(2500);
+  photo('installer');
+  // La suite passe par un service de Google, qui doit joindre l'adresse : impossible avec une adresse de cette machine.
+  await toucherAndroid(/^Cancel$/);
 }, '1');
 
 await situation('Copie chiffrée enregistrée dans Téléchargements', async () => {
