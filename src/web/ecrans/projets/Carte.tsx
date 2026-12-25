@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react';
 import { etatCoffre } from '../../../partage/finances.ts';
 import { comptes, etapesDe, themeDe } from '../../../partage/projets.ts';
 import type { Coffre, Projet } from '../../../partage/types-fiches.ts';
@@ -26,9 +26,15 @@ export function Sommes({ p, tout }: { p: F<Projet>; tout: Tout }) {
 
 export interface Prise { saisir: (e: PointerEvent<HTMLButtonElement>) => void; clavier: (e: KeyboardEvent) => void }
 export function Carte({ p, tout, prise, enMain, ranger, monter, descendre }: { p: F<Projet>; tout: Tout; prise: Prise | null; enMain: boolean; ranger: boolean; monter?: (() => void) | undefined; descendre?: (() => void) | undefined }) {
-  const c = p.champs, siennes = etapesDe(p.id, tout.etapes), [ouvert, setOuvert] = useState(false), limite = useEtroit() ? 4 : 6, fiche = `#/projets/${p.id}`;
+  const c = p.champs, siennes = etapesDe(p.id, tout.etapes), [ouvert, setOuvert] = useState(false), etroit = useEtroit(), limite = etroit ? Infinity : 6, fiche = `#/projets/${p.id}`;
   // Une seule étape de trop : autant la montrer que d'ajouter un bouton à sa place.
   const coupe = siennes.length > limite + 1, vues = coupe && !ouvert ? siennes.slice(0, limite) : siennes;
+  // Sur téléphone, toutes les étapes sont là et défilent dans la carte. La liste s'ouvre à la première étape à faire. Un fondu signale celles qui restent au-dessus ou dessous.
+  const liste = useRef<HTMLUListElement>(null);
+  const reste = () => { const l = liste.current; l?.toggleAttribute('data-suite', l.scrollHeight - l.clientHeight - l.scrollTop > 4); l?.toggleAttribute('data-avant', l.scrollTop > 4); };
+  useEffect(() => { const l = liste.current, i = siennes.findIndex((e) => !e.champs.faite); if (etroit && l && i > 0) l.scrollTop = (l.children[i] as HTMLElement).offsetTop - (l.children[0] as HTMLElement).offsetTop - 14; /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [etroit]);
+  useEffect(() => { const l = liste.current; if (!etroit || !l) return; const o = new ResizeObserver(reste); o.observe(l); reste(); return () => { o.disconnect(); l.removeAttribute('data-suite'); l.removeAttribute('data-avant'); }; }, [etroit, siennes.length]);
+  const quand = etroit && c.statut === 'avenir' && (c.debut ? `Début : ${court(c.debut)}` : c.fin && `Échéance : ${court(c.fin)}`);
   return (
     <article className={`carte-pr${enMain ? ' en-main' : ''}`} aria-label={c.nom} data-projet={p.id}>
       <div className="couverture-pr"><a href={fiche} tabIndex={-1} aria-hidden="true" draggable={false}><Couverture p={p} /></a><Badge statut={c.statut} />
@@ -36,10 +42,10 @@ export function Carte({ p, tout, prise, enMain, ranger, monter, descendre }: { p
         <button type="button" className="menu-pr" aria-label={`Options, ${c.nom}`} onClick={() => tout.ouvrir({ quoi: 'options', p })}><Icone nom="suite" /></button></div>
       {ranger && <div className="ranger-pr"><button type="button" className="bouton" aria-label={`Déplacer ${c.nom} vers le haut`} disabled={!monter} onClick={monter}><Icone nom="monte" />Vers le haut</button><button type="button" className="bouton" aria-label={`Déplacer ${c.nom} vers le bas`} disabled={!descendre} onClick={descendre}><Icone nom="descend" />Vers le bas</button></div>}
       <div className="corps-pr">
-        <div className="nom-pr"><span><Icone nom={ICONES[themeDe(c)]} taille={26} /></span><h3><a href={fiche}>{c.nom}</a></h3></div>
+        <div className="nom-pr"><span><Icone nom={ICONES[themeDe(c)]} taille={26} /></span><h3><a href={fiche}>{c.nom}</a>{quand && <small>{quand}</small>}</h3></div>
         {c.description && <p className="resume-pr">{c.description}</p>}
         <Avancement etapes={siennes} />
-        {siennes.length > 0 ? <ul className="etapes-pr" aria-label={`Étapes, ${c.nom}`}>{vues.map((e) => { const s = e.champs.sousTaches ?? []; return (
+        {siennes.length > 0 ? <ul ref={liste} onScroll={etroit ? reste : undefined} className="etapes-pr" aria-label={`Étapes, ${c.nom}`}>{vues.map((e) => { const s = e.champs.sousTaches ?? []; return (
           <li key={e.id}><label><input type="checkbox" checked={!!e.champs.faite} onChange={() => cocher(e.id)} aria-label={e.champs.titre} /><span>{e.champs.titre}{(e.champs.jour && !e.champs.faite || s.length > 0) && <small>{[e.champs.jour && !e.champs.faite && court(e.champs.jour), s.length > 0 && `${s.filter((x) => x.faite).length} sur ${s.length} sous-tâche${s.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}</small>}</span></label></li>
         ); })}</ul> : c.statut !== 'termine' && <a className="lien-pr" href={fiche}><Icone nom="plus" taille={18} />Ajouter les étapes</a>}
         {coupe && <button type="button" className="lien-pr" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>{ouvert ? 'Voir moins' : `Voir toutes les étapes (${siennes.length})`}<Icone nom={ouvert ? 'haut' : 'bas'} taille={18} /></button>}

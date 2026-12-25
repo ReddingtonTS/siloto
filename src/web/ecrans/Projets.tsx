@@ -10,6 +10,7 @@ import { Carte, useEtroit } from './projets/Carte.tsx';
 import { BoiteOptions, Confirmer, court, edition, ICONES, nouveau, ranger, SaisieEtape, type Ouvert, type Tout } from './projets/commun.tsx';
 import { SaisieCriteres, SaisieOption } from './projets/Comparer.tsx';
 import { PaysageProjets } from './projets/decor.tsx';
+import { BoiteListe, Defile } from './projets/Defile.tsx';
 import { Fiche, RelierDepenses } from './projets/Fiche.tsx';
 import { Propositions } from './projets/Propositions.tsx';
 import { useBarreDuBas, useEffacer } from './sport/commun.tsx';
@@ -18,7 +19,7 @@ type Groupe = 'actif' | 'avenir' | 'termine';
 const ICONES_FILTRE: Record<Groupe, NomIcone> = { actif: 'lire', avenir: 'calendrier', termine: 'valide' };
 
 function Liste({ tout }: { tout: Tout }) {
-  const [filtre, setFiltre] = useState<Groupe>('actif'), [tri, setTri] = useState<'moi' | 'priorite'>('moi'), [rangement, setRangement] = useState(false), [toutes, setToutes] = useState(false), [glisse, setGlisse] = useState<{ id: string; ordre: string[] } | null>(null);
+  const [filtre, setFiltre] = useState<Groupe>('actif'), [tri, setTri] = useState<'moi' | 'priorite'>('moi'), [rangement, setRangement] = useState(false), [menu, setMenu] = useState(false), [glisse, setGlisse] = useState<{ id: string; ordre: string[] } | null>(null);
   const etroit = useEtroit(), dernier = useRef(glisse), ordonnes = enOrdre(tout.projets.filter((p) => !p.champs.archive)), de = (g: Groupe) => ordonnes.filter((p) => groupe(p.champs) === g);
   dernier.current = glisse;
   const base = de(filtre), montres = tri === 'priorite' ? parPriorite(base) : glisse ? glisse.ordre.flatMap((id) => base.find((p) => p.id === id) ?? []) : base, avenir = de('avenir'), archives = enOrdre(tout.projets.filter((p) => p.champs.archive));
@@ -28,7 +29,7 @@ function Liste({ tout }: { tout: Tout }) {
 
   // Le glisser suit le doigt ou la souris. L'ordre n'est enregistré qu'au relâchement.
   const ecrireRef = useRef(ecrire); ecrireRef.current = ecrire;
-  const saisie = (id: string) => (e: PointerEvent<HTMLButtonElement>) => { if (e.button) return; e.preventDefault(); e.currentTarget.focus(); setToutes(true); setGlisse({ id, ordre: ordonnes.map((p) => p.id) }); };
+  const saisie = (id: string) => (e: PointerEvent<HTMLButtonElement>) => { if (e.button) return; e.preventDefault(); e.currentTarget.focus(); setGlisse({ id, ordre: ordonnes.map((p) => p.id) }); };
   const enCours = glisse?.id;
   useEffect(() => {
     if (!enCours) return;
@@ -45,26 +46,28 @@ function Liste({ tout }: { tout: Tout }) {
   }, [enCours]);
   const clavier = (id: string, i: number) => (e: KeyboardEvent) => { const v = /^Arrow(Up|Left)$/.test(e.key) ? -1 : /^Arrow(Down|Right)$/.test(e.key) ? 1 : 0; if (v) { e.preventDefault(); placer(id, base[i + v]?.id); } };
 
-  // Un projet qui vient d'arriver se voit tout de suite, même à la suite des autres.
-  const nombre = useRef(base.length);
-  useEffect(() => { if (base.length > nombre.current) setToutes(true); nombre.current = base.length; }, [base.length]);
-
-  // Sur téléphone, les deux premières cartes, puis les autres à la demande.
-  const limite = etroit && !toutes && !rangement ? 2 : Infinity, reste = montres.length - limite;
+  // Sur téléphone, on glisse d'un projet à l'autre. Pour les ranger, ils se remettent les uns sous les autres.
+  const defile = etroit && !rangement && montres.length > 0, nomListe = filtre === 'termine' ? 'Projets terminés' : `Projets ${STATUTS.find(([s]) => s === filtre)![1].toLowerCase()}`;
+  const cartes = montres.map((p, i) => {
+    const monter = libre && i > 0 ? () => placer(p.id, base[i - 1]!.id) : undefined, descendre = libre && i < base.length - 1 ? () => placer(p.id, base[i + 1]!.id) : undefined;
+    return <Carte key={p.id} p={p} tout={tout} enMain={glisse?.id === p.id} ranger={rangement} prise={libre && !defile ? { saisir: saisie(p.id), clavier: clavier(p.id, i) } : null} monter={monter} descendre={descendre} />;
+  });
+  const lesArchives = archives.length > 0 && <details className="panneau archives-pr"><summary>Projets archivés ({archives.length})</summary><ul>{archives.map((p) => <li key={p.id}><a href={`#/projets/${p.id}`}>{p.champs.nom}</a><button type="button" className="bouton" aria-label={`Sortir ${p.champs.nom} des archives`} onClick={() => void saisir('projet', p.id, 'modifier', { archive: false })}>Reprendre</button></li>)}</ul></details>;
+  const creer = () => tout.ouvrir({ quoi: 'nouveau' });
   return (
     <>
-      <header className="entete-fa"><PaysageProjets /><span className="rond-s"><Icone nom="couches" taille={30} /></span><h1>Mes projets</h1><p>Les grands chantiers de ma vie, étape par étape.</p><button type="button" className="bouton principal" onClick={() => tout.ouvrir({ quoi: 'nouveau' })}><Icone nom="plus" />Nouveau projet</button></header>
+      {etroit ? <header className="tete-liste-pr"><h1>Mes projets</h1>{rangement ? <button type="button" className="bouton principal" onClick={() => setRangement(false)}>Terminer</button> : <>
+        {(base.length > 1 || archives.length > 0) && <button type="button" className="rond" aria-label="Afficher et ranger" onClick={() => setMenu(true)}><Icone nom="suite" /></button>}
+        <button type="button" className="rond ajout-pr" aria-label="Nouveau projet" onClick={creer}><Icone nom="plus" taille={26} /></button></>}</header>
+      : <header className="entete-fa"><PaysageProjets /><span className="rond-s"><Icone nom="couches" taille={30} /></span><h1>Mes projets</h1><p>Les grands chantiers de ma vie, étape par étape.</p><button type="button" className="bouton principal" onClick={creer}><Icone nom="plus" />Nouveau projet</button></header>}
       <div className="outils-pr">
-        <div role="group" aria-label="Filtrer les projets">{STATUTS.map(([s, nom]) => <button type="button" key={s} className="bouton" aria-pressed={filtre === s} onClick={() => { setFiltre(s); setToutes(false); nombre.current = de(s).length; }}><Icone nom={ICONES_FILTRE[s]} taille={18} />{s === 'termine' ? 'Terminés' : nom} ({de(s).length})</button>)}</div>
-        {base.length > 1 && <div><button type="button" className="bouton" aria-pressed={rangement} disabled={tri !== 'moi'} onClick={() => setRangement(!rangement)}><Icone nom="ordre" taille={18} />{rangement ? 'Terminer' : 'Réorganiser'}</button><div className="tri-pr"><select aria-label="Affichage" value={tri} onChange={(e) => { setTri(e.target.value as 'moi'); setRangement(false); }}><option value="moi">Mon ordre</option><option value="priorite">Par priorité</option></select></div></div>}
+        <div role="group" aria-label="Filtrer les projets">{STATUTS.map(([s, nom]) => <button type="button" key={s} className="bouton" aria-pressed={filtre === s} onClick={() => { setFiltre(s); if (etroit) setRangement(false); }}><Icone nom={ICONES_FILTRE[s]} taille={18} />{s === 'termine' ? 'Terminés' : nom} ({de(s).length})</button>)}</div>
+        {!etroit && base.length > 1 && <div><button type="button" className="bouton" aria-pressed={rangement} disabled={tri !== 'moi'} onClick={() => setRangement(!rangement)}><Icone nom="ordre" taille={18} />{rangement ? 'Terminer' : 'Réorganiser'}</button><div className="tri-pr"><select aria-label="Affichage" value={tri} onChange={(e) => { setTri(e.target.value as 'moi'); setRangement(false); }}><option value="moi">Mon ordre</option><option value="priorite">Par priorité</option></select></div></div>}
       </div>
-      {montres.length ? <section aria-label={filtre === 'termine' ? 'Projets terminés' : `Projets ${STATUTS.find(([s]) => s === filtre)![1].toLowerCase()}`} className={`grille-pr${glisse ? ' glisse' : ''}${rangement ? ' resserree' : ''}`}>{montres.slice(0, limite).map((p, i) => {
-        const monter = libre && i > 0 ? () => placer(p.id, base[i - 1]!.id) : undefined, descendre = libre && i < base.length - 1 ? () => placer(p.id, base[i + 1]!.id) : undefined;
-        return <Carte key={p.id} p={p} tout={tout} enMain={glisse?.id === p.id} ranger={rangement} prise={libre ? { saisir: saisie(p.id), clavier: clavier(p.id, i) } : null} monter={monter} descendre={descendre} />;
-      })}</section> : <section className="panneau"><Vide>{!tout.projets.length ? 'Donnez un nom à votre projet. Tout le reste est facultatif.' : filtre === 'actif' ? 'Aucun projet en cours pour le moment.' : filtre === 'avenir' ? 'Aucun projet à venir pour le moment.' : 'Aucun projet terminé pour le moment.'}</Vide></section>}
-      {reste > 0 && <button type="button" className="bouton autres-pr" onClick={() => setToutes(true)}>{reste > 1 ? `Voir les ${reste} autres projets` : 'Voir l’autre projet'}<Icone nom="bas" taille={18} /></button>}
-      {filtre === 'actif' && avenir.length > 0 && <section className="prochains-pr" aria-label="Mes prochains projets"><div className="titre-s"><Icone nom="objectif" taille={28} /><h2>Mes prochains projets</h2></div><ul>{avenir.map((p) => <li key={p.id}><a href={`#/projets/${p.id}`}><span className="tuile-pr"><Icone nom={ICONES[themeDe(p.champs)]} taille={24} /></span><strong>{p.champs.nom}</strong>{(p.champs.debut || p.champs.fin) && <small>{p.champs.debut ? `Début : ${court(p.champs.debut)}` : `Échéance : ${court(p.champs.fin!)}`}</small>}<Icone nom="apres" taille={20} /></a></li>)}</ul></section>}
-      {archives.length > 0 && <details className="panneau archives-pr"><summary>Projets archivés ({archives.length})</summary><ul>{archives.map((p) => <li key={p.id}><a href={`#/projets/${p.id}`}>{p.champs.nom}</a><button type="button" className="bouton" aria-label={`Sortir ${p.champs.nom} des archives`} onClick={() => void saisir('projet', p.id, 'modifier', { archive: false })}>Reprendre</button></li>)}</ul></details>}
+      {defile ? <Defile key={filtre} nom={nomListe} ids={montres.map((p) => p.id)}>{cartes}</Defile> : montres.length ? <section aria-label={nomListe} className={`grille-pr${glisse ? ' glisse' : ''}${rangement ? ' resserree' : ''}`}>{cartes}</section> : <section className="panneau"><Vide>{!tout.projets.length ? 'Donnez un nom à votre projet. Tout le reste est facultatif.' : filtre === 'actif' ? 'Aucun projet en cours pour le moment.' : filtre === 'avenir' ? 'Aucun projet à venir pour le moment.' : 'Aucun projet terminé pour le moment.'}</Vide></section>}
+      {!etroit && filtre === 'actif' && avenir.length > 0 && <section className="prochains-pr" aria-label="Mes prochains projets"><div className="titre-s"><Icone nom="objectif" taille={28} /><h2>Mes prochains projets</h2></div><ul>{avenir.map((p) => <li key={p.id}><a href={`#/projets/${p.id}`}><span className="tuile-pr"><Icone nom={ICONES[themeDe(p.champs)]} taille={24} /></span><strong>{p.champs.nom}</strong>{(p.champs.debut || p.champs.fin) && <small>{p.champs.debut ? `Début : ${court(p.champs.debut)}` : `Échéance : ${court(p.champs.fin!)}`}</small>}<Icone nom="apres" taille={20} /></a></li>)}</ul></section>}
+      {!etroit && lesArchives}
+      {menu && <BoiteListe tri={tri} trier={setTri} reorganiser={base.length > 1 ? () => { setTri('moi'); setRangement(true); } : null} archives={lesArchives} fermer={() => setMenu(false)} />}
     </>
   );
 }

@@ -282,9 +282,8 @@ test('projets : cartes, étapes, ordre, photos, Finances, Planning, hors ligne e
     await page.goto('./#/projets');
     await expect(carte('Noté hors ligne')).toBeVisible();
     await p.goto('./#/projets');
-    // Sur téléphone : deux cartes, puis les autres, dans le même ordre, avec la photo.
-    await expect(TITRES(p)).toHaveText(['Cabane', 'Kayak']);
-    await p.getByRole('button', { name: /^Voir les \d+ autres projets$/ }).click();
+    // Sur téléphone : un projet par écran, dans le même ordre, avec la photo.
+    await expect(p.locator('.defile-pr .carte-pr').first()).toBeVisible();
     expect(await TITRES(p).allTextContents()).toEqual(await TITRES(page).allTextContents());
     await expect.poll(() => centre(p, 'Potager')).toEqual({ l: 1600, c: [3, 0, 0] });
     expect(autre.problemes).toEqual([]);
@@ -512,6 +511,53 @@ test('budget d’un projet et épargne de Finances', async ({ browser }, info) =
   await contexte.close();
 });
 
+/** Sur téléphone : on glisse d'un projet à l'autre, chacun tient au-dessus de la barre, et rien n'a disparu. */
+async function unParEcran(page: Page, entier: boolean) {
+  const carte = (nom: string | RegExp) => page.getByRole('article', { name: nom }), place = page.locator('.place-pr'), largeur = page.viewportSize()!.width;
+  const glisser = async (sens: 1 | -1) => {
+    const cdp = await page.context().newCDPSession(page), y = (await carte(/^Aménager/).boundingBox())!.y + 30, doigt = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
+    await doigt('touchStart', largeur * (0.5 + 0.3 * sens));
+    for (let i = 1; i <= 10; i++) await doigt('touchMove', largeur * (0.5 + 0.3 * sens - (0.6 * sens * i) / 10));
+    await doigt('touchEnd');
+  };
+  await page.locator('.defile-pr').evaluate((e) => { e.scrollLeft = 0; scrollTo(0, 0); });
+  await expect(place).toHaveText('1 sur 4');
+  if (entier) expect(await page.evaluate(() => document.querySelector('.place-pr')!.getBoundingClientRect().bottom <= document.querySelector('nav.barre')!.getBoundingClientRect().top && document.documentElement.scrollHeight <= innerHeight)).toBe(true);
+  // Le bord du projet suivant dépasse.
+  expect((await carte('Reliure').boundingBox())!.x).toBeLessThan(largeur - 8);
+  // Les huit étapes sont dans la carte, la première à faire est visible sans rien toucher.
+  await expect(carte(/^Aménager/).getByRole('checkbox')).toHaveCount(8);
+  await expect(carte(/^Aménager/).getByRole('checkbox', { name: 'Commander les jardinières' })).toBeInViewport();
+  await glisser(1);
+  await expect(place).toHaveText('2 sur 4');
+  await expect.poll(async () => Math.round((await carte('Reliure').boundingBox())!.x)).toBe(16);
+  // Au retour de la page d'un projet, on le retrouve.
+  await carte('Reliure').getByRole('link', { name: 'Reliure', exact: true }).click();
+  await page.getByRole('link', { name: 'Revenir aux projets' }).click();
+  await expect(place).toHaveText('2 sur 4');
+  await glisser(-1);
+  await expect(place).toHaveText('1 sur 4');
+  await page.getByRole('button', { name: 'Afficher et ranger' }).click();
+  await bouton(page, 'Par priorité').click();
+  await expect(TITRES(page)).toHaveText(['Reliure', /^Aménager/, 'Trier les photos', 'Commode']);
+  await page.getByRole('button', { name: 'Afficher et ranger' }).click();
+  await bouton(page, 'Mon ordre').click();
+  await expect(TITRES(page)).toHaveText([/^Aménager/, 'Reliure', 'Trier les photos', 'Commode']);
+  await page.getByRole('button', { name: 'À venir (1)' }).click();
+  await expect(TITRES(page)).toContainText(['Lac']);
+  await page.getByRole('button', { name: 'En cours (4)' }).click();
+  // Un nouveau projet se montre aussitôt.
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await boite(page).getByLabel('Nom du projet').fill('Tout neuf');
+  await enregistrer(page);
+  await expect(place).toHaveText('5 sur 5');
+  await options(page, 'Tout neuf', 'Supprimer');
+  await bouton(page, 'Supprimer le projet').click();
+  await expect(TITRES(page)).toHaveCount(4);
+  // Le message « Projet supprimé » s'en va avant la suite.
+  await expect(page.getByRole('button', { name: 'Annuler' })).toHaveCount(0, { timeout: 15_000 });
+}
+
 for (const [nom, width, height] of [['telephone-320', 320, 568], ['telephone-360', 360, 640], ['telephone-390', 390, 844], ['telephone-430', 430, 932], ['telephone-paysage', 844, 390], ['tablette-portrait', 820, 1180], ['tablette-paysage', 1180, 820], ['portable', 1366, 768], ['grand-ecran', 1920, 1080]] as const) {
   test(`Projets, écran simulé ${nom}`, async ({ browser }) => {
     const { contexte, page, problemes } = await preparer(FICHES, browser, width, height, nom !== 'portable'), mobile = nom.startsWith('telephone');
@@ -527,7 +573,8 @@ for (const [nom, width, height] of [['telephone-320', 320, 568], ['telephone-360
         const barre = document.querySelector('nav.barre')!.getBoundingClientRect(), limite = barre.height ? barre.top : innerHeight, caches: string[] = [], rects = (e: Element) => { const r = [...e.getClientRects()]; return r.length ? r : [...e.children].flatMap((x) => [...x.getClientRects()]); };
         for (const e of vus) { e.scrollIntoView({ block: 'nearest' }); const r = rects(e)[0]!, la = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4); if (r.bottom > limite + 1 || !e.contains(la)) caches.push(nomDe(e)); }
         scrollTo(0, document.documentElement.scrollHeight);
-        const bas = Math.max(...[...main.querySelectorAll('*')].filter((e) => e.getClientRects().length && e.checkVisibility() && !e.closest('.paysage-fa')).map((e) => e.getBoundingClientRect().bottom));
+        // Dans la carte d'un téléphone, ce qui dépasse défile dedans : « caches » l'a déjà vérifié.
+        const bas = Math.max(...[...main.querySelectorAll('*')].filter((e) => e.getClientRects().length && e.checkVisibility() && !e.closest('.paysage-fa') && !e.matches('.defile-pr *')).map((e) => e.getBoundingClientRect().bottom));
         scrollTo(0, 0);
         return {
           deborde: document.documentElement.scrollWidth > innerWidth, finVisible: bas <= limite, caches, petits: vus.filter((e) => { const r = e.getBoundingClientRect(); return r.height < 44 || r.width < 35; }).map(nomDe),
@@ -537,13 +584,14 @@ for (const [nom, width, height] of [['telephone-320', 320, 568], ['telephone-360
     }
     // Le menu d'une carte et sa confirmation tiennent à l'écran. « Annuler » reste au-dessus de la barre.
     await page.goto('./#/projets');
-    if (width < 620) { await expect(page.getByRole('article')).toHaveCount(2); await page.getByRole('button', { name: 'Voir les 2 autres projets' }).click(); }
     await expect(page.getByRole('article')).toHaveCount(4);
     const lignes = await page.locator('.carte-pr').evaluateAll((l) => new Set(l.map((e) => Math.round(e.getBoundingClientRect().top))).size);
-    expect(lignes).toBe(width < 620 ? 4 : 2);
+    expect(lignes).toBe(width < 620 ? 1 : 2);
+    if (width < 620) await unParEcran(page, height > 700);
     if (nom === 'telephone-390') {
       // Au doigt : la poignée déplace la carte, la page ne défile pas à sa place.
-      await page.getByRole('button', { name: 'Réorganiser' }).click();
+      await page.getByRole('button', { name: 'Afficher et ranger' }).click();
+      await bouton(page, 'Réorganiser').click();
       const cdp = await contexte.newCDPSession(page), prise = page.getByRole('button', { name: 'Déplacer Trier les photos', exact: true });
       await prise.evaluate((e) => e.scrollIntoView({ block: 'center' }));
       const d = (await prise.boundingBox())!, x = d.x + 20, y = d.y + 20, h = (await page.getByRole('article', { name: 'Trier les photos' }).boundingBox())!.height, doigt = (type: 'touchStart' | 'touchMove' | 'touchEnd', v = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y - v }] });

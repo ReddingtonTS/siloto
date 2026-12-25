@@ -24,11 +24,9 @@ async function toucher(page: Page, nom: string) {
   await page.getByRole('main').getByRole('link', { name: nom, exact: true }).click();
 }
 
-/** Sur téléphone, Mes projets montre deux cartes, puis les autres à la demande. */
+/** Mes projets est là, avec toutes ses cartes : sur téléphone, on glisse de l'une à l'autre. */
 export async function toutVoir(page: Page) {
   await page.getByRole('heading', { name: 'Mes projets', level: 1 }).waitFor();
-  const autres = page.getByRole('button', { name: /^Voir (les \d+ autres projets|l’autre projet)$/ });
-  if (await autres.isVisible()) await autres.click();
 }
 /** Le menu d'une carte, puis l'action choisie. */
 export async function optionProjet(page: Page, projet: string, action: string) {
