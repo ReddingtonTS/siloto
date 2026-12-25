@@ -3,6 +3,7 @@ import { pluriel } from '../../../partage/bilans.ts';
 import { CATEGORIES, nomCategorie, pourcentage, taille } from '../../../partage/bibliotheque.ts';
 import type { CategorieLivre } from '../../../partage/types-fiches.ts';
 import { Boite } from '../../composants.tsx';
+import { PROTEGEE } from '../../mode.ts';
 import { useEditeur, Vide } from '../../formulaire.tsx';
 import { Icone, type NomIcone } from '../../icones.tsx';
 import { AjouterLivre, CHAMPS_LIVRE } from '../bibliotheque/AjouterLivre.tsx';
@@ -33,7 +34,7 @@ export function MaBibliotheque({ children }: { children: ReactNode }) {
         <button key={k} type="button" aria-pressed={filtre === k} aria-label={`${long} (${nombre(k)})`} onClick={() => setFiltre(k)}><Icone nom={ICONES[k]} taille={21} />{n} ({nombre(k)})</button>))}</div>
       {(retour || erreur) && <p role={erreur ? 'alert' : 'status'} className={erreur ? 'alerte' : 'retour-biblio'}>{erreur || retour}</p>}
       {livres && (vus.length ? <section className="livres-biblio" aria-label="Livres">{vus.map((l) => <CarteLivre key={l.id} l={l} ouvrir={(quoi) => setBoite({ quoi, id: l.id })} />)}</section>
-        : <Vide icone="livre">{livres.length ? 'Aucun livre dans cette catégorie.' : 'Votre bibliothèque est vide. Ajoutez un livre au format PDF : il reste sur cet appareil et se lit même hors ligne.'}</Vide>)}
+        : <Vide icone="livre">{livres.length ? 'Aucun livre dans cette catégorie.' : `Votre bibliothèque est vide. Ajoutez un livre au format PDF : il ${PROTEGEE ? 'rejoint vos autres appareils, chiffré avant de partir,' : 'reste sur cet appareil'} et se lit même hors ligne.`}</Vide>)}
       <Horizon />
       {ajout && <AjouterLivre fermer={() => setAjout(false)} fini={(m) => { setAjout(false); setFiltre('tous'); setRetour(m); }} />}
       {boite?.quoi === 'options' && choisi && <Boite titre="Options du livre" fermer={fermer}><div className="options-biblio">
@@ -43,7 +44,7 @@ export function MaBibliotheque({ children }: { children: ReactNode }) {
         <button type="button" onClick={() => setBoite({ quoi: 'supprimer', id: choisi.id })}><Icone nom="corbeille" />Retirer de ma bibliothèque</button>
       </div></Boite>}
       {boite?.quoi === 'supprimer' && choisi && <Boite titre="Retirer ce livre ?" fermer={fermer}><div className="section">
-        <p>« {choisi.champs.titre} » ira dans la corbeille pendant 30 jours, avec son PDF et votre dernière page consultée. Vous pourrez le restaurer depuis Recherche. Ensuite, son PDF sera effacé de cet appareil.</p>
+        <p>« {choisi.champs.titre} » ira dans la corbeille pendant 30 jours, avec son PDF et votre dernière page consultée. Vous pourrez le restaurer depuis la corbeille, dans Réglages. Ensuite, son PDF sera effacé de cet appareil.</p>
         <div className="actions"><button type="button" className="bouton principal" onClick={() => { fermer(); setRetour(''); supprimer('livre', choisi.id); }}>Retirer le livre</button><button type="button" className="bouton" onClick={fermer}>Annuler</button></div>
       </div></Boite>}
       {boite?.quoi === 'details' && choisi && <Details l={choisi} fermer={fermer} modifier={() => modifier(choisi)} telecharger={() => telecharger(choisi)} />}

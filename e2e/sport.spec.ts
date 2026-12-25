@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { FitBaseType, FitEncoder } from 'fit-file-parser/encoder';
 import { readFileSync } from 'node:fs';
 import { deposer, id, lire } from './finances-donnees.ts';
-import { aller } from './navigation.ts';
+import { aller, deplier } from './navigation.ts';
 import { commencer, ouvrir, photo } from './sans-compte.ts';
 
 const MAINTENANT = new Date('2026-12-24T16:20:00Z'), creeLe = '2026-12-01T08:00:00.000Z';
@@ -220,6 +220,7 @@ test('vélos, sorties, import, entretiens, sauvegarde et hors ligne', async ({ b
   await test.step('essai 20 : la sauvegarde rend tout à un autre appareil, fichiers d’origine compris', async () => {
     const chemin = info.outputPath('copie.json'), phrase = 'quatre mots sans lien';
     await aller(page, 'Réglages');
+    await deplier(page, 'Faire une copie');
     await page.getByLabel('Phrase secrète', { exact: true }).fill(phrase);
     await page.getByLabel('La même phrase, encore une fois').fill(phrase);
     const attente = page.waitForEvent('download');
@@ -390,9 +391,8 @@ test('accueil Sport et historique séparé : trois activités, filtres, correcti
     await expect(recentes).toContainText('Renforcement');
   });
   await test.step('la corbeille remet une sortie, et son vélo retrouve ses kilomètres', async () => {
-    await page.goto('./#/recherche');
-    await bouton(page, 'Corbeille').click();
-    await page.getByRole('list', { name: 'Résultats' }).getByRole('listitem').getByRole('button').click();
+    await page.goto('./#/reglages/corbeille');
+    await page.getByRole('list', { name: 'Éléments supprimés' }).getByRole('listitem').getByRole('button').click();
     await page.goto('./#/sport');
     await expect(velo(page, 'VTT')).toContainText('256,4 km');
     await expect(velo(page, 'VTT')).toContainText('Entretien dans 43,6 km');

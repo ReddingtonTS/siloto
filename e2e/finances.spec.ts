@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { commencer, ouvrir, photo } from './sans-compte.ts';
-import { aller } from './navigation.ts';
+import { aller, deplier } from './navigation.ts';
 import { deposer, exemple, id, lire } from './finances-donnees.ts';
 
 /** Une heure de départ fixe, au milieu du mois : le résultat ne dépend pas du jour où l'essai est lancé. */
@@ -710,6 +710,7 @@ test('dons : bilans, export, et jamais deux fois', async ({ browser }) => {
   await expect(region('Historique').getByRole('status')).toContainText('3 opérations, sorties 37,50 €');
 
   await page.goto('./#/reglages');
+  await deplier(page, 'Tableau pour Excel');
   const telecharger = async (nom: string) => { const attente = page.waitForEvent('download'); await page.getByRole('button', { name: nom, exact: true }).click(); return readFileSync(await (await attente).path(), 'utf8'); };
   const d = await telecharger('Dons'), f = await telecharger('Finances');
   expect(d.split('\r\n')).toHaveLength(5);

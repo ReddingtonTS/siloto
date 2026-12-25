@@ -59,7 +59,7 @@ function AjouterInventaire({ ouvrage, illisible }: { ouvrage: OuvragePret; illis
     <section className="carte carnet-revision" aria-label="Inventaire de vos cours">
       <h3>{deja ? "Remplacer l'inventaire" : "Ajouter l'inventaire de vos cours"}</h3>
       {illisible && <p role="alert" className="alerte">L'inventaire gardé sur cet appareil ne correspond plus au livre. Il n'est pas utilisé.</p>}
-      <p>{deja ? 'Choisissez une édition plus récente. Vos notes et vos révisions sont conservées.' : "Il classe le livre par matière, thème et notion, avec le vocabulaire et les points à vérifier. Chaque passage cité est contrôlé dans votre livre."} Il reste sur cet appareil et dans vos copies de sauvegarde.</p>
+      <p>{deja ? 'Choisissez une édition plus récente. Vos notes et vos révisions sont conservées.' : "Il classe le livre par matière, thème et notion, avec le vocabulaire et les points à vérifier. Chaque passage cité est contrôlé dans votre livre."} {PROTEGEE ? 'Il rejoint vos autres appareils, chiffré avant de partir, et figure' : 'Il reste sur cet appareil et'} dans vos copies de sauvegarde.</p>
       <label>Fichier de l'inventaire<input type="file" accept="application/json,.json" disabled={occupe} onChange={(e) => { void choisir(e.target.files?.[0]); e.target.value = ''; }} /></label>
       {occupe && <p role="status">Contrôle des passages…</p>}
       {erreur && <p role="alert" className="alerte">{erreur}</p>}

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { ajouterLivre, CCITT, etagere, imprimer, JPEG2000, sha } from './bibliotheque-inventee.ts';
 import { commencer, ouvrir } from './sans-compte.ts';
+import { deplier } from './navigation.ts';
 
 const LIVRE = { Titre: 'Livre inventé', Auteur: 'Auteur inventé' };
 
@@ -187,6 +188,7 @@ test('ma bibliothèque : copie chiffrée reprise sur un autre appareil, et mise 
   await a.page.getByLabel('Aller à la page').press('Enter');
   await expect.poll(async () => (await etagere(a.page)).positions.map((p) => p.page)).toEqual([4]);
   await a.page.goto('./#/reglages');
+  await deplier(a.page, 'Faire une copie');
   await a.page.getByLabel('Phrase secrète', { exact: true }).fill(phrase);
   await a.page.getByLabel('La même phrase').fill(phrase);
   const attente = a.page.waitForEvent('download');
@@ -198,6 +200,7 @@ test('ma bibliothèque : copie chiffrée reprise sur un autre appareil, et mise 
   await b.page.getByLabel('Votre prénom').fill('Autre');
   await b.page.getByRole('button', { name: 'Commencer' }).click();
   await b.page.goto('./#/reglages');
+  await deplier(b.page, 'Reprendre une copie');
   await b.page.getByLabel('Fichier de copie').setInputFiles({ name: 'copie.json', mimeType: 'application/json', buffer: copie });
   await b.page.getByLabel('Phrase secrète de la copie').fill(phrase);
   await b.page.getByRole('button', { name: 'Reprendre cette copie' }).click();

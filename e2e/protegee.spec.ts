@@ -2,7 +2,7 @@ import { chromium, devices, expect, test, type Browser, type Page } from '@playw
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { aller, optionProjet, toutVoir } from './navigation.ts';
+import { aller, optionProjet, toutVoir, deplier } from './navigation.ts';
 import { photo } from './sans-compte.ts';
 
 const MOT = 'quatre mots sans lien', NOUVEAU = 'cinq autres mots sans lien', INSTALLATION = process.env.CODE_INSTALLATION ?? 'installation-de-test';
@@ -149,6 +149,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
   await test.step('verrouiller à la main redemande le mot de passe, une fois', async () => {
     const { page } = pc;
     await aller(page, 'Réglages');
+    await deplier(page, 'Verrou de cet appareil');
     await expect(page.getByLabel('Rester ouvert sur cet appareil')).toBeChecked();
     await sansDebordement(page);
     await photo(page, 'protegee-reglages');
@@ -160,6 +161,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await deverrouiller(page, 'un mauvais mot de passe');
     await expect(page.getByRole('alert')).toContainText('pas le bon');
     await deverrouiller(page);
+    await deplier(page, 'Verrou de cet appareil');
     await expect(page.getByLabel('Rester ouvert sur cet appareil')).toBeChecked();
     // Qui le souhaite peut le faire redemander à chaque ouverture.
     await page.getByLabel('Rester ouvert sur cet appareil').click();
@@ -175,11 +177,13 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
   const copie = info.outputPath('copie.json');
   await test.step('copie chiffrée, vérifiée sans rien changer', async () => {
     const f = pc.page.locator('form').filter({ has: pc.page.getByRole('button', { name: 'Créer la copie' }) });
+    await deplier(pc.page, 'Faire une copie');
     await f.getByLabel('Phrase secrète').fill('phrase de la copie');
     await f.getByLabel('La même phrase, encore une fois').fill('phrase de la copie');
     const [t] = await Promise.all([pc.page.waitForEvent('download'), f.getByRole('button', { name: 'Créer la copie' }).click()]);
     await t.saveAs(copie);
     const v = pc.page.locator('form').filter({ has: pc.page.getByRole('button', { name: 'Vérifier sans rien changer' }) });
+    await deplier(pc.page, 'Reprendre une copie');
     await v.getByLabel('Fichier de copie').setInputFiles({ name: 'copie.json', mimeType: 'application/json', buffer: readFileSync(copie) });
     await v.getByLabel('Phrase secrète de la copie').fill('phrase de la copie');
     await v.getByRole('button', { name: 'Vérifier sans rien changer' }).click();
@@ -217,6 +221,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     // Sans ce souvenir, le mot de passe est exigé à chaque ouverture.
     await aller(page, 'Réglages');
     await sansDebordement(page);
+    await deplier(page, 'Verrou de cet appareil');
     await page.getByLabel('Rester ouvert sur cet appareil').click();
     await expect(page.getByLabel('Rester ouvert sur cet appareil')).not.toBeChecked();
     expect(await page.evaluate(() => document.cookie)).toBe('');
@@ -283,6 +288,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
 
   await test.step('reprendre une copie sur l’un : rien n’est doublé, et l’autre reste identique', async () => {
     const f = pc.page.locator('form').filter({ has: pc.page.getByRole('button', { name: 'Reprendre cette copie' }) });
+    await deplier(pc.page, 'Reprendre une copie');
     await f.getByLabel('Fichier de copie').setInputFiles({ name: 'copie.json', mimeType: 'application/json', buffer: readFileSync(copie) });
     await f.getByLabel('Phrase secrète de la copie').fill('phrase de la copie');
     await f.getByRole('button', { name: 'Reprendre cette copie' }).click();
@@ -294,7 +300,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
 
   await test.step('changement du mot de passe : les données et les autres appareils ne bougent pas', async () => {
     const { page } = pc;
-    await page.getByText('Changer le mot de passe').first().click();
+    await deplier(page, 'Changer le mot de passe');
     const f = page.locator('form').filter({ has: page.getByRole('button', { name: 'Changer le mot de passe' }) });
     await f.getByLabel('Mot de passe actuel').fill('un mauvais mot de passe');
     await f.getByLabel('Nouveau mot de passe').fill(NOUVEAU);
@@ -314,6 +320,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await page.route('**/api/synchro', (r) => r.abort());
     await noter(page, 'Pas encore parti');
     await aller(page, 'Réglages');
+    await deplier(page, 'Connexion de cet appareil');
     await expect(page.getByText("Une saisie n'est pas encore partie")).toBeVisible();
     await page.getByRole('button', { name: 'Se déconnecter' }).click();
     await expect(page).toHaveURL(/connexion/);
@@ -334,6 +341,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
 
   await test.step('déconnexion à distance : le nouveau mot de passe suffit, l’ancien n’est plus jamais demandé', async () => {
     await aller(pc.page, 'Réglages');
+    await deplier(pc.page, 'Appareils connectés');
     await pc.page.getByRole('button', { name: 'Déconnecter', exact: true }).click();
     await pc.page.getByRole('button', { name: 'Confirmer', exact: true }).click();
     await expect(pc.page.getByText('Appareil déconnecté.')).toBeVisible();
@@ -379,6 +387,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
 
   const autre = await appareil(browser, 800, 1280);
   await test.step('second compte, sur invitation seulement', async () => {
+    await deplier(pc.page, 'Second compte');
     await pc.page.getByRole('button', { name: 'Créer une invitation' }).click();
     const invitation = await pc.page.locator('[data-invitation]').innerText();
     await photo(pc.page, 'protegee-invitation');
@@ -414,6 +423,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
   });
 
   await test.step('retrait du second compte', async () => {
+    await deplier(pc.page, 'Second compte');
     await pc.page.getByRole('button', { name: "Retirer l'accès" }).click();
     await pc.page.getByRole('button', { name: 'Confirmer le retrait' }).click();
     await expect(pc.page.getByText('Second compte retiré.')).toBeVisible();
@@ -425,6 +435,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
   await test.step('mot de passe oublié : code de secours, effacement, nouveau mot de passe', async () => {
     const { page } = tel;
     await aller(page, 'Réglages');
+    await deplier(page, 'Connexion de cet appareil');
     await page.getByRole('button', { name: 'Se déconnecter' }).click();
     await page.getByRole('button', { name: 'Mot de passe oublié' }).click();
     await page.getByLabel('Code de secours').fill(codes[0]!);
@@ -443,6 +454,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
   await test.step('effacement d’un appareil : le compte garde tout, et le mot de passe le rend', async () => {
     const { page } = tel;
     await aller(page, 'Réglages');
+    await deplier(page, 'Effacer cet appareil');
     await page.getByRole('button', { name: 'Effacer Siloto de cet appareil' }).click();
     await expect(page.getByText('Vos données restent dans votre compte et sur vos autres appareils')).toBeVisible();
     await page.getByRole('button', { name: 'Confirmer et tout effacer' }).click();

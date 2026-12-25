@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { aller } from './navigation.ts';
+import { aller, deplier } from './navigation.ts';
 import { commencer, ouvrir, photo } from './sans-compte.ts';
 
 const feuille = (page: Page, n: number) => page.getByRole('img', { name: new RegExp(`^Page ${n} du Mushaf`) });
@@ -130,6 +130,7 @@ test('lecteur : tourner, chercher, reprendre, puis suivre le programme', async (
   await test.step('copie chiffrée, reprise sur un autre appareil', async () => {
     const fichier = info.outputPath('copie.json'), phrase = 'quatre mots sans lien', autre = await ouvrir(browser, 820, 1180);
     await aller(page, 'Réglages');
+    await deplier(page, 'Faire une copie');
     await page.getByLabel('Phrase secrète', { exact: true }).fill(phrase);
     await page.getByLabel('La même phrase, encore une fois').fill(phrase);
     const attente = page.waitForEvent('download');

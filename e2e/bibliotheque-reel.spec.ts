@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ajouterLivre, etagere, sha } from './bibliotheque-inventee.ts';
 import { photo } from './sans-compte.ts';
+import { deplier } from './navigation.ts';
 
 /** Sur un vrai ouvrage, qui n'entre jamais dans le dépôt : `BIBLIO_PDF=chemin`, et `BIBLIO_FICHE` pour ses informations, en JSON. */
 const PDF = process.env.BIBLIO_PDF ?? '';
@@ -59,6 +60,7 @@ test('un vrai ouvrage : toutes les pages, navigateur fermé, hors ligne, copie v
   await a.c.setOffline(false);
 
   await a.p.goto('./#/reglages');
+  await deplier(a.p, 'Faire une copie');
   await a.p.getByLabel('Phrase secrète', { exact: true }).fill(phrase);
   await a.p.getByLabel('La même phrase').fill(phrase);
   const attente = a.p.waitForEvent('download');
@@ -66,6 +68,7 @@ test('un vrai ouvrage : toutes les pages, navigateur fermé, hors ligne, copie v
   const copie = readFileSync(await (await attente).path()), b = await demarrer('b');
   await entrer(b.p);
   await b.p.goto('./#/reglages');
+  await deplier(b.p, 'Reprendre une copie');
   await b.p.getByLabel('Fichier de copie').setInputFiles({ name: 'copie.json', mimeType: 'application/json', buffer: copie });
   await b.p.getByLabel('Phrase secrète de la copie').fill(phrase);
   await b.p.getByRole('button', { name: 'Reprendre cette copie' }).click();

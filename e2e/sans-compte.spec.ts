@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { aller, optionProjet } from './navigation.ts';
+import { aller, optionProjet, deplier } from './navigation.ts';
 import { ouvrir, photo } from './sans-compte.ts';
 
 const projet = (page: Page, texte: string) => page.getByRole('article').filter({ hasText: texte });
@@ -44,6 +44,7 @@ test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement
 
   await test.step('copie chiffrée', async () => {
     await aller(tel.page, 'Réglages');
+    await deplier(tel.page, 'Faire une copie');
     await tel.page.getByLabel('Phrase secrète', { exact: true }).fill(phrase);
     await tel.page.getByLabel('La même phrase, encore une fois').fill(phrase);
     const attente = tel.page.waitForEvent('download');
@@ -81,6 +82,7 @@ test('sans compte : hors ligne, copie, reprise sur un autre appareil, effacement
   });
 
   await test.step('effacement complet', async () => {
+    await deplier(pc.page, 'Effacer cet appareil');
     await pc.page.getByRole('button', { name: 'Effacer Siloto de cet appareil' }).click();
     await pc.page.getByRole('button', { name: 'Confirmer et tout effacer' }).click();
     await expect(pc.page.getByRole('heading', { name: 'Bienvenue' })).toBeVisible();

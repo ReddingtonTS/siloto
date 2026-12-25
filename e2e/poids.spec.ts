@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { aller } from './navigation.ts';
+import { aller, deplier } from './navigation.ts';
 import { commencer, photo } from './sans-compte.ts';
 
 const jour = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv', { timeZone: 'Europe/Paris' }); };
@@ -111,6 +111,7 @@ test('suivi du poids dans Sport : historique, graphique, et rien de perdu', asyn
 
   await test.step("l'archive et le tableau", async () => {
     await aller(page, 'Réglages');
+    await deplier(page, 'Tableau pour Excel');
     const texte = async (nom: string) => { const attente = page.waitForEvent('download'); await page.getByRole('button', { name: nom, exact: true }).click(); return readFileSync(await (await attente).path(), 'utf8'); };
     const tableau = await texte('Poids');
     expect(tableau).toContain('"72500"');

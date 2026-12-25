@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { aller, optionProjet, toutVoir } from './navigation.ts';
+import { aller, optionProjet, toutVoir, deplier } from './navigation.ts';
 
 const base = `${process.env.SERVEUR_TEST ?? 'postgres://siloto:siloto@127.0.0.1:5432'}/siloto_e2e`;
 const photo = (page: Page, nom: string) => (process.env.PHOTOS ? page.screenshot({ path: join(process.env.PHOTOS, `${nom}.png`) }) : undefined);
@@ -94,6 +94,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
     await aller(pc.page, 'Projets');
     await expect(pc.page.getByRole('article').filter({ hasText: 'Installer des étagères' })).toBeVisible();
     await aller(pc.page, 'Réglages');
+    await deplier(pc.page, "Clés d'accès");
     await pc.page.getByRole('button', { name: "Ajouter une clé d'accès" }).click();
     await expect(pc.page.getByText("Clé d'accès ajoutée.")).toBeVisible();
     await expect(pc.page.getByText('9 codes encore utilisables')).toBeVisible();
@@ -136,6 +137,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
 
   await test.step('export', async () => {
     const attente = pc.page.waitForEvent('download');
+    await deplier(pc.page, 'Exporter vos données');
     await pc.page.getByRole('button', { name: 'Tout exporter (JSON)' }).click();
     expect((await attente).suggestedFilename()).toMatch(/^siloto-\d{4}-\d\d-\d\d\.json$/);
     await photo(pc.page, '7-reglages-sombre');
@@ -178,6 +180,7 @@ test('du premier accès à la restauration', async ({ browser }) => {
 
   await test.step('déconnexion : rien ne reste sur l’appareil', async () => {
     await aller(tel.page, 'Réglages');
+    await deplier(tel.page, 'Connexion de cet appareil');
     await tel.page.getByRole('button', { name: 'Se déconnecter de cet appareil' }).click();
     await tel.page.getByRole('button', { name: 'Confirmer la déconnexion' }).click();
     await expect(tel.page.getByRole('heading', { name: 'Bon retour' })).toBeVisible();

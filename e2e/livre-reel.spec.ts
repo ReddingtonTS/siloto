@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chercher, type IndexOuvrage } from '../src/partage/ouvrage.ts';
 import { commencer, photo } from './sans-compte.ts';
+import { deplier } from './navigation.ts';
 
 /** Le vrai livre est personnel et n'est pas dans le dépôt : COURS_PDF=chemin/du/livre.pdf lance ces essais. */
 const PDF = process.env.COURS_PDF ?? '';
@@ -124,6 +125,7 @@ test('le vrai livre : copie chiffrée, autre appareil, navigateur fermé et hors
   expect(depart.pdf).toBe(sha);
 
   await a.p.goto('./#/reglages');
+  await deplier(a.p, 'Faire une copie');
   await a.p.getByLabel('Phrase secrète', { exact: true }).fill(phrase);
   await a.p.getByLabel('La même phrase, encore une fois').fill(phrase);
   const attente = a.p.waitForEvent('download');

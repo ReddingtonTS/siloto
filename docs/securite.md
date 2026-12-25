@@ -32,7 +32,7 @@
 
 ## Version protégée
 
-La même application, avec un compte qui synchronise les appareils sans pouvoir lire les données. Elle n'est pas encore en ligne.
+La même application, avec un compte qui synchronise les appareils sans pouvoir lire les données. Elle est en ligne à une adresse d'essai seulement.
 
 **La porte**, en ligne (`src/api/porte`) :
 
@@ -111,7 +111,7 @@ La même application, avec un compte qui synchronise les appareils sans pouvoir 
 
 ## Documents conservés, dans la version sans compte
 
-La rubrique Documents est retirée : aucun fichier ne s'ajoute plus. Ceux déjà rangés s'ouvrent et s'enregistrent depuis l'archive, au bas des Réglages. Le texte de l'archive n'est pas chiffré : l'écran le dit. Il ne contient pas les fichiers.
+La rubrique Documents est retirée : aucun fichier ne s'ajoute plus. Ceux déjà rangés s'ouvrent et s'enregistrent depuis l'archive, dans les Réglages. Le texte de l'archive n'est pas chiffré : l'écran le dit. Il ne contient pas les fichiers.
 
 - Chaque fichier est chiffré sur l'appareil (AES-GCM 256), avec une clé tirée de la phrase du coffre-fort (PBKDF2-SHA-256, 600 000 tours). L'identifiant du document est lié au contenu chiffré : deux fichiers ne peuvent pas être échangés.
 - La phrase n'est jamais enregistrée. La clé reste en mémoire, ne peut pas être extraite, et disparaît après cinq minutes sans usage, au rechargement ou à l'effacement.

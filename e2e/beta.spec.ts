@@ -95,7 +95,7 @@ test('famille, projets, calendrier et recherche', async ({ browser }) => {
     await expect(page.getByRole('list', { name: 'Résultats' }).getByRole('listitem')).toHaveCount(3);
     await photo(page, 'b5-recherche');
     await page.getByLabel('Rechercher partout').fill('');
-    await page.getByRole('button', { name: 'Corbeille' }).click();
+    await page.getByRole('link', { name: 'Retrouver un élément supprimé' }).click();
     await page.getByRole('button', { name: 'Restaurer Pique-nique' }).click();
     await expect(page.getByText('La corbeille est vide.')).toBeVisible();
   });

@@ -5,12 +5,13 @@ import { plat } from '../../../partage/ouvrage.ts';
 import { pluriel } from '../../../partage/bilans.ts';
 import { RESULTATS, type ModeRevision, type Resultat } from '../../../partage/types-fiches.ts';
 import { Icone } from '../../icones.tsx';
+import { PROTEGEE } from '../../mode.ts';
 import { adresseDe, ErreurOuvrage, type OuvragePret } from '../cours/ouvrages.ts';
 import { adresseHistorique, commencer, compter, enCours, heure, importerCarnet, insecable, jour, NIVEAUX, nomDeSession, nomOrigine, NOMS_RESULTATS, reponsesDe, useRevisions, type Revisions } from './donnees.ts';
 
 export function AccueilRevisions() {
   const r = useRevisions();
-  if (r.ouvrage === null) return <section className="section" aria-label="Réviser mes cours"><div className="carte"><h2>Réviser mes cours</h2><p>Les questions viennent uniquement de votre livre de cours. Ajoutez-le d'abord dans Mes cours : il reste sur cet appareil.</p><div><a className="bouton principal" href="#/religion/cours"><Icone nom="etude" taille={18} />Ouvrir Mes cours</a></div></div></section>;
+  if (r.ouvrage === null) return <section className="section" aria-label="Réviser mes cours"><div className="carte"><h2>Réviser mes cours</h2><p>Les questions viennent uniquement de votre livre de cours. Ajoutez-le d'abord dans Mes cours{PROTEGEE ? '.' : ' : il reste sur cet appareil.'}</p><div><a className="bouton principal" href="#/religion/cours"><Icone nom="etude" taille={18} />Ouvrir Mes cours</a></div></div></section>;
   if (r.altere) return <section className="section" aria-label="Réviser mes cours"><div className="carte"><h2>Réviser mes cours</h2><p className="alerte">Votre livre de cours est à importer de nouveau dans Mes cours. Votre historique de révision est conservé.</p></div></section>;
   if (!r.pret || !r.ouvrage) return <p role="status" className="discret">Préparation des questions…</p>;
   return <><Reprise r={r} /><Preparer r={r} ouvrage={r.ouvrage} />{!r.ouvrage.carnet && <AjouterCarnet ouvrage={r.ouvrage} />}<Interroger r={r} ouvrage={r.ouvrage} /><Progression r={r} ouvrage={r.ouvrage} /><DejaTraitees r={r} /><Historique r={r} /></>;
@@ -88,7 +89,7 @@ export function AjouterCarnet({ ouvrage, simple = false }: { ouvrage: OuvragePre
   };
   return (
     <section className={simple ? undefined : 'section'} aria-label="Carnet de questions"><div className={simple ? 'carnet-revision' : 'carte carnet-revision'}>
-      {!simple && <><h2>Ajouter le carnet de questions</h2><p>Sans lui, seules les définitions du livre peuvent être révisées. Il apporte les choix multiples, les comparaisons, les réflexions et les synthèses. Comme votre livre, il est personnel : il reste sur cet appareil et dans vos copies de sauvegarde.</p></>}
+      {!simple && <><h2>Ajouter le carnet de questions</h2><p>Sans lui, seules les définitions du livre peuvent être révisées. Il apporte les choix multiples, les comparaisons, les réflexions et les synthèses. Comme votre livre, il est personnel : il {PROTEGEE ? 'rejoint vos autres appareils, chiffré avant de partir, et figure' : 'reste sur cet appareil et'} dans vos copies de sauvegarde.</p></>}
       <label>{simple ? 'Remplacer par une autre édition' : 'Fichier du carnet'}<input type="file" accept="application/json,.json" onChange={(e) => { void choisir(e.target.files?.[0]); e.target.value = ''; }} /></label>
       {retour && <p role="status">{retour}</p>}{erreur && <p role="alert" className="alerte">{erreur}</p>}
     </div></section>

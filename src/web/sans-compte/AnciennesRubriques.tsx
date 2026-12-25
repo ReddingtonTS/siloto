@@ -7,6 +7,7 @@ import { lireFiches, local } from '../base-locale.ts';
 import { Boite, visibles, type F } from '../composants.tsx';
 import { useFiches } from '../etat.ts';
 import { Icone } from '../icones.tsx';
+import { Pli } from '../pli.tsx';
 import { ouvrirCoffre, sortir, useCoffreOuvert } from './coffre.ts';
 import { ErreurCopie, remettre } from './sauvegarde.ts';
 
@@ -31,15 +32,13 @@ export function AnciennesRubriques() {
     } catch (e) { setErreur(dire(e)); }
   };
   return (
-    <details className="carte" aria-label="Archive des anciennes rubriques"><summary>Archive des anciennes rubriques</summary>
-      <div className="section">
-        <p>Vos anciennes données sont gardées sur cet appareil : {[idees && pluriel(idees, 'idée', 'idées'), objectifs && pluriel(objectifs, 'objectif', 'objectifs'), documents.length && pluriel(documents.length, 'document', 'documents'), invocations && pluriel(invocations, 'invocation', 'invocations'), comptes && pluriel(comptes, 'compte d’invocations', 'comptes d’invocations'), mesures && `sommeil ou mensurations sur ${pluriel(mesures, 'jour', 'jours')}`].filter(Boolean).join(', ')}.</p>
+    <Pli cle="archive" titre="Archive des anciennes rubriques" icone="archive" mot="Suivis retirés, données gardées">
+        <p>Vos anciennes données sont gardées : {[idees && pluriel(idees, 'idée', 'idées'), objectifs && pluriel(objectifs, 'objectif', 'objectifs'), documents.length && pluriel(documents.length, 'document', 'documents'), invocations && pluriel(invocations, 'invocation', 'invocations'), comptes && pluriel(comptes, 'compte d’invocations', 'comptes d’invocations'), mesures && `sommeil ou mensurations sur ${pluriel(mesures, 'jour', 'jours')}`].filter(Boolean).join(', ')}.</p>
         <div className="actions"><button type="button" className="bouton" onClick={() => void enregistrer()}>Enregistrer l'archive</button></div>
         <p className="discret">Un texte lisible partout, non chiffré.{documents.length > 0 && ' Les fichiers se récupèrent un par un ci-dessous.'}</p>
         {erreur && <p role="alert" className="alerte">{erreur}</p>}
         {documents.length > 0 && <Fichiers documents={documents} />}
-      </div>
-    </details>
+    </Pli>
   );
 }
 

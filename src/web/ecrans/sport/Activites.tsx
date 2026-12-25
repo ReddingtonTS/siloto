@@ -88,7 +88,7 @@ export function EffacerActivite({ a, d, fermer, confirmer }: { a: F<Activite>; d
       <div className="section">
         <p><strong>{nomLigne(c)}</strong>, {quand(c.jour)}{c.distanceM != null ? `, ${km(c.distanceM)}` : ''}{c.dureeS != null ? `, ${duree(c.dureeS)}` : ''}</p>
         {velo && <p>Le kilométrage de {velo.champs.nom} et ses échéances seront recalculés sans cette sortie.</p>}
-        <p className="discret">Elle restera 30 jours dans la corbeille, dans Recherche, d’où vous pourrez la remettre.</p>
+        <p className="discret">Elle restera 30 jours dans la corbeille, dans Réglages, d’où vous pourrez la remettre.</p>
         <div className="actions"><button type="button" className="bouton principal" onClick={confirmer}><Icone nom="corbeille" />Supprimer l’activité</button><button type="button" className="bouton" onClick={fermer}>La garder</button></div>
       </div>
     </Boite>

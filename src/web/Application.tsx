@@ -134,14 +134,14 @@ const surAdresse = (f: () => void) => (addEventListener('hashchange', f), () => 
 function Plus() {
   const autres = MENU.filter((m) => !BARRE.some(([p]) => p === m.page));
   return (
-    <main className="page">
+    <main className="page tous-espaces">
       <h1>Tous vos espaces</h1>
-      {[...new Set(autres.map((m) => m.groupe))].map((g) => (
+      <div>{[...new Set(autres.map((m) => m.groupe))].map((g) => (
         <section className="section" key={g}><h2>{g || 'Au quotidien'}</h2>
           <div className="espaces">{autres.filter((m) => m.groupe === g).map((m) => (
             <a key={m.page} className="espace" data-m={m.teinte} href={`#/${m.page}`} aria-label={m.nom}><Motif teinte={m.teinte} /><span className="tuile"><Icone nom={m.icone} taille={22} /></span><span><strong>{m.nom}</strong><small>{m.mot}</small></span></a>
           ))}</div></section>
-      ))}
+      ))}</div>
     </main>
   );
 }
@@ -153,7 +153,7 @@ function Navigation({ page, adresse }: { page: string; adresse: string }) {
         <a key={p} href={`#/${p}`} aria-current={page === p.split('/')[0] ? 'page' : undefined}><Icone nom={icone} taille={25} /><span>{nom}</span></a>
       ))}</nav>}
       <nav className="volet" aria-label="Menu général">
-        <div className="enseigne"><Logo taille={40} /><span>Siloto</span></div>
+        <div className="enseigne"><Logo taille={40} /><span>Siloto</span><a className="loupe" href="#/recherche" aria-label="Recherche" title="Recherche" aria-current={page === 'recherche' ? 'page' : undefined}><Icone nom="recherche" taille={20} /></a></div>
         {MENU.map((m, i) => (
           <Fragment key={m.page}>
             {m.groupe && m.groupe !== MENU[i - 1]?.groupe && <p className="groupe">{m.groupe}</p>}
@@ -185,7 +185,7 @@ function Ouverte({ nom, deconnecte, relier, efface }: { nom: string; deconnecte:
       case 'bilans': return <Bilans />;
       case 'recherche': return <Recherche />;
       case 'plus': return <Plus />;
-      case 'reglages': return SANS_COMPTE ? <ReglagesSansCompte efface={efface} /> : <Reglages deconnecte={deconnecte} />;
+      case 'reglages': return SANS_COMPTE ? <ReglagesSansCompte efface={efface} partie={detail} /> : <Reglages deconnecte={deconnecte} partie={detail} />;
       default: return <Accueil nom={nom} />;
     }
   };
@@ -196,7 +196,7 @@ function Ouverte({ nom, deconnecte, relier, efface }: { nom: string; deconnecte:
   if (seance) return <div className="cadre immersif" data-m="religion"><Memorisation /></div>;
   return (
     <div className="cadre" data-m={moduleDe(page).teinte}>
-      {page !== 'finances' && MENU.some((m) => m.page && m.page === page) || page === 'plus' ? <div className="tete"><a className="bouton-menu" href="#/plus" aria-label="Menu"><Icone nom="tiroir" taille={26} /></a><a className="enseigne" href="#/" aria-label="Siloto"><Logo taille={28} /><span>Siloto</span></a></div> : null}
+      {page !== 'finances' && MENU.some((m) => m.page && m.page === page) || page === 'plus' || page === 'recherche' ? <div className="tete"><a className="bouton-menu" href="#/plus" aria-label="Menu"><Icone nom="tiroir" taille={26} /></a><a className="enseigne" href="#/" aria-label="Siloto"><Logo taille={28} /><span>Siloto</span></a><a className="bouton-menu loupe" href="#/recherche" aria-label="Recherche" aria-current={page === 'recherche' ? 'page' : undefined}><Icone nom="recherche" taille={22} /></a></div> : null}
       {ecran()}
       <Navigation page={page} adresse={adresse} />
     </div>

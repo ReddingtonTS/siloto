@@ -4,7 +4,7 @@ import type { NomIcone } from './icones.tsx';
 export type Teinte = 'siloto' | 'salat' | 'religion' | 'finances' | 'sport' | 'famille' | 'projets' | 'calendrier' | 'bilans';
 export interface Module { page: string; nom: string; icone: NomIcone; teinte: Teinte; groupe: '' | 'Pilotage' | 'Vie personnelle' | 'Ressources' | 'Organisation'; mot: string }
 
-/** Le menu général : toujours visible sur grand écran, ouvert depuis l'en-tête ailleurs. */
+/** Le menu général : toujours visible sur grand écran, ouvert depuis l'en-tête ailleurs. La recherche n'y est pas : elle s'ouvre par la loupe. */
 export const MENU: Module[] = [
   { page: '', nom: 'Accueil', icone: 'accueil', teinte: 'siloto', groupe: '', mot: '' },
   { page: 'salat', nom: 'Salat', icone: 'salat', teinte: 'salat', groupe: '', mot: 'Horaires et suivi' },
@@ -15,8 +15,7 @@ export const MENU: Module[] = [
   { page: 'religion', nom: 'Religion', icone: 'dome', teinte: 'religion', groupe: 'Ressources', mot: 'Lire, réciter, réviser' },
   { page: 'finances', nom: 'Finances', icone: 'finances', teinte: 'finances', groupe: 'Ressources', mot: 'Budget et épargne' },
   { page: 'calendrier', nom: 'Planning', icone: 'calendrier', teinte: 'calendrier', groupe: 'Organisation', mot: 'Toutes vos dates' },
-  { page: 'recherche', nom: 'Recherche', icone: 'recherche', teinte: 'siloto', groupe: 'Organisation', mot: 'Tout retrouver' },
-  { page: 'reglages', nom: 'Réglages', icone: 'roue', teinte: 'siloto', groupe: '', mot: 'Apparence et copies' },
+  { page: 'reglages', nom: 'Réglages', icone: 'roue', teinte: 'siloto', groupe: '', mot: 'Apparence, copies et sécurité' },
 ];
 
 /** Barre du bas, sur téléphone et tablette. */

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { aller } from './navigation.ts';
+import { aller, deplier } from './navigation.ts';
 import { ouvrir, photo } from './sans-compte.ts';
 
 const MAINTENANT = new Date('2026-12-24T09:24:00Z'), creeLe = '2026-12-01T08:00:00.000Z';
@@ -161,6 +161,7 @@ test('planning : jour, à venir, filtres, groupes et liens avec les modules', as
     await contexte.setOffline(false);
     const chemin = info.outputPath('copie.json'), phrase = 'quatre mots sans lien';
     await aller(page, 'Réglages');
+    await deplier(page, 'Faire une copie');
     await page.getByLabel('Phrase secrète', { exact: true }).fill(phrase);
     await page.getByLabel('La même phrase, encore une fois').fill(phrase);
     const attente = page.waitForEvent('download');

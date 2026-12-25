@@ -18,8 +18,8 @@ export async function ouvrir(browser: Browser, width: number, height: number, so
   return { contexte, page, problemes };
 }
 
-export async function commencer(browser: Browser) {
-  const a = await ouvrir(browser, 390, 844);
+export async function commencer(browser: Browser, width = 390, height = 844) {
+  const a = await ouvrir(browser, width, height);
   await a.page.getByLabel('Votre prénom').fill('Camille');
   await a.page.getByRole('button', { name: 'Commencer' }).click();
   return a;

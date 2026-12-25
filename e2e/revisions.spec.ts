@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { carnetInvente as carnet, imprimerLivre, lire, POINT, poserLivre, SENS } from './livre-invente.ts';
 import { commencer, ouvrir } from './sans-compte.ts';
+import { deplier } from './navigation.ts';
 
 type Reponse = { type: string; supprimeLe: string | null; champs: { question: string; resultat: string | null; reponse: string | null } };
 
@@ -136,6 +137,7 @@ test('révisions : carnet contrôlé, session, correction, résultat, reprise, h
   // Une copie reprise ailleurs rend le carnet, les réponses et la progression.
   const phrase = 'quatre mots sans lien', autre = await ouvrir(browser, 820, 1180);
   await page.goto('./#/reglages');
+  await deplier(page, 'Faire une copie');
   await page.getByLabel('Phrase secrète', { exact: true }).fill(phrase);
   await page.getByLabel('La même phrase, encore une fois').fill(phrase);
   const attente = page.waitForEvent('download');

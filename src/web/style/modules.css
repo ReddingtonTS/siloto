@@ -17,7 +17,7 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 .quiz { padding: 24px; } .religion form.carte { max-width: 680px; } .boites { display: inline-flex; gap: 3px; margin-right: 9px; vertical-align: middle; } .boites b { width: 12px; height: 6px; border-radius: 3px; background: var(--trait); } .boites .ok { background: var(--m); }
 
 .objectif-pages { display: grid; gap: 7px; } .objectif-pages p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
-#coran { scroll-margin-top: 70px; } #coran .carte { align-content: start; align-self: start; } .provenance { display: grid; gap: 10px; } .provenance + .provenance { padding-top: 14px; border-top: 1px solid var(--trait); } .provenance dt { font-size: 14px; color: var(--discret); } .provenance code { font: 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+.sources-r, .sources-r > div { display: grid; gap: 14px; } .sources-r > div + div { padding-top: 18px; border-top: 1px solid var(--trait); } .provenance { display: grid; gap: 10px; } .provenance + .provenance { padding-top: 14px; border-top: 1px solid var(--trait); } .provenance dt { font-size: 14px; color: var(--discret); } .provenance code { font: 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
 
 .notes-cours { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 
@@ -42,7 +42,9 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 /* Réglages : l'aperçu montre les vraies couleurs de chaque thème */
 .themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } .themes button { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 8px 8px 12px; border-radius: 20px; background: var(--carte); box-shadow: inset 0 0 0 1.5px var(--trait); } .themes strong, .themes small { padding: 0 5px; } .themes strong { font-size: 15px; } .themes small { color: var(--discret); font-size: 13px; line-height: 1.3; } .themes [aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--m); }
 .apercu-theme { --f: #e9eee9; --c: #fbfcfa; --s: #1d4a3e; --b: #e5ab43; width: 100%; height: 88px; margin-bottom: 8px; border-radius: 14px; overflow: hidden; background: var(--f); display: grid; grid-template: 1fr 1fr / 1.5fr 1fr; gap: 6px; padding: 9px; box-shadow: inset 0 0 0 1px rgb(20 45 36 / .14); } .apercu-theme.sombre { --f: #0f1613; --c: #22302a; --s: #173a30; --b: #efbd61; } .apercu-theme.auto { background: linear-gradient(115deg, #e9eee9 50%, #0f1613 50.200%); --s: #28614f; } .apercu-theme i { border-radius: 7px; background: var(--c); } .apercu-theme i:first-child { background: var(--s); } .apercu-theme i:last-child { background: var(--b); } .apercu-theme.auto i:nth-child(2) { background: #22302a; }
-.reglages .colonnes { align-items: stretch; } .reglages .colonnes .section { grid-template-rows: auto 1fr; } .reglages form.carte { align-content: start; }
+.colonnes-r, .colonnes-r > div { display: grid; gap: 26px 22px; grid-template-columns: minmax(0, 1fr); align-items: start; align-content: start; } @media (min-width: 940px) { .colonnes-r { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.synchro-r { display: grid; gap: 8px; padding: 12px 0 16px; } .reglages .corps-pli .carte { background: none; box-shadow: none; padding: 0; border-radius: 0; }
+.operations-r { display: grid; gap: 10px; font-size: 15px; } .corbeille > li { padding: 10px 0; } .corbeille > li + li { border-top: 1px solid var(--trait); }
 
 @media (max-width: 420px) { .themes strong { font-size: 13.5px; } .themes strong, .themes small { padding: 0 1px; } .prieres .choix button { padding: 0 11px; } }
 @media (min-width: 720px) {

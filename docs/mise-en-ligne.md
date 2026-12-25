@@ -4,7 +4,7 @@
 
 GitHub, onglet Actions, « Publier Siloto », « Run workflow ». Les fichiers de l'application sont servis par GitHub Pages. Aucune donnée personnelle n'y passe.
 
-## Version protégée, pas encore en ligne
+## Version protégée, en ligne à une adresse d'essai seulement
 
 `wrangler.protegee.jsonc` décrit l'hébergement : Cloudflare Workers pour les fichiers et la porte, D1 pour les accès et les données chiffrées. Rien n'est à lancer avant l'accord de la personne propriétaire.
 

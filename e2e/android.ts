@@ -330,7 +330,7 @@ if (CHROME) await situation('Le menu de Chrome propose d’installer Siloto', as
 }, '1');
 
 await situation('Copie chiffrée enregistrée dans Téléchargements', async () => {
-  await aller('reglages');
+  await aller('reglages/copie');
   await saisir('Phrase secrète', 'phrase de la copie', 'Créer la copie');
   await saisir('La même phrase, encore une fois', 'phrase de la copie', 'Créer la copie');
   await cliquer('Créer la copie');
@@ -358,7 +358,7 @@ await situation('Rien de lisible dans le dossier de l’application', async () =
 }, '2');
 
 await situation('Déconnexion volontaire : mot de passe exigé, puis données retrouvées', async () => {
-  await aller('reglages');
+  await aller('reglages/deconnexion');
   await cliquer('Se déconnecter');
   await voir('Mot de passe oublié');
   arreter();

@@ -57,7 +57,7 @@ Essais : `tests/compte.test.ts` utilise la vraie porte et une base D1 locale, av
 ## Règles de contenu
 
 - Un champ vide vaut « non renseigné ». Il n'est jamais remplacé par zéro.
-- Une suppression passe par la corbeille pendant 30 jours. Ensuite, le contenu est effacé et seule une trace vide reste, pour prévenir les autres appareils.
+- Une suppression passe par la corbeille (dans les Réglages, `ecrans/Corbeille.tsx`) pendant 30 jours. Ensuite, le contenu est effacé et seule une trace vide reste, pour prévenir les autres appareils.
 
 ## Salat et sport
 
@@ -128,7 +128,7 @@ Objectifs, Idées, Documents, Noter vite, Vue d'ensemble et Corps n'ont plus de 
 | `dhikr`, `dhikrJour` | Archivées, avec les comptes par jour |
 | `reglageAccueil` | Ni lu ni écrit, conservé |
 
-L'archive est un bloc replié au bas des Réglages (`AnciennesRubriques.tsx`), absent s'il n'y a rien à récupérer. Elle remet un texte lisible (`src/partage/archive.ts`) et ouvre les fichiers chiffrés un par un. La corbeille montre encore ce qui y était, pour le restaurer. Les copies chiffrées emportent tout.
+L'archive est un pli de « Données et sauvegardes », dans les Réglages (`AnciennesRubriques.tsx`), absent s'il n'y a rien à récupérer. Elle remet un texte lisible (`src/partage/archive.ts`) et ouvre les fichiers chiffrés un par un. La corbeille montre encore ce qui y était, pour le restaurer. Les copies chiffrées emportent tout.
 
 ## Religion
 

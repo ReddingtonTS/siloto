@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { documentChiffre } from '../tests/document-chiffre.ts';
-import { aller } from './navigation.ts';
+import { aller, deplier } from './navigation.ts';
 import { commencer, photo } from './sans-compte.ts';
 
 const jour = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv', { timeZone: 'Europe/Paris' }); };
@@ -127,6 +127,7 @@ test('rubriques retirées : rien de perdu, aucun lien mort, le reste intact', as
     await aller(page, 'Réglages');
     // Replié : aucun ancien contenu ne se lit dans les Réglages.
     for (const t of ['Potager', 'Rouler plus', 'Passeport']) await expect(page.getByText(t)).toBeHidden();
+    await deplier(page, 'Tableau pour Excel');
     for (const t of ['Idées', 'Objectifs', 'Documents']) await expect(page.getByRole('button', { name: t, exact: true })).toHaveCount(0);
     const archive = page.getByRole('group', { name: 'Archive des anciennes rubriques' });
     await archive.getByText('Archive des anciennes rubriques').click();
@@ -144,12 +145,14 @@ test('rubriques retirées : rien de perdu, aucun lien mort, le reste intact', as
   attendu(await lireBase(page));
 
   await test.step('une copie les emporte toujours, fichiers compris', async () => {
+    await deplier(page, 'Faire une copie');
     await page.getByLabel('Phrase secrète', { exact: true }).fill('phrase de la copie');
     await page.getByLabel('La même phrase, encore une fois').fill('phrase de la copie');
     const attente = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Créer la copie' }).click();
     const copie = info.outputPath('copie.json');
     await (await attente).saveAs(copie);
+    await deplier(page, 'Effacer cet appareil');
     await page.getByRole('button', { name: 'Effacer Siloto de cet appareil' }).click();
     await page.getByRole('button', { name: 'Confirmer et tout effacer' }).click();
     await page.getByRole('button', { name: "J'ai déjà une copie" }).click();

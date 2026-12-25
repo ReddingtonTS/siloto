@@ -6,9 +6,11 @@ import { resoudre } from '../synchro.ts';
 import { Entete } from '../decor.tsx';
 import { EtatSynchro } from './Notifications.tsx';
 import { AnciennesRubriques } from '../sans-compte/AnciennesRubriques.tsx';
-import { AccesCompte } from './AccesCompte.tsx';
+import { useAccesCompte } from './AccesCompte.tsx';
 import { Theme } from './Apparence.tsx';
+import { PliCorbeille } from './Corbeille.tsx';
 import { CodesSecours } from './Seuil.tsx';
+import { Groupe, Pli, PliVise } from '../pli.tsx';
 
 const SourcesCoran = lazy(() => import('./religion/SourcesCoran.tsx'));
 
@@ -31,9 +33,9 @@ function AVerifier({ c }: { c: Conflit }) {
   );
 }
 
-export function Reglages({ deconnecte }: { deconnecte: () => void }) {
+export function Reglages({ deconnecte, partie }: { deconnecte: () => void; partie: string | undefined }) {
   const [message, setMessage] = useState('');
-  const [codes, setCodes] = useState<string[] | null>(null);
+  const [codes, setCodes] = useState<string[] | null>(null), acces = useAccesCompte(setCodes);
   const [sortie, setSortie] = useState(false);
   const conflits = useConflits();
   const attente = useEnAttente();
@@ -47,24 +49,36 @@ export function Reglages({ deconnecte }: { deconnecte: () => void }) {
   if (codes) return <main className="page"><CodesSecours codes={codes} suite={() => setCodes(null)} /></main>;
 
   return (
-    <main className="page reglages">
+    <PliVise value={partie}><main className="page reglages">
       <Entete teinte="siloto" icone="reglages" titre="Réglages" />
       {conflits.length > 0 && <section className="section"><h2>À vérifier</h2>{conflits.map((c) => <AVerifier key={c.id} c={c} />)}</section>}
-      <section className="section"><h2>Apparence</h2><Theme /></section>
-      <section className="section"><h2>Synchronisation</h2><div className="carte"><div className="ligne"><EtatSynchro /><button type="button" className="bouton" onClick={() => void lancerSynchro()}>Actualiser</button></div></div></section>
-      <AccesCompte surCodes={setCodes}>{(agir) => (
-        <section className="section"><h2>Vos données</h2><div className="carte">
-          <p>L'export n'est pas chiffré. Rangez-le dans un endroit sûr.</p>
-          <div className="actions"><button type="button" className="bouton" onClick={() => agir(() => exporter({ format: 'json' }))}>Tout exporter (JSON)</button></div>
-        </div></section>
-      )}</AccesCompte>
-      <section className="section" id="coran"><h2>Sources et références coraniques</h2><Suspense fallback={null}><SourcesCoran /></Suspense></section>
-      <AnciennesRubriques />
-      <section className="section">
-        {message && <p role="alert" className="alerte">{message}</p>}
-        {sortie && <p className="alerte">{attente || conflits.length ? 'Des saisies de cet appareil ne sont pas encore enregistrées ailleurs. Elles seront perdues.' : 'Les données seront effacées de cet appareil et resteront sur le serveur.'}</p>}
-        <button type="button" className="bouton" onClick={() => void sortir()}>{sortie ? 'Confirmer la déconnexion' : 'Se déconnecter de cet appareil'}</button>
-      </section>
-    </main>
+      {acces.confirmation}
+      <div className="colonnes-r">
+        <div>
+          <section className="section" aria-label="Apparence"><h2>Apparence</h2><Theme /></section>
+          <Groupe titre="Données et sauvegardes">
+            <div className="synchro-r"><div className="ligne"><div><h3>Synchronisation</h3><EtatSynchro /></div><button type="button" className="bouton" onClick={() => void lancerSynchro()}>Actualiser</button></div></div>
+            <Pli cle="copie" titre="Exporter vos données" icone="telecharger" mot="Un fichier complet, non chiffré">
+              <p>L'export n'est pas chiffré. Rangez-le dans un endroit sûr.</p>
+              <div className="actions"><button type="button" className="bouton" onClick={() => acces.agir(() => exporter({ format: 'json' }))}>Tout exporter (JSON)</button></div>
+            </Pli>
+            <PliCorbeille />
+            <AnciennesRubriques />
+          </Groupe>
+        </div>
+        <div>
+          <Groupe titre="Sécurité et accès">{acces.securite}</Groupe>
+          <Groupe titre="Appareils et comptes">
+            {acces.appareils}
+            <Pli cle="deconnexion" titre="Connexion de cet appareil" icone="personne" mot="Se déconnecter et effacer la copie locale">
+              {message && <p role="alert" className="alerte">{message}</p>}
+              {sortie && <p className="alerte">{attente || conflits.length ? 'Des saisies de cet appareil ne sont pas encore enregistrées ailleurs. Elles seront perdues.' : 'Les données seront effacées de cet appareil et resteront sur le serveur.'}</p>}
+              <button type="button" className="bouton" onClick={() => void sortir()}>{sortie ? 'Confirmer la déconnexion' : 'Se déconnecter de cet appareil'}</button>
+            </Pli>
+          </Groupe>
+          <Groupe titre="Sources et licences"><Pli cle="coran" titre="Sources et références coraniques" icone="livre" mot="Éditions, traductions, licences et empreintes" paresseux><Suspense fallback={null}><SourcesCoran /></Suspense></Pli></Groupe>
+        </div>
+      </div>
+    </main></PliVise>
   );
 }

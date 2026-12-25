@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { commencer, photo } from './sans-compte.ts';
+import { deplier } from './navigation.ts';
 
 const LE = '2026-08-10T10:00:00.000Z', id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 /** Première invocation que l'ancienne rubrique Adhkar proposait. */
@@ -64,6 +65,7 @@ test('six rubriques, dons dans Finances, et rien de perdu', async ({ browser }) 
   await page.getByLabel('Rechercher partout').fill('invocation');
   await expect(page.getByText('Rien ne correspond.')).toBeVisible();
   await page.goto('./#/reglages');
+  await deplier(page, 'Tableau pour Excel');
   await expect(page.getByRole('button', { name: 'Invocations' })).toHaveCount(0);
   const archive = page.getByRole('group', { name: 'Archive des anciennes rubriques' });
   await archive.getByText('Archive des anciennes rubriques').click();

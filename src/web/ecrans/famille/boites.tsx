@@ -203,7 +203,7 @@ export function useFamille() {
         return (
           <Boite key="effacer" titre={`Supprimer ${o.fiche.champs.nom} ?`} fermer={fermer}><div className="detail-p">
             <p>{r.length ? `Sa fiche et ${r.length > 1 ? `ses ${r.length} rappels` : 'son rappel'} quitteront Famille et le Planning.` : 'Sa fiche quittera Famille.'}</p>
-            <p className="discret">Elle restera 30 jours dans la corbeille, dans Recherche. Si vous la remettez, son historique de contacts revient avec elle.</p>
+            <p className="discret">Elle restera 30 jours dans la corbeille, dans Réglages. Si vous la remettez, son historique de contacts revient avec elle.</p>
             <div className="actions"><button type="button" className="bouton principal" onClick={() => { retirer([{ type: 'proche', id: o.fiche.id }, ...r.map((e) => ({ type: 'evenement' as const, id: e.id }))], 'Fiche supprimée'); if (location.hash.includes(o.fiche.id)) location.hash = '#/famille/proches'; }}><Icone nom="corbeille" />Supprimer la fiche</button><button type="button" className="bouton" onClick={fermer}>Garder</button></div>
           </div></Boite>
         );

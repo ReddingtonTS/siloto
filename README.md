@@ -9,7 +9,7 @@ Ce que la bêta ne fait pas : envoyer une notification quand elle est fermée (u
 Trois versions existent, avec les mêmes écrans :
 
 - **Sans compte**, celle qui est publiée : tout reste sur l'appareil, avec des copies chiffrées dans un fichier. `npm run build:sans-compte`.
-- **Protégée**, pas encore en ligne : la même, avec un compte. Un seul mot de passe, saisi une fois par appareil, donne les mêmes données partout. Elles sont chiffrées sur l'appareil avant de partir : le serveur ne peut pas les lire. `android/` est son application Android. `npm run build:protegee`.
+- **Protégée**, en ligne à une adresse d'essai seulement : la même, avec un compte. Un seul mot de passe, saisi une fois par appareil, donne les mêmes données partout. Elles sont chiffrées sur l'appareil avant de partir : le serveur ne peut pas les lire. `android/` est son application Android. `npm run build:protegee`.
 - **Avec comptes**, en réserve : un serveur synchronise les appareils. `npm run build`.
 
 ## Essayer la version avec comptes sur un ordinateur

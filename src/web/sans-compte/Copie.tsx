@@ -35,10 +35,13 @@ export function InviteCopie() {
     <section className="carte">
       <h3>Garder une copie</h3>
       <p>{PROTEGEE ? "Vos appareils partagent les mêmes données, mais une erreur s'y partage aussi. Une copie dans un fichier vous en protège." : 'Vos données sont seulement sur cet appareil. Une copie dans un fichier vous protège en cas de perte ou de panne.'}</p>
-      <div><a className="bouton" href="#/reglages">Faire une copie</a></div>
+      <div><a className="bouton" href="#/reglages/copie">Faire une copie</a></div>
     </section>
   );
 }
+
+/** La version protégée garde aussi les données dans le compte : le dire évite une fausse alarme. */
+const DANS_COMPTE = PROTEGEE ? ' Ce qui est déjà synchronisé reste dans votre compte.' : '';
 
 /** Ce que le navigateur a répondu à la demande de protection, faite à chaque ouverture (`useSynchroAutomatique`). */
 function Protection() {
@@ -46,12 +49,17 @@ function Protection() {
   useEffect(() => { void navigator.storage?.persisted?.().then(setEtat, () => {}); }, []);
   if (etat === null) return null;
   return <p className="discret">{etat ? 'Votre navigateur protège les données de Siloto : il ne les effacera pas de lui-même.'
-    : dansAndroid() ? 'Désinstaller Siloto, ou effacer ses données dans les paramètres du téléphone, efface tout ce qu\'il contient. Une copie rangée ailleurs reste la sécurité la plus sûre.'
-    : "Votre navigateur n'a pas accordé la protection des données. S'il manque de place, il pourrait les effacer. Installer Siloto sur l'écran d'accueil aide souvent, et une copie reste la sécurité la plus sûre."}</p>;
+    : dansAndroid() ? `Désinstaller Siloto, ou effacer ses données dans les paramètres du téléphone, efface tout ce qu'il contient sur cet appareil.${DANS_COMPTE} Une copie rangée ailleurs reste la sécurité la plus sûre.`
+    : `Votre navigateur n'a pas accordé la protection des données. S'il manque de place, il pourrait les effacer de cet appareil.${DANS_COMPTE} Installer Siloto sur l'écran d'accueil aide souvent, et une copie reste la sécurité la plus sûre.`}</p>;
+}
+
+/** Ce qui reste lisible quand « Faire une copie » est replié. */
+export function DerniereCopie() {
+  const c = useCopie();
+  return <>{c && (c.le ? `Dernière copie : ${jour(c.le)}` : 'Aucune copie pour le moment')}</>;
 }
 
 export function FaireCopie() {
-  const c = useCopie();
   const [retour, setRetour] = useState('');
   const [occupe, setOccupe] = useState(false);
   async function envoi(e: FormEvent<HTMLFormElement>) {
@@ -70,7 +78,7 @@ export function FaireCopie() {
   }
   return (
     <form className="carte" onSubmit={(e) => void envoi(e)}>
-      <p>{c?.le ? `Dernière copie : ${jour(c.le)}.` : 'Aucune copie pour le moment.'} Le fichier est chiffré avec votre phrase secrète. <strong>Sans elle, personne ne pourra le rouvrir, pas même vous.</strong></p>
+      <p>Le fichier est chiffré avec votre phrase secrète. <strong>Sans elle, personne ne pourra le rouvrir, pas même vous.</strong></p>
       <Protection />
       <p className="discret">Votre livre de cours, votre bibliothèque avec ses PDF et vos documents sont compris. Les documents gardent en plus la phrase du coffre-fort.</p>
       <label>Phrase secrète<input name="phrase" type="password" required minLength={12} autoComplete="new-password" /></label>
