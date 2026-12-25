@@ -52,6 +52,12 @@ nav.volet { display: none; }
 @media (min-width: 720px) {
   .page { padding: 22px 26px 44px; gap: 32px; } .entete { padding: 28px 30px; } .plein.entete { padding: 30px 32px; } .deux-tiers { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); } .tete { padding-inline: 18px; }
 }
+/* Téléphone : les six espaces en cartes carrées, un peu moins hautes si l'écran est court, pour tenir d'un coup. Les noms de groupes restent lus par les lecteurs d'écran. */
+@media (max-width: 599px) {
+  .tous-espaces { gap: 14px; padding-bottom: 0; } .tous-espaces > div { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .tous-espaces :is(.section, .espaces) { display: contents; } .tous-espaces h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .tous-espaces .espace, .tous-espaces .espace:only-child { grid-column: auto; gap: 6px; padding: 14px; min-height: min(50vw - 22px, (100dvh - 252px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 3); }
+}
+@media (max-width: 599px) and (max-height: 700px) { .tous-espaces .espace { padding: 11px 12px; } .tous-espaces .espace .tuile { width: 34px; height: 34px; border-radius: 11px; } .tous-espaces .espace strong { font-size: 16.5px; } .tous-espaces .espace small { font-size: 12.5px; line-height: 1.25; } }
 @media (min-width: 700px) { .tous-espaces > div { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 940px) { .moities { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 720px) and (max-width: 1099px) { .deux-tiers { grid-template-columns: minmax(0, 1fr); } }

@@ -39,6 +39,7 @@ Une seule application, une seule identité, trois mises en page. Chaque module s
 
 - Tablette, support de référence : cartes côte à côte dès que la largeur le permet, ni serrées ni étirées.
 - Téléphone : une ou deux colonnes selon la largeur réelle, commandes au pouce, 44 pixels au moins. Aucune fonction ne disparaît.
+- Téléphone, sans défiler : sur l'accueil, le bloc Salat est resserré pour que le programme du jour commence au-dessus de la barre ; dans « Tous vos espaces », les six cartes sont carrées, sur deux colonnes (un peu moins hautes si l'écran est court), et les noms de groupes ne sont lus que par les lecteurs d'écran. Dès 600 pixels, la mise en page de la tablette reste inchangée.
 - Ordinateur : plusieurs colonnes, largeur plafonnée pour que les cartes ne s'étirent pas.
 - Jamais de simple mise à l'échelle : colonnes, espacements, tailles et ordre s'adaptent. Aucun débordement, mot coupé ni défilement horizontal inutile.
 - Largeurs d'essai : 768, 800, 1024 et 1280 (tablette), 360 et 430 (téléphone), 1366 (portable), 1920 (grand écran). Un essai dans un navigateur est une simulation : le dire, et ne jamais le présenter comme un essai sur un vrai appareil.
