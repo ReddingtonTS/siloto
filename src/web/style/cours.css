@@ -1,11 +1,10 @@
-/* Mes cours : vert profond, crème et or discret. La bibliothèque, puis le lecteur plein écran. */
-.cadre:has(> .page-cours) { background: var(--fond); }
-.page-cours, .lecteur-livre { --livre-vert: #0b3f30; --livre-vert-2: #14533f; --livre-or: #8a6a12; --livre-filet: #d9c48c; }
-:root:not([data-theme='sombre']) .cadre:has(> .page-cours), :root:not([data-theme='sombre']) :is(.page-cours, .lecteur-livre) { --fond: #fdf8f1; --carte: #fffcf7; --creux: #f8f1e6; --relief: #fffdf9; --trait: #e9e0d2; --trait-fort: #a9a08e; }
-:root[data-theme='sombre'] :is(.page-cours, .lecteur-livre) { --livre-vert: #083527; --livre-vert-2: #0d4937; --livre-or: #e2bd62; --livre-filet: #6d5b2c; }
+/* Mes cours. La bibliothèque prend les couleurs de religion.css ; le lecteur plein écran garde ses crèmes et suit le thème choisi. */
+.lecteur-livre { --livre-vert: #0b3f30; --livre-vert-2: #14533f; --livre-or: #8a6a12; --livre-filet: #d9c48c; }
+:root:not([data-theme='sombre']) .lecteur-livre { --fond: #fdf8f1; --carte: #fffcf7; --creux: #f8f1e6; --relief: #fffdf9; --trait: #e9e0d2; --trait-fort: #a9a08e; }
+:root[data-theme='sombre'] .lecteur-livre { --livre-vert: #083527; --livre-vert-2: #0d4937; --livre-or: #e2bd62; --livre-filet: #6d5b2c; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .cadre:has(> .page-cours), :root:not([data-theme]) :is(.page-cours, .lecteur-livre) { --fond: #0f1613; --carte: #1a2521; --creux: #131c18; --relief: #22302a; --trait: #2c3a34; --trait-fort: #51635a; }
-  :root:not([data-theme]) :is(.page-cours, .lecteur-livre) { --livre-vert: #083527; --livre-vert-2: #0d4937; --livre-or: #e2bd62; --livre-filet: #6d5b2c; }
+  :root:not([data-theme]) .lecteur-livre { --fond: #0f1613; --carte: #1a2521; --creux: #131c18; --relief: #22302a; --trait: #2c3a34; --trait-fort: #51635a; }
+  :root:not([data-theme]) .lecteur-livre { --livre-vert: #083527; --livre-vert-2: #0d4937; --livre-or: #e2bd62; --livre-filet: #6d5b2c; }
 }
 
 /* Couverture et reprise */

@@ -1,20 +1,9 @@
-/* Vue générale de Mémorisation, d'après la maquette du 25 décembre 2026 : vert profond et or dans les deux thèmes, comme l'espace d'une sourate (seance.css). Pensée d'abord pour la tablette. */
-:root .cadre.cadre:has(> .page-memo) { --bandeau: #04251c; overflow-x: clip; background: linear-gradient(#04251c, #021a14 1100px); }
+/* Vue générale de Mémorisation, d'après la maquette du 25 décembre 2026. Les couleurs, l'en-tête et les onglets viennent de religion.css. Pensée d'abord pour la tablette. */
 .page-memo {
-  --filet: rgb(126 178 150 / .38); --plaque: linear-gradient(160deg, #07392c, #042a20); --or-m: #ffd569;
-  --encre: #fff; --discret: #c3d6ca; --carte: #0a3a2d; --creux: #06291f; --relief: #0b3c2f; --trait: #2c6350; --trait-fort: #5b8570; --m: #ffd569; --m-doux: #17503f; --action: #ffd569; --action-2: #ffe39a; --sur-action: #10241c; --alerte: #ffb581; --alerte-doux: #40291a;
   --vert: #35c14b; --vert-f: linear-gradient(160deg, #0b6b2a, #064a1e); --bleu: #2f9be0; --bleu-f: linear-gradient(160deg, #0b4f86, #07355e); --ambre: #f0ae2c; --ambre-f: linear-gradient(160deg, #7a5208, #553703); --gris: #8fa39b; --gris-f: linear-gradient(160deg, #32483f, #22362f);
-  max-width: 1360px; gap: 16px; color: var(--encre); color-scheme: dark;
 }
 .page-memo .memorisee { --ton: var(--vert); --ton-f: var(--vert-f); --ton-c: #7cf07a; --rond: #1c9a35; } .page-memo .enCours { --ton: var(--bleu); --ton-f: var(--bleu-f); --ton-c: #a5dcff; --rond: #1a6fb0; }
 .page-memo :is(.aRevoir, .aReviser) { --ton: var(--ambre); --ton-f: var(--ambre-f); --ton-c: #ffd35c; --rond: #9a6a0c; } .page-memo .aucune { --ton: var(--gris); --ton-f: var(--gris-f); --ton-c: #dfe9e4; --rond: transparent; }
-.page-memo :focus-visible { outline: 3px solid #ffe9ae; outline-offset: 2px; }
-
-/* En-tête : le décor touche le haut et le bord droit de la page. */
-.page-memo > .entete { isolation: isolate; overflow: visible; padding: 4px 0 0; border-radius: 0; background: none; box-shadow: none; gap: 20px; } .page-memo > .entete .motif { display: none; } .page-memo > .entete p { color: #e2ede6; text-shadow: 0 1px 6px #04251c; }
-.page-memo > .entete .tuile { width: 64px; height: 64px; border-radius: 50%; background: #0a4a37; color: var(--or-m); box-shadow: inset 0 0 0 1px var(--filet); } .page-memo > .entete .tuile svg { width: 32px; height: 32px; } .page-memo h1 { text-shadow: 0 1px 8px #04251c; }
-.decor-memo { position: absolute; z-index: -1; top: -16px; right: -16px; height: 150px; width: min(600px, 52%); pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
-.page-memo .onglets a { background: rgb(6 56 42 / .94); box-shadow: inset 0 0 0 1px var(--filet); } .page-memo .onglets a[aria-current] { background: linear-gradient(#ffe08a, #fbc94f); }
 
 /* Cadre doré */
 .suivi-memo { position: relative; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); padding: 16px; border-radius: 26px; background: linear-gradient(170deg, rgb(8 62 47 / .6), transparent 460px); box-shadow: inset 0 0 0 1px rgb(214 170 84 / .55); container-type: inline-size; }
@@ -64,9 +53,6 @@
 }
 @container (max-width: 310px) { .compteurs-memo { gap: 6px; } .compteurs-memo span { font-size: 12.5px; letter-spacing: -.02em; } .outils-memo { flex-wrap: wrap; } .menu-memo { flex-basis: 100px; } .affichage-memo { flex: 1 0 100%; } .affichage-memo button { flex: 1; } }
 @media (max-width: 619px) {
-  .page-memo { gap: 12px; } .suivi-memo { margin-inline: -8px; padding: 12px 10px; gap: 10px; border-radius: 22px; } .page-memo > .entete { gap: 14px; } .decor-memo { height: 86px; width: 58%; } .page-memo > .entete .entete-titre > .tuile { border-radius: 50%; }
+  .suivi-memo { margin-inline: -8px; padding: 12px 10px; gap: 10px; border-radius: 22px; }
 }
-/* Tablette : les rubriques sur une seule rangée, icône au-dessus du nom. */
-@media (min-width: 620px) and (max-width: 1439px) { .page-memo .onglets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; } .page-memo .onglets a { flex-direction: column; justify-content: center; gap: 4px; min-height: 62px; padding: 6px 2px; font-size: 14px; line-height: 1.15; text-align: center; } }
-@media (min-width: 720px) { .page-memo { padding-inline: 20px; } .decor-memo { right: -20px; } }
-@media (min-width: 1100px) { .page-memo { padding: 24px 24px 40px; } .decor-memo { top: -24px; right: -24px; height: 178px; width: min(720px, 60%); } .suivi-memo { padding: 18px 20px 20px; } }
+@media (min-width: 1100px) { .suivi-memo { padding: 18px 20px 20px; } }

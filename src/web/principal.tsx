@@ -14,6 +14,7 @@ import './style/composants.css';
 import './style/accueil.css';
 import './style/modules.css';
 import './style/salat.css';
+import './style/religion.css';
 import './style/memorisation.css';
 import './style/jeunes.css';
 import './style/cours.css';

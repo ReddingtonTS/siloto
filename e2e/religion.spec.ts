@@ -127,3 +127,25 @@ test('six rubriques, dons dans Finances, et rien de perdu', async ({ browser }) 
   expect(problemes).toEqual([]);
   await contexte.close();
 });
+
+test('même vert et or partout : en-tête et onglets à la même place, dans les deux thèmes', async ({ browser }) => {
+  const { contexte, page, problemes } = await commencer(browser);
+  for (const [theme, width, height] of [['clair', 820, 1180], ['sombre', 1180, 820], ['clair', 390, 844], ['sombre', 320, 640], ['clair', 1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((t) => localStorage.setItem('siloto-theme', t), theme);
+    const vues: unknown[] = [];
+    for (const partie of ['coran', 'memorisation', 'jeunes', 'cours', 'revisions', 'bibliotheque']) {
+      await page.goto(`./#/religion/${partie}`);
+      await page.reload();
+      await expect(page.getByRole('group', { name: 'Parties de Religion' }).locator('[aria-current=page]')).toHaveAttribute('href', `#/religion/${partie}`);
+      vues.push(await page.evaluate(() => {
+        const main = document.querySelector('main')!, r = main.querySelector('.parties-r')!.getBoundingClientRect(), s = getComputedStyle(main.querySelector('.parties-r a:not([aria-current])')!);
+        return { fond: getComputedStyle(main.parentElement!).backgroundImage, encre: getComputedStyle(main).color, onglet: s.backgroundColor, place: [r.left, r.top, r.width, r.height].map(Math.round), tient: document.documentElement.scrollWidth <= innerWidth };
+      }));
+    }
+    expect(vues[0]).toMatchObject({ fond: expect.stringContaining('rgb(4, 37, 28)'), encre: 'rgb(255, 255, 255)', tient: true });
+    for (const v of vues) expect(v, `${theme}, ${width}`).toEqual(vues[0]);
+  }
+  expect(problemes).toEqual([]);
+  await contexte.close();
+});

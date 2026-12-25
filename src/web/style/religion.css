@@ -1,0 +1,30 @@
+/* Religion : le vert profond et l'or de la maquette du 25 décembre 2026, dans les deux thèmes et sur toutes les parties. Les pages n'ajoutent que ce qui leur est propre. */
+:root .cadre.cadre:has(> .page-vert) { --bandeau: #04251c; overflow-x: clip; background: linear-gradient(#04251c, #021a14 1100px); }
+.page-vert, .seance-revision {
+  --filet: rgb(126 178 150 / .38); --plaque: linear-gradient(160deg, #07392c, #042a20); --or-m: #ffd569;
+  --fond: #021a14; --fond-2: #0a3a2d; --encre: #fff; --discret: #c3d6ca; --carte: #0a3a2d; --creux: #06291f; --relief: #0b3c2f; --trait: #2c6350; --trait-fort: #5b8570;
+  --m: #ffd569; --m-doux: #17503f; --m-eclat: #ffd569; --m-fond: #06382b; --m-fond-2: #0d5641; --action: #ffd569; --action-2: #ffe39a; --sur-action: #10241c; --alerte: #ffb581; --alerte-doux: #40291a;
+  --livre-vert: #083527; --livre-vert-2: #0d4937; --livre-or: #ffd569; --livre-filet: #8d7337;
+  color: var(--encre); color-scheme: dark;
+}
+.page-vert { max-width: 1360px; gap: 16px; }
+.page-vert :focus-visible { outline: 3px solid #ffe9ae; outline-offset: 2px; }
+
+/* En-tête : le décor touche le haut et le bord droit de la page. */
+.page-vert > .entete { isolation: isolate; overflow: visible; padding: 4px 0 0; border-radius: 0; background: none; box-shadow: none; gap: 20px; } .page-vert > .entete .motif { display: none; } .page-vert > .entete p { color: #e2ede6; text-shadow: 0 1px 6px #04251c; }
+.page-vert > .entete .tuile { width: 64px; height: 64px; border-radius: 50%; background: #0a4a37; color: var(--or-m); box-shadow: inset 0 0 0 1px var(--filet); } .page-vert > .entete .tuile svg { width: 32px; height: 32px; } .page-vert h1 { text-shadow: 0 1px 8px #04251c; }
+.decor-memo { position: absolute; z-index: -1; top: -16px; right: -16px; height: 150px; width: min(600px, 52%); pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 34%); mask-image: linear-gradient(90deg, transparent, #000 34%); }
+.page-vert .onglets a { background: rgb(6 56 42 / .94); box-shadow: inset 0 0 0 1px var(--filet); } .page-vert .onglets a[aria-current] { background: linear-gradient(#ffe08a, #fbc94f); }
+
+/* Cartes, boutons et choix */
+:is(.page-vert, .seance-revision) .carte { background: var(--plaque); box-shadow: inset 0 0 0 1px var(--filet); }
+.page-vert .carte.profonde { background: radial-gradient(120% 160% at 100% 0, var(--m-fond-2), transparent 70%), var(--m-fond); box-shadow: inset 0 0 0 1px rgb(214 170 84 / .55); }
+.page-vert .bouton.principal { background: linear-gradient(#ffe08a, #fbc94f); box-shadow: none; } .page-vert .bouton.principal:not(:disabled):hover { background: #ffe39a; }
+main:is(.page-vert, .seance-revision) .choix :is([aria-pressed='true'], [aria-current]) { background: linear-gradient(#ffe08a, #fbc94f); color: var(--sur-action); }
+:root :is(.page-vert, .seance-revision) input[type=checkbox]:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314231e' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.500 4.500 4.500L19 7.5'/%3E%3C/svg%3E"); }
+
+@media (max-width: 619px) { .page-vert > .entete { gap: 14px; } .decor-memo { height: 86px; width: 58%; } }
+/* Tablette : les rubriques sur une seule rangée, icône au-dessus du nom. */
+@media (min-width: 620px) and (max-width: 1439px) { .page-vert .onglets { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; } .page-vert .onglets a { flex-direction: column; justify-content: center; gap: 4px; min-height: 62px; padding: 6px 2px; font-size: 14px; line-height: 1.15; text-align: center; } }
+@media (min-width: 720px) { .page-vert { padding-inline: 20px; } .decor-memo { right: -20px; } }
+@media (min-width: 1100px) { .page-vert { padding: 24px 24px 40px; } .decor-memo { top: -24px; right: -24px; height: 178px; width: min(720px, 60%); } }

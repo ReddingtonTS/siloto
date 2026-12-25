@@ -1,16 +1,6 @@
-/* Jeûnes, d'après la maquette validée le 23 décembre 2026 : vert profond autour, cartes crème, or discret. En sombre, les cartes passent au vert. */
-.cadre:has(> .page-jeunes) { overflow-x: clip; background: linear-gradient(var(--bandeau), #06302f 900px); }
-.page-jeunes {
-  --encre: #15211c; --discret: #55625a; --carte: #fdf6ea; --creux: #fffaf2; --relief: #fffdf9; --trait: #e8dcc6; --trait-fort: #b3a68c; --bande: #f4e7cd;
-  --m: #14593c; --m-doux: #d3edcd; --action: #0c4a35; --action-2: #14634a; --or-j: #a8740f; --jeune: #bfe5bb; --jeune-e: #0d4a2e;
-  max-width: 1240px; gap: 16px; color: var(--encre);
-}
-:root[data-theme='sombre'] .page-jeunes { --encre: var(--creme); --discret: var(--sauge); --carte: #0b3a2c; --creux: #0a3327; --relief: #124b39; --trait: #2a5a49; --trait-fort: #5b8570; --bande: #124b39; --m: #a9dcb1; --m-doux: #1c5341; --action: var(--or); --action-2: #ffd27a; --or-j: var(--or); --jeune: #2f7d4f; --jeune-e: #fff; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme]) .page-jeunes { --encre: var(--creme); --discret: var(--sauge); --carte: #0b3a2c; --creux: #0a3327; --relief: #124b39; --trait: #2a5a49; --trait-fort: #5b8570; --bande: #124b39; --m: #a9dcb1; --m-doux: #1c5341; --action: var(--or); --action-2: #ffd27a; --or-j: var(--or); --jeune: #2f7d4f; --jeune-e: #fff; } }
+/* Jeûnes, d'après la maquette validée le 23 décembre 2026. Les couleurs viennent de religion.css. */
+.page-jeunes { --bande: #0e4a3a; --or-j: var(--or-m); --jeune: #2f7d4f; --jeune-e: #fff; }
 .page-jeunes .carte { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--trait) 70%, transparent), 0 8px 22px -12px rgb(0 0 0 / .5); } .page-jeunes h2 { font-size: 20px; }
-
-.entete-jeunes { position: relative; isolation: isolate; display: grid; gap: 16px; padding: 14px 4px 2px; color: #fff; } .entete-jeunes .crepuscule { position: absolute; z-index: -1; height: 118px; top: -16px; right: -16px; width: min(520px, 74%); opacity: .9; }
-.titre-jeunes { display: flex; align-items: center; gap: 14px; min-height: 84px; } .titre-jeunes > svg { color: var(--or); flex: none; } .titre-jeunes p { color: #e6efe6; max-width: 26ch; text-shadow: 0 1px 6px rgb(4 32 24 / .9); } .entete-jeunes .onglets a[aria-current] { background: var(--or); } .entete-jeunes :focus-visible { outline-color: var(--or); }
 
 .corps-jeunes, .colonne-jeunes { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-content: start; }
 .stats-jeunes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .stats-jeunes .carte { display: flex; align-items: center; gap: 10px; padding: 14px 12px; } .stats-jeunes dt { font: 660 15px/1.2 var(--titre); } .stats-jeunes dd { font-size: 14px; } .stats-jeunes .chiffre { font-size: 25px; line-height: 1.3; color: var(--m); } .stats-jeunes .rien { font-size: 16px; line-height: 1.8; color: var(--m); }
@@ -22,11 +12,11 @@
 .jours-jeunes button { position: relative; min-height: 44px; border-radius: 11px; background: var(--creux); box-shadow: inset 0 0 0 1px var(--trait); font-size: 16px; font-weight: 520; font-variant-numeric: tabular-nums; } .jours-jeunes button:disabled { opacity: .62; }
 .jours-jeunes .jeune { background: var(--jeune); color: var(--jeune-e); font-weight: 740; box-shadow: none; } .jours-jeunes .jeune svg { position: absolute; top: 3px; right: 3px; color: var(--or-j); } .jours-jeunes .ancien { box-shadow: inset 0 0 0 1px var(--trait), inset 0 -4px 0 var(--trait-fort); }
 .jours-jeunes [aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; } .jours-jeunes [aria-pressed='true'] { box-shadow: inset 0 0 0 2.5px var(--m); }
-:root[data-theme='sombre'] .jours-jeunes .jeune svg { color: #ffe09a; } @media (prefers-color-scheme: dark) { :root:not([data-theme]) .jours-jeunes .jeune svg { color: #ffe09a; } }
+.jours-jeunes .jeune svg { color: #ffe09a; }
 @media (hover: hover) { .jours-jeunes button:not(:disabled, .jeune):hover, .configurer-jeunes:hover, .historique-jeunes button:hover { background: var(--m-doux); } }
 .legende-jeunes { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; font-size: 14px; } .legende-jeunes span { display: flex; align-items: center; gap: 8px; } .legende-jeunes i { width: 18px; height: 18px; border-radius: 5px; background: var(--creux); box-shadow: inset 0 0 0 1px var(--trait-fort); } .legende-jeunes .jeune { background: var(--jeune); } .legende-jeunes .ancien { box-shadow: inset 0 0 0 1px var(--trait-fort), inset 0 -5px 0 var(--trait-fort); }
 .jour-jeune { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 14px; background: var(--creux); box-shadow: inset 0 0 0 1px var(--trait); } .jour-jeune p { flex: 1; display: grid; font-size: 15px; } .jour-jeune small { font-size: 13.5px; color: var(--discret); }
-.enregistrer-jeune { position: sticky; z-index: 1; bottom: calc(94px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 56px; border-radius: 15px; font: 660 18px/1.2 var(--titre); color: #fff; background: linear-gradient(#12583f, #07382a); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 8px 18px -8px rgb(0 0 0 / .6); } .enregistrer-jeune svg { color: var(--or); } .enregistrer-jeune:hover { background: linear-gradient(#17694c, #0a4735); }
+.enregistrer-jeune { position: sticky; z-index: 1; bottom: calc(94px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 56px; border-radius: 15px; font: 660 18px/1.2 var(--titre); color: var(--sur-action); background: linear-gradient(#ffe08a, #fbc94f); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 8px 18px -8px rgb(0 0 0 / .6); } .enregistrer-jeune:hover { background: #ffe39a; }
 
 .page-jeunes details.panneau-jeunes { padding: 6px 16px; } .page-jeunes details.panneau-jeunes[open] { padding-bottom: 18px; } .panneau-jeunes summary { min-height: 56px; } .panneau-jeunes summary h2 { flex: 1; font-size: 18px; } .panneau-jeunes h2 svg, .rappels-jeunes li > svg, .historique-jeunes svg { color: var(--or-j); flex: none; }
 .rappels-jeunes li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--trait); } .rappels-jeunes li > span { flex: 1; font-size: 14.5px; } .rappels-jeunes strong { display: block; font: 660 16.5px/1.3 var(--titre); } .en-pause > * { opacity: .7; }
@@ -40,7 +30,7 @@
 
 @media (min-width: 760px) {
   .corps-jeunes { grid-template-columns: minmax(0, 1.65fr) minmax(250px, 1fr); align-items: start; }
-  .entete-jeunes .crepuscule { top: -22px; right: -26px; height: 140px; } .titre-jeunes { min-height: 92px; } .titre-jeunes p { max-width: none; font-size: 17px; } .panneau-jeunes { padding: 18px 16px; }
+  .panneau-jeunes { padding: 18px 16px; }
 }
 @media (min-width: 1000px) {
   .corps-jeunes, .colonne-jeunes { gap: 18px; } .stats-jeunes { gap: 16px; } .stats-jeunes .carte { padding: 20px 18px; gap: 16px; } .stats-jeunes dt { font-size: 17px; } .stats-jeunes .chiffre { font-size: 31px; } .medaillon { width: 68px; height: 68px; } .medaillon svg { width: 34px; height: 34px; }
@@ -48,7 +38,6 @@
 }
 @media (min-width: 1100px) { .enregistrer-jeune { bottom: 16px; } .calendrier-jeunes { scroll-margin-top: 16px; } }
 @media (max-width: 380px) { .medaillon { display: none; } .legende-jeunes { gap: 6px 12px; font-size: 13.5px; } }
-@media (max-width: 759px) { .entete-jeunes .crepuscule { width: 58%; height: 100px; right: -34px; } .titre-jeunes p { max-width: 20ch; } .entete-jeunes .onglets { gap: 6px; } .entete-jeunes .onglets a { padding: 0 11px; font-size: 14.5px; } .entete-jeunes .onglets svg { display: none; } }
 
 /* Rappels ponctuels */
 .ponctuels-jeunes { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--trait); } .ponctuels-jeunes li:first-child { border-top: 0; } .ponctuels-jeunes .discret { font-size: 14px; }

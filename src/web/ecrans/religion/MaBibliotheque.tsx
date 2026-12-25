@@ -24,14 +24,13 @@ export function MaBibliotheque({ children }: { children: ReactNode }) {
   const telecharger = (l: UnLivre) => { fermer(); setErreur(''); setRetour(''); telechargerLivre(l).catch((e: unknown) => setErreur(messageLivre(e))); };
   const modifier = (l: UnLivre) => { fermer(); setRetour(''); ouvrir({ type: 'livre', titre: 'Informations du livre', champs: CHAMPS_LIVRE, fiche: l, sansSuppression: true }); };
   return (
-    <main className="page religion page-cours page-biblio">
-      <header className="tete-biblio">
-        {children}
-        <div><Icone nom="livre" taille={52} /><div><h1>Ma bibliothèque</h1><p>Vos ouvrages religieux, pour lire et consulter librement.</p></div>
-          <button type="button" className="bouton contour-biblio" onClick={() => { setRetour(''); setErreur(''); setAjout(true); }}><Icone nom="plus" taille={19} />Ajouter un livre</button></div>
-      </header>
-      <div className="filtres-biblio" role="group" aria-label="Catégories">{([['tous', 'Tous', 'Tous'], ...CATEGORIES] as const).map(([k, long, n]) => (
+    <main className="page religion page-vert page-cours page-biblio">
+      {children}
+      <div className="barre-biblio">
+        <div className="filtres-biblio" role="group" aria-label="Catégories">{([['tous', 'Tous', 'Tous'], ...CATEGORIES] as const).map(([k, long, n]) => (
         <button key={k} type="button" aria-pressed={filtre === k} aria-label={`${long} (${nombre(k)})`} onClick={() => setFiltre(k)}><Icone nom={ICONES[k]} taille={21} />{n} ({nombre(k)})</button>))}</div>
+        <button type="button" className="bouton principal" onClick={() => { setRetour(''); setErreur(''); setAjout(true); }}><Icone nom="plus" taille={19} />Ajouter un livre</button>
+      </div>
       {(retour || erreur) && <p role={erreur ? 'alert' : 'status'} className={erreur ? 'alerte' : 'retour-biblio'}>{erreur || retour}</p>}
       {livres && (vus.length ? <section className="livres-biblio" aria-label="Livres">{vus.map((l) => <CarteLivre key={l.id} l={l} ouvrir={(quoi) => setBoite({ quoi, id: l.id })} />)}</section>
         : <Vide icone="livre">{livres.length ? 'Aucun livre dans cette catégorie.' : `Votre bibliothèque est vide. Ajoutez un livre au format PDF : il ${PROTEGEE ? 'rejoint vos autres appareils, chiffré avant de partir,' : 'reste sur cet appareil'} et se lit même hors ligne.`}</Vide>)}

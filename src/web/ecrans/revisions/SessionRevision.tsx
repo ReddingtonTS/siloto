@@ -13,7 +13,7 @@ import { revenir } from './retour.tsx';
 export default function SessionRevision({ id, consulter, place }: { id: string; consulter: boolean; place: number | null }) {
   const r = useRevisions(), session = r.sessions?.find((s) => s.id === id);
   useEffect(revenir, []);
-  if (r.ouvrage === null || r.altere || (r.sessions && !session)) return <main className="page page-cours page-revisions"><p className="carte">Cette session n'est pas sur cet appareil, ou le livre ne peut plus être lu.</p><a className="bouton" href={ACCUEIL}>Retour aux révisions</a></main>;
+  if (r.ouvrage === null || r.altere || (r.sessions && !session)) return <main className="page page-vert page-cours page-revisions"><p className="carte">Cette session n'est pas sur cet appareil, ou le livre ne peut plus être lu.</p><a className="bouton" href={ACCUEIL}>Retour aux révisions</a></main>;
   if (!r.pret || !session) return <p role="status" className="attente-revision">Préparation des questions…</p>;
   return consulter || session.champs.finieLe ? <Consultation r={r} session={session} place={place} /> : <Deroule r={r} session={session} />;
 }

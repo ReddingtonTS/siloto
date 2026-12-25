@@ -11,7 +11,6 @@ import { jourLong } from '../../formulaire.tsx';
 import { Icone } from '../../icones.tsx';
 import { autorisation, notifier, usePonctuels, useReglageJeune, type Autorisation } from '../../rappels-jeune.tsx';
 import { remettre } from '../../sans-compte/sauvegarde.ts';
-import { Crepuscule } from './DecorSeance.tsx';
 
 const SEMAINE = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
 /** Notes de la première version, gardées telles quelles pour le futur espace Ramadan. */
@@ -30,16 +29,6 @@ const regler = (r: Partial<ReglageJeune>) => void changer('reglageJeune', ID_REG
 type Annoncer = (texte: string, annuler: () => void) => void;
 const deuxColonnes = matchMedia('(min-width: 760px)');
 const surLargeur = (f: () => void) => (deuxColonnes.addEventListener('change', f), () => deuxColonnes.removeEventListener('change', f));
-
-export function EnteteJeunes({ children }: { children: ReactNode }) {
-  return (
-    <header className="entete-jeunes">
-      <Crepuscule />
-      <div className="titre-jeunes"><Icone nom="calendrier" taille={44} /><div><h1>Jeûnes</h1><p>Suivi de mes jeûnes volontaires, à mon rythme.</p></div></div>
-      {children}
-    </header>
-  );
-}
 
 /** Panneau toujours ouvert dans la colonne latérale, repliable sur téléphone. */
 function Panneau({ nom, icone, note, children }: { nom: string; icone: 'cloche' | 'historique'; note?: string | undefined; children: ReactNode }) {
