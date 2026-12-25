@@ -7,7 +7,7 @@ import { saisir, useFiches } from '../etat.ts';
 import { useEditeur } from '../formulaire.tsx';
 import { Icone, type NomIcone } from '../icones.tsx';
 import { Carte, useEtroit } from './projets/Carte.tsx';
-import { BoiteOptions, champsProjet, Confirmer, court, ICONES, nouveau, ranger, SaisieEtape, type Ouvert, type Tout } from './projets/commun.tsx';
+import { BoiteOptions, Confirmer, court, edition, ICONES, nouveau, ranger, SaisieEtape, type Ouvert, type Tout } from './projets/commun.tsx';
 import { SaisieCriteres, SaisieOption } from './projets/Comparer.tsx';
 import { PaysageProjets } from './projets/decor.tsx';
 import { Fiche, RelierDepenses } from './projets/Fiche.tsx';
@@ -74,8 +74,8 @@ export function Projets({ adresse }: { adresse: string }) {
   const editeur = useEditeur(), effacement = useEffacer(), [o, setO] = useState<Ouvert | null>(null), [, page = '', code = ''] = adresse.split('/');
   useBarreDuBas();
   if (Object.values(f).some((x) => !x)) return null;
-  const coffres = visibles<Coffre>(f.coffre);
-  const tout: Tout = { projets: visibles<Projet>(f.projet), etapes: visibles<Etape>(f.etape), coffres, mouvements: visibles<Mouvement>(f.mouvement), options: visibles<OptionProjet>(f.optionProjet), modifier: (p) => editeur.ouvrir({ type: 'projet', titre: 'Modifier le projet', champs: champsProjet(coffres, p.champs), fiche: p, sansSuppression: true }), ouvrir: (x) => (x.quoi === 'nouveau' ? editeur.ouvrir(nouveau(coffres)) : setO(x)) };
+  const coffres = visibles<Coffre>(f.coffre), projets = visibles<Projet>(f.projet);
+  const tout: Tout = { projets, etapes: visibles<Etape>(f.etape), coffres, mouvements: visibles<Mouvement>(f.mouvement), options: visibles<OptionProjet>(f.optionProjet), modifier: (p, partie) => editeur.ouvrir(edition({ coffres, projets }, p, partie)), fait: (id, mot, annuler) => void effacement.retirer(id, mot, async () => {}, annuler), ouvrir: (x) => (x.quoi === 'nouveau' ? editeur.ouvrir(nouveau({ coffres, projets })) : setO(x)) };
   const fermer = () => setO(null), choisi = tout.projets.find((p) => p.id === page);
   const retirer = (type: 'projet' | 'etape' | 'optionProjet', id: string, mot: string) => { fermer(); void effacement.retirer(id, mot, () => saisir(type, id, 'supprimer'), () => saisir(type, id, 'restaurer')); };
   const boite = () => {

@@ -1,22 +1,25 @@
 import { useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react';
 import { etatCoffre } from '../../../partage/finances.ts';
-import { etapesDe, themeDe } from '../../../partage/projets.ts';
-import type { Projet } from '../../../partage/types-fiches.ts';
+import { comptes, etapesDe, themeDe } from '../../../partage/projets.ts';
+import type { Coffre, Projet } from '../../../partage/types-fiches.ts';
 import type { F } from '../../composants.tsx';
 import { Icone } from '../../icones.tsx';
-import { Avancement, Badge, cocher, court, Couverture, ICONES, sommeCourte, type Tout } from './commun.tsx';
+import { Avancement, Badge, cocher, court, Couverture, ICONES, nomEpargne, sommeCourte, type Tout } from './commun.tsx';
 
 const ETROIT = matchMedia('(max-width: 619px)');
 export const useEtroit = () => useSyncExternalStore((f) => { ETROIT.addEventListener('change', f); return () => ETROIT.removeEventListener('change', f); }, () => ETROIT.matches);
 
-/** Ce que la personne prévoit et ce qu'elle a mis de côté, l'un à part de l'autre. L'épargne est lue dans Finances. */
+/** L'épargne associée, telle que Finances la donne à cet instant. Elle mène à son détail. */
+export const EncartEpargne = ({ coffre, tout }: { coffre: F<Coffre>; tout: Tout }) => <a href={`#/finances/epargne/${coffre.id}`}><Icone nom="epargne" taille={28} /><span><small>{nomEpargne(coffre)}</small><b>{sommeCourte(etatCoffre(coffre, tout.mouvements).montant ?? 0)}</b>{coffre.champs.objectifCentimes ? <em> / {sommeCourte(coffre.champs.objectifCentimes)}</em> : null}</span><Icone nom="apres" taille={18} /></a>;
+
+/** Ce que la personne prévoit et ce qu'elle a mis de côté, l'un à part de l'autre. */
 export function Sommes({ p, tout }: { p: F<Projet>; tout: Tout }) {
-  const c = p.champs, coffre = tout.coffres.find((x) => x.id === c.coffreId);
-  if (!coffre && c.budgetCentimes == null) return null;
+  const { budget, coffre, epargne, depense } = comptes(p, tout.coffres, tout.mouvements), aLaMain = !coffre && epargne !== null;
+  if (!coffre && budget === null) return null;
   return (
     <div className="sommes-pr">
-      {coffre && <a href="#/finances/epargne"><Icone nom="epargne" taille={28} /><span><small>Épargne : {coffre.champs.nom}</small><b>{sommeCourte(etatCoffre(coffre, tout.mouvements).montant ?? 0)}</b>{coffre.champs.objectifCentimes ? <em> / {sommeCourte(coffre.champs.objectifCentimes)}</em> : null}</span><Icone nom="apres" taille={18} /></a>}
-      {c.budgetCentimes != null && <a href={`#/projets/${p.id}`}><Icone nom="pieces" taille={28} /><span><small>Budget cible</small><b>{sommeCourte(c.budgetCentimes)}</b></span><Icone nom="apres" taille={18} /></a>}
+      {coffre && <EncartEpargne coffre={coffre} tout={tout} />}
+      {budget !== null && <a href={`#/projets/${p.id}`}><Icone nom="pieces" taille={28} /><span>{aLaMain ? <><small>Budget : mis de côté</small><b>{sommeCourte(epargne)}</b><em> / {sommeCourte(budget)}</em></> : <><small>Budget cible</small><b>{sommeCourte(budget)}</b></>}{depense !== null && <em> · {sommeCourte(depense)} dépensés</em>}</span><Icone nom="apres" taille={18} /></a>}
     </div>
   );
 }

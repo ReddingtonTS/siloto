@@ -27,9 +27,11 @@ const AVEC_MOIS = ['', 'depense', 'revenus', 'budgets', 'echeances', 'operations
 export function Finances({ adresse }: { adresse: string }) {
   const tout = useFinances(), toutes = useToutes(), aujourdhui = jourDe(new Date()), actuel = aujourdhui.slice(0, 7), partie = partieDe(adresse), titre = TITRES[partie];
   const [mois, setMois] = useState(actuel), [boite, setBoite] = useState<Ouvert | null>(null), [efface, setEfface] = useState<{ fiches: { type: TypeFiche; id: string }[]; texte: string; cle: number } | null>(null);
-  const demande: Ouvert | null = boite ?? (partie === 'depense' ? { quoi: 'operation' } : null);
+  // `finances/epargne/<id>` ouvre le détail d'une épargne : un projet y mène directement.
+  const visee = partie === 'epargne' ? tout?.coffres.find((c) => c.id === adresse.split('/')[2] && c.champs.genre === 'epargne') : undefined;
+  const demande: Ouvert | null = boite ?? (partie === 'depense' ? { quoi: 'operation' } : visee ? { quoi: 'coffre', id: visee.id, genre: 'epargne' } : null);
   if (!tout) return null;
-  const fermer = () => { setBoite(null); if (partie === 'depense') location.replace('#/finances'); };
+  const fermer = () => { setBoite(null); if (partie === 'depense') location.replace('#/finances'); else if (visee) location.replace('#/finances/epargne'); };
   const supprimer: Page['supprimer'] = (fiches, texte) => { void (async () => { for (const f of fiches) await saisir(f.type, f.id, 'supprimer'); })(); fermer(); setEfface({ fiches, texte, cle: Date.now() }); };
   const page: Page = { tout, mois, aujourdhui, ouvrir: setBoite, supprimer };
   const ecran = () => {

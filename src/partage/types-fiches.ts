@@ -270,6 +270,12 @@ const projet = z.strictObject({
   rang,
   /** Photo de couverture : une fiche `photoProjet`, et ses octets dans la table `livres`. */
   photoId: reference,
+  /** Suivi du budget. Absent : une première version, suivie dès qu'un montant est noté. Désactivé, le montant reste gardé. */
+  budgetSuivi: z.boolean().optional(),
+  /** Somme mise de côté et notée à la main, seulement pour un projet sans épargne de Finances. Ce n'est pas une opération. */
+  misDeCoteCentimes: montant.nullable().optional(),
+  /** Chaque changement du budget cible, du plus ancien au plus récent. `null` : aucun montant. */
+  budgetHistorique: z.array(z.strictObject({ le: z.iso.datetime(), avant: montant.nullable(), apres: montant.nullable() })).max(200).nullable().optional(),
   /** Épargne et dépenses de Finances, lues là-bas et jamais recopiées ici. */
   coffreId: reference, mouvementIds: z.array(z.uuid()).max(2_000).nullable().optional(),
   /** Ce que la personne compare entre plusieurs véhicules. */

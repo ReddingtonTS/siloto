@@ -50,7 +50,7 @@ export function useEffacer() {
   const retirer = async (id: string, texte: string, faire: () => Promise<void>, annuler: () => Promise<void>) => { await faire(); setEfface({ id, texte, annuler }); };
   return {
     retirer, effacer: (type: Effacable, id: string, texte: string) => retirer(id, texte, () => saisir(type, id, 'supprimer'), () => saisir(type, id, 'restaurer')),
-    message: efface && <Annulable key={efface.id} texte={efface.texte} annuler={() => void efface.annuler()} fin={() => setEfface(null)} />,
+    message: efface && <Annulable key={`efface-${efface.id}`} texte={efface.texte} annuler={() => void efface.annuler()} fin={() => setEfface(null)} />,
   };
 }
 

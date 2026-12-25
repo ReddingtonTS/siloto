@@ -53,7 +53,7 @@ test('projets : cartes, étapes, ordre, photos, Finances, Planning, hors ligne e
   await test.step('tout se lit sur les cartes, sans rien inventer', async () => {
     await expect(TITRES(page)).toHaveText([/^Aménager/, 'Reliure', 'Trier les photos', 'Commode']);
     await expect(balcon).toContainText(/En cours.*Un coin au calme.*1 sur 8 étapes.*12 %/);
-    await expect(balcon).toContainText(/Épargne : Balcon50\s€ \/ 400\s€.*Budget cible250\s€/);
+    await expect(balcon).toContainText(/Épargne Balcon50\s€ \/ 400\s€.*Budget cible250\s€/);
     await expect(balcon.getByRole('listitem')).toHaveCount(6);
     await balcon.getByRole('button', { name: 'Voir toutes les étapes (8)' }).click();
     await expect(balcon.getByRole('listitem')).toHaveCount(8);
@@ -183,7 +183,7 @@ test('projets : cartes, étapes, ordre, photos, Finances, Planning, hors ligne e
     await budget.getByRole('button', { name: 'Relier des dépenses de Finances' }).click();
     await boite(page).getByRole('checkbox', { name: /Jardinières/ }).click();
     await enregistrer(page);
-    await expect(budget).toContainText(/Dépenses reliées64,50\s€/);
+    await expect(budget).toContainText(/Dépensé64,50\s€.*Reste à financer135,50\s€/);
     expect((await fiches(page)).filter((f) => ['mouvement', 'coffre'].includes(f.type))).toEqual(avant);
     await budget.getByRole('link', { name: /Épargne/ }).click();
     await expect(page.getByRole('main')).toContainText('Balcon');
@@ -290,6 +290,224 @@ test('projets : cartes, étapes, ordre, photos, Finances, Planning, hors ligne e
     await autre.contexte.close();
   });
   expect(problemes.filter((p) => !/ERR_INTERNET_DISCONNECTED/.test(p))).toEqual([]);
+  await contexte.close();
+});
+
+const seulement = (l: { type: string }[], ...types: string[]) => l.filter((f) => types.includes(f.type));
+const montantDe = (page: Page, nom: string) => page.getByRole('article', { name: nom }).locator('.sommes-pr');
+
+test('budget d’un projet et épargne de Finances', async ({ browser }, info) => {
+  test.setTimeout(120_000);
+  const semees: Semee[] = [
+    projet(1, 'Grand voyage', { categorie: 'Voyage' }), projet(2, 'Ancien', { creeLe: '2026-12-02T08:00:00.000Z', budgetCentimes: 90_000 }), projet(3, 'Sans argent', { creeLe: '2026-12-03T08:00:00.000Z' }),
+    [id(30), 'coffre', { nom: 'Voyage', genre: 'epargne', objectifCentimes: 700_000, departCentimes: 420_000, creeLe }], [id(33), 'coffre', { nom: 'Épargne été', genre: 'epargne', departCentimes: 10_000, creeLe }], [id(34), 'coffre', { nom: 'Prêt ami', genre: 'pret', creeLe }],
+    [id(31), 'mouvement', { libelle: 'Billets', montantCentimes: 145_000, sens: 'depense', jour: '2026-12-10', creeLe }], [id(32), 'mouvement', { libelle: 'Valise', montantCentimes: 5_000, sens: 'depense', jour: '2026-12-11', creeLe }],
+  ];
+  const { contexte, page, problemes } = await preparer(semees, browser, 820, 1180), argent = region(page, 'Budget et épargne'), champ = (nom: string) => boite(page).getByLabel(nom);
+  const ouvrirFiche = async (n: number) => { await page.goto('./#/projets'); await page.goto(`./#/projets/${id(n)}`); await expect(argent).toHaveCount(1); await expect(argent).toBeVisible(); };
+  const finances = async () => seulement(await fiches(page), 'mouvement', 'coffre');
+  const origine = await finances();
+
+  await test.step('sans budget : rien d’inventé ; ancien projet : son budget reste suivi', async () => {
+    await expect(montantDe(page, 'Sans argent')).toHaveCount(0);
+    await expect(montantDe(page, 'Ancien')).toHaveText(/^Budget cible900\s€$/);
+    await ouvrirFiche(3);
+    await expect(argent).toContainText('n’est pas suivi');
+    await expect(argent).not.toContainText(/€|%/);
+    // Dès la création, le budget se demande ou non.
+    await page.goto('./#/projets');
+    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await champ('Nom du projet').fill('Avec budget');
+    await expect(champ('Budget cible en euros')).toBeHidden();
+    await champ('Suivre un budget pour ce projet').click();
+    await champ('Budget cible en euros').fill('350,50');
+    await enregistrer(page);
+    await expect(montantDe(page, 'Avec budget')).toHaveText(/^Budget cible350,50\s€$/);
+  });
+
+  await test.step('budget autonome : fixer, augmenter, diminuer, historique', async () => {
+    await ouvrirFiche(1);
+    await argent.getByRole('button', { name: 'Fixer un budget' }).click();
+    await expect(champ('Suivre un budget pour ce projet')).toBeChecked();
+    for (const montant of ['2000', '7000', '6500', '7000']) {
+      if (!(await boite(page).count())) await argent.getByRole('button', { name: 'Modifier le budget' }).click();
+      await champ('Budget cible en euros').fill(montant);
+      if (montant === '2000') await champ('Déjà mis de côté, en euros').fill('1200');
+      await enregistrer(page);
+      if (montant === '2000') {
+        await expect(argent).toContainText(/Mis de côté, noté ici1\s200,00\s€60 % du budget.*Reste à financer800,00\s€/);
+        await page.goto('./#/projets');
+        await expect(montantDe(page, 'Grand voyage')).toHaveText(/Budget : mis de côté1\s200\s€ \/ 2\s000\s€/);
+        await ouvrirFiche(1);
+      }
+    }
+    await expect(argent).toContainText(/Budget prévu7\s000,00\s€/);
+    await argent.getByText('Historique du budget (4)').click();
+    await expect(argent.locator('details li')).toHaveText([/De 6\s500,00\s€ à 7\s000,00\s€/, /De 7\s000,00\s€ à 6\s500,00\s€/, /De 2\s000,00\s€ à 7\s000,00\s€/, /Fixé à 2\s000,00\s€/]);
+    expect(await finances()).toEqual(origine);
+  });
+
+  await test.step('désactiver garde le montant, réactiver le rend', async () => {
+    await argent.getByRole('button', { name: 'Modifier le budget' }).click();
+    await champ('Suivre un budget pour ce projet').click();
+    await enregistrer(page);
+    await expect(argent).toContainText(/n’est pas suivi.*7\s000,00\s€ est gardé/);
+    await page.goto('./#/projets');
+    await expect(montantDe(page, 'Grand voyage')).toHaveCount(0);
+    await ouvrirFiche(1);
+    await argent.getByRole('button', { name: 'Suivre de nouveau le budget' }).click();
+    await expect(argent).toContainText(/Budget prévu7\s000,00\s€/);
+  });
+
+  await test.step('associer une épargne : seules les épargnes sont proposées, et rien n’y est modifié', async () => {
+    await argent.getByRole('button', { name: 'Associer une épargne' }).click();
+    await expect(champ('Épargne associée, facultative').getByRole('option')).toHaveText(['Aucune épargne associée', 'Voyage', 'Épargne été']);
+    await champ('Épargne associée, facultative').selectOption({ label: 'Voyage' });
+    await enregistrer(page);
+    // La somme notée à la main ne s'ajoute pas à l'épargne.
+    await expect(argent).toContainText(/Épargné4\s200,00\s€60 % du budget.*Reste à financer2\s800,00\s€/);
+    await expect(argent).toContainText(/Épargne Voyage4\s200\s€ \/ 7\s000\s€/);
+    expect(await finances()).toEqual(origine);
+  });
+
+  await test.step('relier une dépense : quatre montants distincts, aucune opération créée', async () => {
+    await argent.getByRole('button', { name: 'Relier des dépenses de Finances' }).click();
+    await boite(page).getByRole('checkbox', { name: /Billets/ }).click();
+    await enregistrer(page);
+    await expect(argent).toContainText(/Budget prévu7\s000,00\s€Épargné4\s200,00\s€60 % du budgetDépensé1\s450,00\s€20 % du budgetReste à financer1\s350,00\s€7\s000,00\s€ de budget, moins 1\s450,00\s€ dépensés, moins 4\s200,00\s€ encore épargnés\./);
+    expect(await finances()).toEqual(origine);
+    await ouvrirFiche(2);
+    await argent.getByRole('button', { name: 'Relier des dépenses de Finances' }).click();
+    await expect(boite(page).getByRole('checkbox', { name: /Billets.*déjà reliée à Grand voyage/ })).toBeDisabled();
+    await expect(boite(page).getByRole('checkbox', { name: /Valise/ })).toBeEnabled();
+    await bouton(page, 'Fermer').click();
+  });
+
+  const encart = page.getByRole('article', { name: 'Grand voyage' }).getByRole('link', { name: /Épargne Voyage/ });
+  const noter = async (action: string, somme: string) => { await bouton(page, action).click(); await boite(page).getByLabel(/^Montant/).fill(somme); await boite(page).getByRole('button', { name: 'Enregistrer', exact: true }).click(); await ferme(page); };
+  await test.step('l’encart ouvre le détail ; verser, retirer et changer l’objectif se voient dans Projets', async () => {
+    await page.goto('./#/projets');
+    await encart.click();
+    await expect(page.getByRole('dialog', { name: 'Voyage' })).toContainText(/Solde actuel4\s200,00\s€/);
+    await noter('Verser', '300');
+    await expect(page).toHaveURL(/#\/finances\/epargne$/);
+    await page.goto('./#/projets');
+    await expect(encart).toContainText(/4\s500\s€ \/ 7\s000\s€/);
+    await encart.click();
+    await noter('Retirer', '1000');
+    await page.goto('./#/projets');
+    await expect(encart).toContainText(/3\s500\s€ \/ 7\s000\s€/);
+    await encart.click();
+    await bouton(page, 'Modifier').click();
+    await boite(page).getByLabel(/^Objectif/).fill('8000');
+    await bouton(page, 'Enregistrer').click();
+    await expect(page.getByRole('dialog', { name: 'Voyage' })).toContainText(/Objectif8\s000,00\s€/);
+    await bouton(page, 'Fermer').click();
+    await ferme(page);
+    await page.goto('./#/projets');
+    await expect(encart).toContainText(/3\s500\s€ \/ 8\s000\s€/);
+    await expect(montantDe(page, 'Grand voyage')).toContainText(/Budget cible7\s000\s€ · 1\s450\s€ dépensés/);
+    await ouvrirFiche(1);
+    await expect(argent).toContainText(/Reste à financer2\s050,00\s€/);
+  });
+
+  await test.step('changer le budget ne touche ni l’épargne ni les opérations', async () => {
+    const avant = await finances();
+    for (const montant of ['9000', '4000']) { await argent.getByRole('button', { name: 'Modifier le budget' }).click(); await champ('Budget cible en euros').fill(montant); await enregistrer(page); }
+    await expect(argent).toContainText(/Reste à financer0,00\s€.*950,00\s€ de plus que le budget/);
+    expect(await finances()).toEqual(avant);
+  });
+
+  await test.step('remplacer puis retirer le lien, l’épargne reste entière', async () => {
+    const avant = await finances(), lien = async () => (await fiches(page)).find((f) => f.id === id(1))!.champs.coffreId;
+    await argent.getByRole('button', { name: 'Remplacer' }).click();
+    await champ('Épargne associée, facultative').selectOption({ label: 'Épargne été' });
+    await enregistrer(page);
+    await expect(argent.getByRole('link', { name: /Épargne été/ })).toContainText(/^Épargne été100\s€$/);
+    await argent.getByRole('button', { name: 'Retirer le lien' }).click();
+    await expect(argent).toContainText('Aucune. Le budget fonctionne aussi sans elle.');
+    await page.getByRole('button', { name: 'Annuler' }).click();
+    await expect.poll(lien).toBe(id(33));
+    await argent.getByRole('button', { name: 'Retirer le lien' }).click();
+    await expect.poll(lien).toBeNull();
+    expect(await finances()).toEqual(avant);
+    await argent.getByRole('button', { name: 'Associer une épargne' }).click();
+    await champ('Épargne associée, facultative').selectOption({ label: 'Voyage' });
+    await enregistrer(page);
+  });
+
+  await test.step('une épargne partagée le dit ; supprimée de Finances, son lien attend son retour', async () => {
+    await ouvrirFiche(2);
+    await argent.getByRole('button', { name: 'Associer une épargne' }).click();
+    await champ('Épargne associée, facultative').selectOption({ label: 'Voyage (aussi pour Grand voyage)' });
+    await enregistrer(page);
+    await expect(argent).toContainText('aussi associée à Grand voyage');
+    await argent.getByRole('link', { name: /Épargne Voyage/ }).click();
+    await bouton(page, 'Modifier').click();
+    await boite(page).getByRole('button', { name: /^Supprimer/ }).click();
+    const annuler = page.getByRole('button', { name: 'Annuler' });
+    await expect(annuler).toBeVisible();
+    await ouvrirFiche(2);
+    await expect(argent).toContainText('supprimée de Finances');
+    // Modifier le projet entre-temps ne perd pas le lien.
+    await page.getByRole('button', { name: 'Modifier le projet' }).click();
+    await enregistrer(page);
+    expect((await fiches(page)).find((f) => f.id === id(2))!.champs.coffreId).toBe(id(30));
+    await page.goto('./#/recherche');
+    await page.getByRole('button', { name: 'Corbeille' }).click();
+    await page.getByRole('button', { name: 'Restaurer Voyage', exact: true }).click();
+    await ouvrirFiche(2);
+    await expect(argent.getByRole('link', { name: /Épargne Voyage/ })).toContainText(/3\s500\s€/);
+  });
+
+  await test.step('supprimer le projet ne supprime ni épargne ni opération', async () => {
+    const avant = await finances();
+    await page.goto('./#/projets');
+    await options(page, 'Ancien', 'Supprimer');
+    await bouton(page, 'Supprimer le projet').click();
+    await expect(page.getByRole('article', { name: 'Ancien' })).toHaveCount(0);
+    expect(await finances()).toEqual(avant);
+    await aller(page, 'Finances');
+    await expect(page.getByRole('main')).toContainText('Épargne');
+  });
+
+  await test.step('sauvegarde et restauration : liens, historique et montants identiques', async () => {
+    const chemin = info.outputPath('budget.json'), phrase = 'quatre mots sans lien';
+    await page.goto('./#/reglages');
+    await page.getByLabel('Phrase secrète', { exact: true }).fill(phrase);
+    await page.getByLabel('La même phrase, encore une fois').fill(phrase);
+    const attente = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Créer la copie' }).click();
+    await (await attente).saveAs(chemin);
+    const autre = await ouvrir(browser, 390, 844), q = autre.page, simple = async (x: Page) => (await fiches(x)).map(({ id: i, type, champs, supprimeLe }) => ({ i, type, champs, supprimeLe })).sort((a, b) => a.i.localeCompare(b.i));
+    await q.clock.setFixedTime(MAINTENANT);
+    await q.getByRole('button', { name: "J'ai déjà une copie" }).click();
+    await q.getByLabel('Fichier de copie').setInputFiles({ name: 'copie.json', mimeType: 'application/json', buffer: readFileSync(chemin) });
+    await q.getByLabel('Phrase secrète de la copie').fill(phrase);
+    await q.getByRole('button', { name: 'Reprendre cette copie' }).click();
+    await q.getByRole('heading', { name: /Camille/ }).waitFor();
+    expect(await simple(q)).toEqual(await simple(page));
+    await q.goto('./#/projets/' + id(1));
+    await expect(region(q, 'Budget et épargne')).toContainText(/Budget prévu4\s000,00\s€Épargné3\s500,00\s€87 % du budgetDépensé1\s450,00\s€/);
+    await autre.contexte.close();
+  });
+
+  await test.step('thèmes clair et sombre : mêmes couleurs, rien ne déborde', async () => {
+    const vues: unknown[] = [];
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto('./#/projets');
+      await expect(encart).toBeVisible();
+      await photo(page, `budget-cartes-${colorScheme}`);
+      await ouvrirFiche(1);
+      vues.push(await argent.evaluate((e) => [e.scrollWidth <= e.clientWidth, ...[...e.querySelectorAll('b, small, h3, .discret, .reste-pr')].map((x) => `${getComputedStyle(x).color} ${getComputedStyle(x).backgroundColor}`)]));
+      await argent.scrollIntoViewIfNeeded();
+      await photo(page, `budget-fiche-${colorScheme}`);
+    }
+    expect(vues[0]).toEqual(vues[1]);
+    expect((vues[0] as unknown[])[0]).toBe(true);
+  });
+  expect(problemes).toEqual([]);
   await contexte.close();
 });
 

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ChangeEvent, type ReactNode } from 'react';
 import type { Champs, TypeFiche } from '../partage/types-fiches.ts';
 import { Annulable, Boite, ErreurSaisie, nombre, texte, useEnvoi } from './composants.tsx';
 import { saisir } from './etat.ts';
@@ -13,6 +13,10 @@ export interface Champ {
   aide?: string;
   /** Propositions d'un texte libre. */
   suggestions?: readonly string[];
+  /** Champ montré seulement quand cette case est cochée. Décochée, la valeur enregistrée ne change pas. */
+  si?: string;
+  /** Mot d'un choix laissé vide. */
+  vide?: string;
   /** La valeur enregistrée est un entier : montant saisi multiplié par l'échelle (100 pour des centimes). */
   echelle?: number;
   /** Bornes d'un nombre, telles que saisies, ou longueur maximale d'un texte. */
@@ -35,6 +39,8 @@ export interface Edition {
   sansDate?: boolean;
   sansSuppression?: boolean;
   avant?: ReactNode;
+  /** Ce que la saisie entraîne d'autre sur la même fiche. */
+  completer?: (valeurs: Champs) => Champs;
 }
 
 export function lireChamp(d: FormData, c: Champ): unknown {
@@ -60,7 +66,7 @@ export function Saisie({ c, valeur }: { c: Champ; valeur: unknown }) {
     <>
       <label>{c.nom}
         {c.genre === 'long' ? <textarea {...commun} rows={3} maxLength={c.max ?? 20000} />
-          : c.genre === 'choix' ? <select {...commun}>{!c.requis && <option value="">Non renseigné</option>}{c.choix!.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+          : c.genre === 'choix' ? <select {...commun}>{!c.requis && <option value="">{c.vide ?? 'Non renseigné'}</option>}{c.choix!.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
           : <input {...commun} type={c.genre === 'date' ? 'date' : c.genre === 'heure' ? 'time' : 'text'} inputMode={c.genre === 'nombre' ? 'decimal' : c.genre === 'lien' ? 'url' : undefined} maxLength={c.genre === 'lien' ? 2000 : c.max ?? 200} autoComplete="off" list={c.suggestions && `liste-${c.cle}`} />}
         {c.suggestions && <datalist id={`liste-${c.cle}`}>{c.suggestions.map((x) => <option key={x} value={x} />)}</datalist>}
       </label>
@@ -71,15 +77,16 @@ export function Saisie({ c, valeur }: { c: Champ; valeur: unknown }) {
 
 function BoiteFiche({ e, fermer, supprimer }: { e: Edition; fermer: () => void; supprimer: (() => void) | undefined }) {
   const { envoi, erreur } = useEnvoi(async (d) => {
-    const valeurs = Object.fromEntries(e.champs.map((c) => [c.cle, lireChamp(d, c)]));
-    await saisir(e.type, e.id ?? e.fiche?.id ?? crypto.randomUUID(), 'modifier', { ...(e.fiche ? {} : { ...e.fixe, ...(e.sansDate ? {} : { creeLe: new Date().toISOString() }) }), ...valeurs });
+    const valeurs = Object.fromEntries(e.champs.filter((c) => !c.si || d.get(c.si) !== null).map((c) => [c.cle, lireChamp(d, c)]));
+    await saisir(e.type, e.id ?? e.fiche?.id ?? crypto.randomUUID(), 'modifier', { ...(e.fiche ? {} : { ...e.fixe, ...(e.sansDate ? {} : { creeLe: new Date().toISOString() }) }), ...valeurs, ...e.completer?.(valeurs) });
   }, fermer);
-  const actuel = e.fiche?.champs as Champs | undefined;
+  const actuel = e.fiche?.champs as Champs | undefined, [cases, setCases] = useState(() => new Set(e.champs.filter((c) => c.genre === 'case' && (actuel ? actuel[c.cle] : c.defaut)).map((c) => c.cle)));
+  const suivre = (x: ChangeEvent<HTMLFormElement>) => { const t = x.target as unknown as HTMLInputElement; if (t.type === 'checkbox') setCases((a) => { const n = new Set(a); if (t.checked) n.add(t.name); else n.delete(t.name); return n; }); };
   return (
     <Boite titre={e.titre} fermer={fermer}>
-      <form onSubmit={envoi}>
+      <form onSubmit={envoi} onChange={suivre}>
         {e.avant}
-        {e.champs.map((c) => <Saisie key={c.cle} c={actuel ? { ...c, defaut: null } : c} valeur={actuel?.[c.cle]} />)}
+        {e.champs.map((c) => { const s = <Saisie key={c.cle} c={actuel ? { ...c, defaut: null } : c} valeur={actuel?.[c.cle]} />; return c.si ? <div className="section" key={c.cle} style={cases.has(c.si) ? undefined : { display: 'none' }}>{s}</div> : s; })}
         {erreur}
         <div className="actions"><button className="bouton principal">Enregistrer</button>{supprimer && <button type="button" className="bouton" onClick={supprimer}><Icone nom="corbeille" />Supprimer</button>}</div>
       </form>

@@ -1,15 +1,17 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { auNet } from '../../../partage/remboursements.ts';
 import { estDepense } from '../../../partage/finances.ts';
-import { etapesDe, PRIORITES, themeDe } from '../../../partage/projets.ts';
+import { comptes, etapesDe, PRIORITES, suitBudget, themeDe } from '../../../partage/projets.ts';
+import { jourDe } from '../../../partage/salat.ts';
 import type { Etape, Projet } from '../../../partage/types-fiches.ts';
 import { Boite, euros, useEnvoi, type F } from '../../composants.tsx';
+import { style } from '../../decor.tsx';
 import { changer, saisir } from '../../etat.ts';
 import { jourLong } from '../../formulaire.tsx';
 import { Icone, type NomIcone } from '../../icones.tsx';
-import { Sommes } from './Carte.tsx';
+import { EncartEpargne } from './Carte.tsx';
 import { Comparer } from './Comparer.tsx';
-import { ajouterEtape, Avancement, Badge, cocher, court, Couverture, ranger, type Tout } from './commun.tsx';
+import { ajouterEtape, Avancement, Badge, cocher, court, Couverture, partagee, ranger, type Tout } from './commun.tsx';
 
 const Titre = ({ icone, nom }: { icone: NomIcone; nom: string }) => <div className="titre-s"><Icone nom={icone} taille={28} /><h2>{nom}</h2></div>;
 
@@ -38,8 +40,44 @@ function LigneEtape({ e, i, siennes, p, tout }: { e: F<Etape>; i: number; sienne
   );
 }
 
+/** Une part du budget. La barre s'arrête à 100 %, le nombre non. */
+const Part = ({ nom, v, budget, ton }: { nom: string; v: number; budget: number | null; ton?: string }) => <div className="part-pr"><span>{nom}</span><b>{euros(v)}</b>{budget !== null && <><i data-ton={ton} style={style({ '--part': `${Math.min(100, Math.max(0, (v / budget) * 100))}%` })} /><small>{Math.floor((Math.max(0, v) / budget) * 100)} % du budget</small></>}</div>;
+
+/** Budget prévu, épargne, dépenses et reste : quatre montants, jamais mélangés. */
+function Argent({ p, tout }: { p: F<Projet>; tout: Tout }) {
+  const c = p.champs, suivi = suitBudget(c), { budget, coffre, epargne, depenses, depense, ecart, reste, depassement } = comptes(p, tout.coffres, tout.mouvements), dispo = Math.max(0, epargne ?? 0), autres = coffre ? partagee(coffre.id, tout.projets, p.id) : [], historique = [...(c.budgetHistorique ?? [])].reverse();
+  const somme = (v: number | null) => (v === null ? 'non renseigné' : euros(v));
+  const retirer = () => { const avant = c.coffreId!; void saisir('projet', p.id, 'modifier', { coffreId: null }).then(() => tout.fait(p.id, 'Épargne dissociée', () => saisir('projet', p.id, 'modifier', { coffreId: avant }))); };
+  return (
+    <section className="panneau" aria-label="Budget et épargne">
+      <Titre icone="pieces" nom="Budget et épargne" />
+      {suivi ? <>
+        <p className="total-p2"><span>Budget prévu</span><b>{budget === null ? 'Non renseigné' : euros(budget)}</b></p>
+        {epargne !== null && <Part nom={coffre ? 'Épargné' : 'Mis de côté, noté ici'} v={epargne} budget={budget} />}
+        {depense !== null && <Part nom="Dépensé" v={depense} budget={budget} ton="depense" />}
+        {budget !== null && <div className="reste-pr"><p><span>Reste à financer</span><b>{euros(reste!)}</b></p><small>{euros(budget)} de budget{depense !== null && `, moins ${euros(depense)} dépensés`}{epargne !== null && `, moins ${euros(dispo)} encore ${coffre ? 'épargnés' : 'mis de côté'}`}.{depense === null && epargne === null && ' Aucune épargne ni dépense reliée pour le moment.'}{ecart! < 0 && !depassement && ` Il y a ${euros(-ecart!)} de plus que le budget.`}{depassement > 0 && ` Les dépenses dépassent le budget de ${euros(depassement)}.`}</small></div>}
+        <button type="button" className="bouton" onClick={() => tout.modifier(p, 'budget')}><Icone nom="modifier" />Modifier le budget</button>
+        {historique.length > 0 && <details><summary>Historique du budget ({historique.length})</summary><ul className="depenses-p2">{historique.map((h, i) => <li key={i}><span>{h.avant === null ? `Fixé à ${somme(h.apres)}` : h.apres === null ? `Montant retiré, ${somme(h.avant)} auparavant` : `De ${somme(h.avant)} à ${somme(h.apres)}`}<small>{court(jourDe(new Date(h.le)))}</small></span></li>)}</ul></details>}
+      </> : <><p className="rien-fa">Le budget de ce projet n’est pas suivi.{c.budgetCentimes != null && ` Le montant de ${euros(c.budgetCentimes)} est gardé.`}</p><button type="button" className="bouton" onClick={() => (c.budgetCentimes == null ? tout.modifier(p, 'budget') : void saisir('projet', p.id, 'modifier', { budgetSuivi: true }))}><Icone nom="pieces" />{c.budgetCentimes == null ? 'Fixer un budget' : 'Suivre de nouveau le budget'}</button></>}
+      <div className="lien-ep" role="group" aria-label="Épargne associée"><h3>Épargne associée</h3>
+        {coffre ? <><div className="sommes-pr"><EncartEpargne coffre={coffre} tout={tout} /></div>
+          {coffre.champs.departCentimes == null && <p className="discret">Sa somme de départ n’est pas renseignée dans Finances : le montant réel peut être plus élevé.</p>}
+          {autres.length > 0 && <p className="discret">Cette épargne est aussi associée à {autres.join(', ')}. La même somme y est montrée.</p>}
+          {depense !== null && <p className="discret">Si une dépense a été payée avec cette épargne, notez aussi le retrait dans Finances.</p>}</>
+          : c.coffreId ? <p className="rien-fa">L’épargne associée a été supprimée de Finances. Elle revient ici si vous la remettez depuis la corbeille.</p>
+          : <p className="rien-fa">Aucune. Le budget fonctionne aussi sans elle.</p>}
+        <div className="actions">{tout.coffres.some((x) => x.champs.genre === 'epargne') ? <button type="button" className="bouton" onClick={() => tout.modifier(p, 'epargne')}><Icone nom="epargne" />{c.coffreId ? 'Remplacer' : 'Associer une épargne'}</button> : !c.coffreId && <a className="bouton" href="#/finances/epargne"><Icone nom="epargne" />Créer une épargne dans Finances</a>}{c.coffreId && <button type="button" className="bouton" onClick={retirer}><Icone nom="fermer" />Retirer le lien</button>}</div>
+      </div>
+      <div className="lien-ep" role="group" aria-label="Dépenses reliées"><h3>Dépenses reliées</h3>
+        {depenses.length > 0 && <ul className="depenses-p2">{[...depenses].sort((a, b) => b.champs.jour.localeCompare(a.champs.jour)).map((m) => <li key={m.id}><span>{m.champs.libelle || m.champs.categorie || 'Dépense'}<small>{court(m.champs.jour)}</small></span><b>{euros(m.champs.montantCentimes)}</b></li>)}</ul>}
+        <button type="button" className="bouton" onClick={() => tout.ouvrir({ quoi: 'depenses', p })}><Icone nom="lien" />{depenses.length ? 'Changer les dépenses reliées' : 'Relier des dépenses de Finances'}</button>
+      </div>
+    </section>
+  );
+}
+
 export function Fiche({ p, tout }: { p: F<Projet>; tout: Tout }) {
-  const c = p.champs, siennes = etapesDe(p.id, tout.etapes), ids = new Set(c.mouvementIds ?? []), depenses = auNet(tout.mouvements).filter((m) => ids.has(m.id) && estDepense(m.champs)).sort((a, b) => b.champs.jour.localeCompare(a.champs.jour));
+  const c = p.champs, siennes = etapesDe(p.id, tout.etapes);
   const infos: [string, string | null | undefined][] = [['Catégorie', c.categorie], ['Priorité', PRIORITES.find(([k]) => k === c.priorite)?.[1]], ['Début', c.debut && jourLong(c.debut)], ['Échéance', c.fin && jourLong(c.fin)]], dites = infos.filter(([, v]) => v);
   const comparer = themeDe(c) === 'auto' || tout.options.some((o) => o.champs.parentId === p.id);
   return (
@@ -53,12 +91,7 @@ export function Fiche({ p, tout }: { p: F<Projet>; tout: Tout }) {
           <AjoutEtape p={p} siennes={siennes} />
         </section>
         <div className="cote-p2">
-          <section className="panneau" aria-label="Budget et épargne">
-            <Titre icone="pieces" nom="Budget et épargne" />
-            {c.coffreId || c.budgetCentimes != null ? <Sommes p={p} tout={tout} /> : <p className="rien-fa">Aucun budget ni épargne pour le moment. Ils s’ajoutent avec « Modifier le projet ».</p>}
-            {depenses.length > 0 && <><p className="total-p2"><span>Dépenses reliées</span><b>{euros(depenses.reduce((t, m) => t + m.champs.montantCentimes, 0))}</b></p><ul className="depenses-p2">{depenses.map((m) => <li key={m.id}><span>{m.champs.libelle || m.champs.categorie || 'Dépense'}<small>{court(m.champs.jour)}</small></span><b>{euros(m.champs.montantCentimes)}</b></li>)}</ul></>}
-            <button type="button" className="bouton" onClick={() => tout.ouvrir({ quoi: 'depenses', p })}><Icone nom="lien" />{depenses.length ? 'Changer les dépenses reliées' : 'Relier des dépenses de Finances'}</button>
-          </section>
+          <Argent p={p} tout={tout} />
           {(c.description || c.objectif || c.note || c.lien || dites.length > 0) && <section className="panneau" aria-label="Le projet">
             <Titre icone="couches" nom="Le projet" />
             {c.description && <p className="note-fa">{c.description}</p>}{c.objectif && <div><small>But recherché</small><p className="note-fa">{c.objectif}</p></div>}{c.note && <div><small>Notes</small><p className="note-fa">{c.note}</p></div>}
@@ -77,11 +110,13 @@ export function RelierDepenses({ p, tout, fermer }: { p: F<Projet>; tout: Tout; 
   const [choix, setChoix] = useState(() => new Set(p.champs.mouvementIds ?? [])), [cherche, setCherche] = useState('');
   const l = auNet(tout.mouvements).filter((m) => estDepense(m.champs)).sort((a, b) => b.champs.jour.localeCompare(a.champs.jour)), plat = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
   const vus = l.filter((m) => plat(`${m.champs.libelle ?? ''} ${m.champs.categorie ?? ''} ${m.champs.jour}`).includes(plat(cherche.trim()))).sort((a, b) => Number(choix.has(b.id)) - Number(choix.has(a.id))).slice(0, 60);
+  // Une opération n'appartient qu'à un projet : la même somme ne se compte pas dans deux budgets.
+  const ailleurs = new Map(tout.projets.filter((x) => x.id !== p.id).flatMap((x) => (x.champs.mouvementIds ?? []).map((id) => [id, x.champs.nom] as const)));
   const { envoi, erreur } = useEnvoi(async () => { await saisir('projet', p.id, 'modifier', { mouvementIds: [...choix] }); }, fermer);
   return (
     <Boite titre="Dépenses reliées" fermer={fermer}><form onSubmit={envoi}>
       {l.length > 0 ? <><label>Rechercher une dépense<input type="search" value={cherche} onChange={(e) => setCherche(e.target.value)} autoComplete="off" /></label>
-        <ul className="depenses-p2">{vus.map((m) => <li key={m.id}><label className="case"><input type="checkbox" checked={choix.has(m.id)} onChange={() => setChoix((a) => { const n = new Set(a); if (!n.delete(m.id)) n.add(m.id); return n; })} /><span>{m.champs.libelle || m.champs.categorie || 'Dépense'}<small>{court(m.champs.jour)}</small></span></label><b>{euros(m.champs.montantCentimes)}</b></li>)}</ul>{l.length > vus.length && <p className="discret">{vus.length} dépenses montrées sur {l.length}. Recherchez pour trouver les autres.</p>}</> : <p>Aucune dépense n’est notée dans Finances.</p>}
+        <ul className="depenses-p2">{vus.map((m) => <li key={m.id}><label className="case"><input type="checkbox" checked={choix.has(m.id)} disabled={!choix.has(m.id) && ailleurs.has(m.id)} onChange={() => setChoix((a) => { const n = new Set(a); if (!n.delete(m.id)) n.add(m.id); return n; })} /><span>{m.champs.libelle || m.champs.categorie || 'Dépense'}<small>{court(m.champs.jour)}{ailleurs.has(m.id) && `, déjà reliée à ${ailleurs.get(m.id)}`}</small></span></label><b>{euros(m.champs.montantCentimes)}</b></li>)}</ul>{l.length > vus.length && <p className="discret">{vus.length} dépenses montrées sur {l.length}. Recherchez pour trouver les autres.</p>}</> : <p>Aucune dépense n’est notée dans Finances.</p>}
       <p className="discret">Les dépenses restent dans Finances. Rien n’y est modifié ni compté deux fois.</p>{erreur}
       {l.length > 0 && <div className="actions"><button className="bouton principal">Enregistrer</button></div>}
     </form></Boite>

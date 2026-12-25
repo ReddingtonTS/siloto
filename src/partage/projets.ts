@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import type { Etape, OptionProjet, Projet } from './types-fiches.ts';
+import { estDepense, etatCoffre } from './finances.ts';
+import { auNet } from './remboursements.ts';
+import type { Coffre, Etape, Mouvement, OptionProjet, Projet } from './types-fiches.ts';
 
 type A<T> = { id: string; champs: T };
 export const STATUTS = [['actif', 'En cours'], ['avenir', 'À venir'], ['termine', 'Terminé']] as const;
@@ -38,6 +40,25 @@ export function deplacer(tous: string[], montres: string[], id: string, cible: s
 export function lireSousTaches(texte: string | null, avant: Etape['sousTaches']): NonNullable<Etape['sousTaches']> {
   const restantes = [...(avant ?? [])];
   return (texte ?? '').split('\n').map((t) => t.trim()).filter(Boolean).map((titre) => { const i = restantes.findIndex((s) => s.titre === titre), [s] = i < 0 ? [] : restantes.splice(i, 1); return { titre, ...(s?.faite && { faite: true }) }; });
+}
+
+/** Une première version n'avait que le montant : il suffit alors à dire que le budget est suivi. */
+export const suitBudget = (p: Projet) => p.budgetSuivi ?? p.budgetCentimes != null;
+/** Le changement du budget cible, ajouté à l'historique. Un montant inchangé n'y ajoute rien. */
+export function noterBudget(p: Projet | undefined, apres: number | null, le: string): Pick<Projet, 'budgetHistorique'> {
+  const avant = p?.budgetCentimes ?? null;
+  return avant === apres ? {} : { budgetHistorique: [...(p?.budgetHistorique ?? []), { le, avant, apres }].slice(-200) };
+}
+
+/**
+ * Les quatre montants d'un projet, chacun de son côté. L'épargne et les dépenses sont lues dans Finances, au moment où l'on regarde.
+ * L'épargne est ce qui reste disponible : un retrait noté dans Finances la fait baisser. Ce qui est dépensé est donc compté une seule fois.
+ */
+export function comptes(p: A<Projet>, coffres: A<Coffre>[], mouvements: A<Mouvement>[]) {
+  const c = p.champs, ids = new Set(c.mouvementIds ?? []), coffre = coffres.find((x) => x.id === c.coffreId && x.champs.genre === 'epargne'), depenses = auNet(mouvements).filter((m) => ids.has(m.id) && estDepense(m.champs));
+  const budget = suitBudget(c) ? c.budgetCentimes ?? null : null, epargne = coffre ? etatCoffre(coffre, mouvements).montant : c.coffreId ? null : c.misDeCoteCentimes ?? null, depense = depenses.length ? depenses.reduce((t, m) => t + m.champs.montantCentimes, 0) : null;
+  const ecart = budget === null ? null : budget - (depense ?? 0) - Math.max(0, epargne ?? 0);
+  return { budget, coffre, epargne, depenses, depense, /** Négatif : plus que le budget. */ ecart, reste: ecart === null ? null : Math.max(0, ecart), depassement: budget !== null && depense !== null ? Math.max(0, depense - budget) : 0 };
 }
 
 export type Theme = 'spirituel' | 'voyage' | 'auto' | 'maison' | 'autre';
