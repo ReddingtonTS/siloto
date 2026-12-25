@@ -43,6 +43,13 @@ export const sourates = (l: Progression[], etat: EtatSourate) => l.filter((p) =>
 export const aReviser = (l: Progression[], jour: string) => l.filter((p) => p.etat === 'aRevoir' || (p.etat === 'memorisee' && (!p.revueLe || p.revueLe <= decaler(jour, -30))))
   .sort((a, b) => Number(b.etat === 'aRevoir') - Number(a.etat === 'aRevoir') || (a.revueLe ?? '').localeCompare(b.revueLe ?? ''));
 
+/** Part sue d'une sourate, en pour cent. Les versets renseignés décident ; sinon, ce qui avait été noté pour la sourate entière. `null` : rien ne permet de le dire. Une sourate incomplète n'affiche jamais 100, une sourate entamée jamais 0. */
+export function avancement(p: Progression, note?: Sourate): number | null {
+  const part = (sus: number) => (sus >= p.total ? 100 : sus ? Math.min(99, Math.max(1, Math.round((100 * sus) / p.total))) : 0);
+  if (p.parVerset) return part(p.memorises);
+  return p.etat === 'memorisee' ? 100 : note?.versets != null && p.etat ? part(note.versets) : p.etat === 'aRevoir' ? 100 : null;
+}
+
 /** Ce qui sera écrit pour un verset confirmé. `ancienSuivi` : le jour où il a été appris est inconnu et n'est pas inventé. */
 export function confirmer(s: number, verset: number, etat: EtatVerset | null, avant: VersetMemo | undefined, jour: string, ancienSuivi = false): VersetMemo {
   return { sourate: s, verset, etat, le: jour, memoriseLe: etat !== 'memorise' ? null : avant?.etat === 'memorise' ? avant.memoriseLe ?? null : ancienSuivi ? null : jour };

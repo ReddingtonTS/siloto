@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { SOURATES, VERSETS } from '../src/partage/coran.ts';
-import { aReviser, confirmer, idVerset, lireMinutage, morceaux, pasSuivant, progression, progressions, versetsMaitrises, type Plan, type Position } from '../src/partage/memorisation.ts';
+import { aReviser, avancement, confirmer, idVerset, lireMinutage, morceaux, pasSuivant, progression, progressions, versetsMaitrises, type Plan, type Position } from '../src/partage/memorisation.ts';
 import { verifierFiche, type EtatVerset, type VersetMemo } from '../src/partage/types-fiches.ts';
 import { disponible, RECITATEURS, recitateurDe } from '../src/web/audio/recitateurs.ts';
 import empreintes from '../src/web/coran/empreintes.json' with { type: 'json' };
@@ -81,6 +81,21 @@ it('les révisions et leurs dates ne reposent que sur des jours connus', () => {
   expect(verifierFiche('versetMemo', { ...v(2, 287, 'memorise') }).ok).toBe(false);
   expect(verifierFiche('reglageMemo', { recitateur: 'husary', repetitions: 0, mode: 'verset', sourate: 2, de: 1, a: 5 }).ok).toBe(true);
   expect(verifierFiche('reglageMemo', { repetitions: 4 }).ok).toBe(false);
+});
+
+it("la part sue vient des versets, sinon de l'état noté, et n'est jamais inventée", () => {
+  const part = (numero: number, versets: VersetMemo[], note?: Parameters<typeof progression>[2]) => avancement(progression(numero, versets, note), note);
+  expect(part(112, [])).toBeNull();
+  expect(part(112, [], { numero: 112, etat: 'enCours' })).toBeNull();
+  expect(part(112, [], { numero: 112, etat: 'enCours', versets: 2 })).toBe(50);
+  expect(part(112, [], { numero: 112, etat: 'memorisee' })).toBe(100);
+  expect(part(112, [], { numero: 112, etat: 'aRevoir' })).toBe(100);
+  // Dès qu'un verset est renseigné, la note de la sourate entière ne compte plus.
+  expect(part(112, [v(112, 1, 'memorise')], { numero: 112, etat: 'memorisee' })).toBe(25);
+  expect(part(112, [v(112, 1, 'enCours')])).toBe(0);
+  // Entamée : jamais 0. Incomplète : jamais 100.
+  expect(part(2, [v(2, 1, 'memorise')])).toBe(1);
+  expect(part(2, Array.from({ length: 285 }, (_, i) => v(2, i + 1, 'memorise')))).toBe(99);
 });
 
 it('le catalogue contient les trois récitateurs, chacun avec ses propres fichiers et minutages', () => {

@@ -198,8 +198,8 @@ test('progression confirmée à la main, préférences gardées', async ({ brows
   await enregistrer.click();
   await expect(suivi).toContainText('4 sur 4 versets (100 %)');
   await page.getByRole('link', { name: 'Retour à la vue générale de Mémorisation' }).click();
-  await expect(page.getByRole('region', { name: "Vue d'ensemble" })).toContainText(/1 sourate mémorisée.*4 versets maîtrisés/);
-  await expect(page.getByRole('link', { name: /^Reprendre/ })).toContainText('versets 1 à 2');
+  await expect(page.getByRole('region', { name: "Vue d'ensemble" })).toContainText(/1 \/ 114 sourates mémorisées.*4 versets maîtrisés/);
+  await expect(page.getByRole('link', { name: /^Reprendre/ })).toContainText('Versets 1 à 2');
   expect(problemes).toEqual([]);
 });
 
@@ -305,5 +305,58 @@ test('espace sans menu, texte fidèle à la source, voisines', async ({ browser 
   // Le menu général revient dès la vue générale.
   await page.getByRole('link', { name: 'Retour à la vue générale de Mémorisation' }).click();
   await expect(page.getByRole('navigation', { name: 'Menu général' })).toBeVisible();
+  expect(problemes).toEqual([]);
+});
+
+test('vue générale : les 114 sourates, filtres, ordre, présentation, ajout et révision', async ({ browser }) => {
+  const { page, problemes } = await ouvrirMemo(browser, 112);
+  await etat(page, 1, 'Maîtrisé');
+  await page.getByRole('button', { name: 'Enregistrer la progression' }).click();
+  await page.getByRole('link', { name: 'Retour à la vue générale de Mémorisation' }).click();
+  const bilan = page.getByRole('region', { name: "Vue d'ensemble" }), cases = page.locator('.case-memo'), afficher = page.getByLabel('Afficher'), chercher = page.getByLabel('Rechercher une sourate');
+  await expect(cases).toHaveCount(114);
+  await expect(page.getByRole('link', { name: '112. Al Ikhlâs, en cours, 25 %' })).toBeVisible();
+  // Rien de noté : ni pourcentage, ni zéro inventé.
+  await expect(page.getByRole('link', { name: '114. An Nâs, non commencée', exact: true })).toContainText('—');
+
+  const ajouter = async (numero: string, nom: string) => { await page.getByRole('button', { name: 'Ajouter une sourate' }).click(); const b = page.getByRole('dialog'); await b.getByRole('combobox', { name: /^Sourate/ }).selectOption(numero); await b.getByRole('combobox', { name: /^Où en/ }).selectOption({ label: nom }); await b.getByRole('button', { name: 'Ajouter', exact: true }).click(); await expect(b).toHaveCount(0); };
+  await ajouter('114', 'Mémorisée');
+  await ajouter('2', 'À réviser');
+  await expect(bilan).toContainText('1 / 114 sourates mémorisées');
+  await expect(bilan.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
+  // Sans révision notée, la sourate mémorisée est aussi à réviser.
+  await expect(bilan.getByRole('button', { name: 'À réviser 2' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '114. An Nâs, mémorisée, 100 %, révision à prévoir' })).toBeVisible();
+
+  for (const [f, nombre] of [['memorisee', 1], ['enCours', 1], ['aucune', 111], ['', 114]] as const) { await afficher.selectOption(f); await expect(cases).toHaveCount(nombre); }
+  await page.getByRole('group', { name: 'Filtrer' }).getByRole('button', { name: 'À réviser' }).click();
+  const revoir = page.getByRole('region', { name: 'À réviser' });
+  await expect(revoir.getByRole('article')).toHaveCount(2);
+  await revoir.getByRole('button', { name: "Revue aujourd'hui, An Nâs" }).click();
+  await expect(revoir.getByRole('article')).toHaveCount(1);
+  // Le filtre se retrouve au retour d'une sourate.
+  await revoir.getByRole('link').click();
+  await page.getByRole('link', { name: 'Retour à la vue générale de Mémorisation' }).click();
+  await expect(revoir.getByRole('article')).toHaveCount(1);
+
+  await afficher.selectOption('');
+  await page.getByLabel('Ordre :').selectOption('avancement');
+  await expect(cases.first()).toContainText('100 %');
+  await chercher.fill('caverne');
+  await expect(cases).toHaveCount(1);
+  await expect(cases).toContainText('Al Kahf');
+  await chercher.fill('');
+  await page.getByRole('button', { name: 'En liste' }).click();
+  await expect(page.getByRole('article')).toHaveCount(114);
+  for (const presentation of ['En liste', 'En grille']) {
+    await page.getByRole('button', { name: presentation }).click();
+    for (const width of [320, 360, 390, 430, 620, 768, 820, 1024, 1180, 1366, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, [...document.querySelectorAll('.compteurs-memo span, .puces-memo button, .case-memo, .rangee-memo, .outils-memo, .tete-sourates .bouton, .page-memo .onglets a')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${e.className} ${e.textContent}`)]), `${presentation} ${width}`).toEqual([true, []]);
+      // Un mot coupé en deux allongerait un seul compteur.
+      expect(await page.locator('.compteurs-memo span').evaluateAll((l) => new Set(l.map((e) => (e as HTMLElement).offsetHeight)).size), `compteurs ${width}`).toBe(1);
+      await photo(page, `m4-${presentation === 'En liste' ? 'liste' : 'grille'}-${width}`);
+    }
+  }
   expect(problemes).toEqual([]);
 });

@@ -6,7 +6,8 @@ import { LectureCoran } from './religion/Coran.tsx';
 import { Cours } from './religion/Cours.tsx';
 import { EnteteJeunes, Jeunes } from './religion/Jeunes.tsx';
 import { MaBibliotheque } from './religion/MaBibliotheque.tsx';
-import { Coupole, Memorisation } from './religion/Memorisation.tsx';
+import { DecorMemo } from './religion/DecorMemo.tsx';
+import { Memorisation } from './religion/Memorisation.tsx';
 import { Revisions } from './religion/Revisions.tsx';
 
 const PARTIES: readonly (readonly [string, string, () => React.ReactNode, NomIcone])[] = [['coran', 'Lecture', LectureCoran, 'livre'], ['memorisation', 'Mémorisation', Memorisation, 'menu'], ['jeunes', 'Jeûnes', Jeunes, 'lever'], ['cours', 'Mes cours', Cours, 'etude'], ['revisions', 'Révisions', Revisions, 'repeter'],
@@ -24,7 +25,7 @@ export function Religion({ partie }: { partie: string | undefined }) {
     <main className={`page religion${ici === 'memorisation' ? ' page-memo' : ici === 'cours' ? ' page-cours' : ici === 'revisions' && SANS_COMPTE ? ' page-cours page-revisions' : ''}`}>
       <Entete plein={ici !== 'memorisation'} teinte="religion" icone="livre" titre="Religion" mot="Un temps pour lire, réciter et apprendre">
         <Onglets ici={ici} />
-        {ici === 'memorisation' && <Coupole />}
+        {ici === 'memorisation' && <DecorMemo />}
       </Entete>
       <Ecran />
     </main>

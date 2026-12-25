@@ -2,7 +2,11 @@
 
 ## Présentation
 
-- Vue générale : `Memorisation.tsx`, styles dans `src/web/style/memorisation.css`. Elle garde le menu de Siloto.
+- Vue générale : `Memorisation.tsx`, styles dans `src/web/style/memorisation.css`. Elle garde le menu de Siloto et suit la maquette du 25 décembre 2026 : vert profond et or dans les deux thèmes, bilan, outils, puis les 114 sourates en grille ou en liste.
+  - La couleur d'une sourate dit son état noté. « À réviser » compte aussi les sourates mémorisées sans révision depuis trente jours, marquées d'un point doré : ce compte recoupe donc « Mémorisées ».
+  - Le pourcentage (`avancement`) vient des versets maîtrisés ; sans verset renseigné, de l'état noté pour la sourate entière. Sinon, un tiret. La progression globale est le nombre de sourates mémorisées sur 114.
+  - « Ajouter une sourate » note l'état d'une sourate non commencée, dans la fiche `sourate`.
+  - Le filtre, l'ordre et la présentation durent jusqu'à la fermeture de Siloto et ne sont pas enregistrés.
 - Espace d'une sourate : `SourateMemo.tsx`, styles dans `src/web/style/seance.css`, d'après la maquette validée le 23 décembre 2026. Il s'affiche sans aucun menu (`sourateOuverte`) et il est pensé d'abord pour la tablette.
 - Le texte de Tanzil est affiché à la suite, sans aucune modification, avec la police Amiri Quran (licence SIL OFL 1.1), qui contient tous ses signes. `morceaux` coupe aux espaces seulement, pour qu'un signe de pause ne passe jamais seul à la ligne. Les essais comparent le texte affiché au fichier d'origine.
 - Les lignes suivent la largeur de l'écran : ce n'est pas une reproduction des pages du Mushaf de Médine. Ces pages officielles sont dans l'onglet Lecture ; elles ne contiennent que des tracés, donc ne permettent pas de désigner un verset.

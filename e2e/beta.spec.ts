@@ -122,16 +122,18 @@ test('religion, poids et bilans', async ({ browser }) => {
     await photo(page, 'b8-coran');
     await partie('Mémorisation');
     await page.getByLabel('Rechercher une sourate').fill('fatiha');
-    await page.getByRole('article', { name: 'Al Fâtiha' }).getByRole('link').click();
+    await page.getByRole('link', { name: '1. Al Fâtiha, non commencée' }).click();
     await expect(page.getByRole('alert')).toContainText("dès que vous aurez du réseau");
     await page.getByRole('button', { name: 'Options de la sourate' }).click();
     await page.getByRole('button', { name: 'Modifier le statut de la sourate' }).click();
     await boite(page).getByLabel('Où en êtes-vous ?').selectOption({ label: 'Mémorisée' });
     await enregistrer(page);
     await page.getByRole('link', { name: 'Retour à la vue générale de Mémorisation' }).click();
-    await expect(region(page, "Vue d'ensemble")).toContainText(/1 sourate mémorisée.*7 versets maîtrisés/);
-    await region(page, 'À réviser').getByRole('button', { name: "Revue aujourd'hui" }).click();
-    await expect(region(page, 'À réviser')).toHaveCount(0);
+    const bilan = region(page, "Vue d'ensemble");
+    await expect(bilan).toContainText(/1 \/ 114 sourates mémorisées.*7 versets maîtrisés/);
+    await bilan.getByRole('button', { name: 'À réviser 1' }).click();
+    await region(page, 'À réviser').getByRole('button', { name: "Revue aujourd'hui, Al Fâtiha" }).click();
+    await expect(region(page, 'À réviser')).toContainText("Rien à réviser aujourd'hui.");
   });
 
   await test.step('jeûnes', async () => {
