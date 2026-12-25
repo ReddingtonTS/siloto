@@ -8,6 +8,7 @@ import { style, Vide } from '../decor.tsx';
 import { changer, saisir, useFiches } from '../etat.ts';
 import { jourLong } from '../formulaire.tsx';
 import { Icone, type NomIcone } from '../icones.tsx';
+import { Panneaux } from '../panneaux.tsx';
 import { reglerNotifications, useNotificationsFamille } from '../rappels-famille.tsx';
 import { autorisation } from '../rappels-jeune.tsx';
 import { ICONES_CONTACT, useFamille, type Ouvert } from './famille/boites.tsx';
@@ -147,7 +148,7 @@ export function Famille({ adresse }: { adresse: string }) {
     return (
       <>
         <header className="entete-fa"><PaysageFamille /><span className="rond-s"><Icone nom="famille" taille={30} /></span><h1>Famille</h1><p>Entretenir les liens, partager des moments et organiser la vie de foyer.</p><button type="button" className="bouton principal" aria-label="Prévoir un moment" onClick={ajouterMoment}><Icone nom="calendrier" /><span className="mot-fa">Prévoir un moment</span></button></header>
-        <div className="haut-fa">
+        <Panneaux page="famille"><div className="haut-fa">
           <section className="panneau" aria-label="Proches">
             <Tete icone="famille" nom="Vos proches" ajouter={ajouterProche} />
             {t.proches.length ? <ul>{proches.slice(0, 3).map((p) => <LigneProche key={p.id} p={p} t={t} />)}</ul> : <Vide>Ajoutez les personnes dont vous voulez prendre des nouvelles.</Vide>}
@@ -159,7 +160,7 @@ export function Famille({ adresse }: { adresse: string }) {
             {(moments.length > 3 || realises.length > 0) && <a className="tout-fa" href="#/famille/moments">Voir tous les moments<Icone nom="apres" taille={18} /></a>}
           </section>
         </div>
-        <Foyer t={t} />
+        <Foyer t={t} /></Panneaux>
       </>
     );
   };

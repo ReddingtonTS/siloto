@@ -7,7 +7,9 @@ import { Annulable, Boite, ErreurSaisie, euros, useEnvoi } from '../composants.t
 import { Logo } from '../decor.tsx';
 import { saisir, useToutes } from '../etat.ts';
 import { Icone } from '../icones.tsx';
+import { Groupe, Panneaux } from '../panneaux.tsx';
 import { Notifications } from './Notifications.tsx';
+import { useBarreDuBas } from './sport/commun.tsx';
 import { BoiteConsommation, Budgets, LigneBudget, NouveauBudget, PanneauBudget } from './finances/Budgets.tsx';
 import { OngletsFinances, partieDe } from './finances/cadre.tsx';
 import { BoiteCoffre, Credits, Epargne, Prets, totalEpargne, totalPrets } from './finances/Coffres.tsx';
@@ -30,6 +32,7 @@ export function Finances({ adresse }: { adresse: string }) {
   // `finances/epargne/<id>` ouvre le détail d'une épargne : un projet y mène directement.
   const visee = partie === 'epargne' ? tout?.coffres.find((c) => c.id === adresse.split('/')[2] && c.champs.genre === 'epargne') : undefined;
   const demande: Ouvert | null = boite ?? (partie === 'depense' ? { quoi: 'operation' } : visee ? { quoi: 'coffre', id: visee.id, genre: 'epargne' } : null);
+  useBarreDuBas();
   if (!tout) return null;
   const fermer = () => { setBoite(null); if (partie === 'depense') location.replace('#/finances'); else if (visee) location.replace('#/finances/epargne'); };
   const supprimer: Page['supprimer'] = (fiches, texte) => { void (async () => { for (const f of fiches) await saisir(f.type, f.id, 'supprimer'); })(); fermer(); setEfface({ fiches, texte, cle: Date.now() }); };
@@ -97,7 +100,8 @@ function Pieces() {
 function Mois(p: Page) {
   const { tout, mois, aujourdhui, ouvrir } = p, ceMois = mois === aujourdhui.slice(0, 7), s = situation(tout, mois, aujourdhui), epargne = totalEpargne(tout), prets = totalPrets(tout), bilan = s.revenus.total - (s.depense ?? 0);
   const budgets = [...s.enveloppes].sort((a, b) => (b.budget ?? 0) - (a.budget ?? 0));
-  return <>
+  return <Panneaux page="finances">
+    <Groupe>
     <div className="tuiles-f">
       <a className="carte flux" data-ton="revenu" href="#/finances/revenus" aria-label="Revenus du mois"><span className="rond-f"><Icone nom="descend" taille={28} /></span><span><span>Revenus</span><strong>{euros(s.revenus.total)}</strong>{!tout.recurrents.some((r) => r.champs.genre === 'revenu') && <small>Configurer mon salaire</small>}</span></a>
       <a className="carte flux" data-ton="depense" href="#/finances/operations/depenses" aria-label="Dépenses du mois"><span className="rond-f"><Icone nom="monte" taille={28} /></span><span><span>Dépenses</span><strong>{euros(s.depense ?? 0)}</strong>{s.rembourse > 0 && <small>{euros(s.rembourse)} remboursés, déjà déduits</small>}</span></a>
@@ -109,6 +113,7 @@ function Mois(p: Page) {
       {budgets.length ? <ul>{budgets.map((e) => <LigneBudget key={e.id} e={e} ouvrir={ouvrir} aujourdhui={aujourdhui} />)}</ul> : <p className="rien-f">Aucun budget pour le moment. Fixez un montant à ne pas dépasser, et suivez ce qu’il reste.</p>}
       <button type="button" className="bouton" onClick={() => ouvrir({ quoi: 'budget' })}><Icone nom="plus" />Ajouter un budget</button>
     </section>
+    </Groupe>
     <div className="grille-f">
       <Anneau {...p} />
       <div className="pile-f">
@@ -118,9 +123,11 @@ function Mois(p: Page) {
           <button type="button" className="rond" aria-label="Ajouter un prêt" onClick={() => ouvrir({ quoi: 'coffre', genre: 'pret' })}><Icone nom="plus" taille={30} /></button></section>
       </div>
     </div>
+    <Groupe>
     {ceMois && <Solde {...p} s={s} />}
     <div className="raccourcis-f" role="group" aria-label="Autres outils de Finances">{([['operations', 'historique', 'Historique'], ['import', 'importer', 'Import bancaire'], ['dons', 'don', 'Dons et zakat']] as const).map(([a, i, n]) => <a key={a} className="bouton" href={`#/finances/${a}`}><Icone nom={i} />{n}</a>)}</div>
-  </>;
+    </Groupe>
+  </Panneaux>;
 }
 
 /** Le solde relevé, plus ce qui a vraiment été noté depuis. Un budget, une échéance à venir ou un prêt ne le changent pas. */

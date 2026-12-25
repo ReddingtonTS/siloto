@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Boite } from '../../composants.tsx';
 import { Icone } from '../../icones.tsx';
+import { Place } from '../../panneaux.tsx';
 
 /** Le dernier projet regardé : au retour de sa page, on le retrouve à l'écran. */
 let regarde: string | undefined;
@@ -20,8 +21,8 @@ export function Defile({ nom, ids, children }: { nom: string; ids: string[]; chi
   useEffect(() => { const neuf = ids.find((id) => !connus.current.includes(id)); connus.current = ids; if (neuf) cadrer(section.current, neuf); suivre(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [suite]);
   return (
     <>
-      <section ref={section} aria-label={nom} className="grille-pr defile-pr" onScroll={suivre}>{children}</section>
-      {ids.length > 1 && <p className="place-pr">{ids.length <= 12 && <span aria-hidden="true">{ids.map((id, i) => <i key={id} data-ici={i === ici || undefined} />)}</span>}{ici + 1} sur {ids.length}</p>}
+      <section ref={section} aria-label={nom} className="grille-pr defile-pr" onScroll={suivre} onFocus={(e) => { const id = (e.target as HTMLElement).closest<HTMLElement>('[data-projet]')?.dataset.projet; if (id !== ids[ici]) cadrer(section.current, id); }}>{children}</section>
+      <Place ici={ici} total={ids.length} />
     </>
   );
 }

@@ -76,3 +76,35 @@ test('sur téléphone, le haut des pages laisse vite la place au contenu', async
   expect(problemes).toEqual([]);
   await contexte.close();
 });
+
+test('sur téléphone, Finances, Religion, Sport et Famille se parcourent en glissant, un bloc par écran', async ({ browser }) => {
+  const { contexte, page, problemes } = await commencer(browser, 400, 793), place = page.locator('.place-p'), main = page.getByRole('main');
+  await expect(main).toBeVisible();
+  const cdp = await contexte.newCDPSession(page);
+  const glisser = async (sens: 1 | -1) => {
+    const doigt = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: 560 }] });
+    await doigt('touchStart', 200 + 130 * sens);
+    for (let i = 1; i <= 10; i++) await doigt('touchMove', 200 + 130 * sens - 26 * sens * i);
+    await doigt('touchEnd');
+  };
+  for (const [adresse, total, dernier] of [['finances', 4, 'Dons et zakat'], ['religion', 4, 'Noter ma lecture'], ['sport', 5, 'Statistiques du mois'], ['famille', 3, 'Foyer']] as const) {
+    await page.goto(`./#/${adresse}`);
+    await expect(place).toHaveText(`1 sur ${total}`);
+    // La page elle-même ne défile pas : tout tient au-dessus de la barre, et le bord du bloc suivant dépasse.
+    expect(await page.evaluate(() => ({ defile: document.documentElement.scrollHeight > innerHeight, deborde: document.documentElement.scrollWidth > innerWidth, cache: document.querySelector('.place-p')!.getBoundingClientRect().bottom > document.querySelector('nav.barre')!.getBoundingClientRect().top })), adresse).toEqual({ defile: false, deborde: false, cache: false });
+    for (let i = 2; i <= total; i++) { await glisser(1); await expect(place).toHaveText(`${i} sur ${total}`); }
+    await expect(main.getByText(dernier, { exact: true }).last()).toBeInViewport({ ratio: 1 });
+    await glisser(-1);
+    await expect(place).toHaveText(`${total - 1} sur ${total}`);
+  }
+  // Au retour d'une autre page, on retrouve le bloc que l'on regardait.
+  await aller(page, 'Accueil');
+  await page.goto('./#/famille');
+  await expect(place).toHaveText('2 sur 3');
+  // Dès la largeur d'une tablette, rien ne glisse.
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect(place).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Foyer' })).toBeInViewport();
+  expect(problemes).toEqual([]);
+  await contexte.close();
+});

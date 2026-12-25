@@ -1,13 +1,11 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { etatCoffre } from '../../../partage/finances.ts';
 import { comptes, etapesDe, themeDe } from '../../../partage/projets.ts';
 import type { Coffre, Projet } from '../../../partage/types-fiches.ts';
 import type { F } from '../../composants.tsx';
 import { Icone } from '../../icones.tsx';
+import { useEtroit } from '../../panneaux.tsx';
 import { Avancement, Badge, cocher, court, Couverture, ICONES, nomEpargne, sommeCourte, type Tout } from './commun.tsx';
-
-const ETROIT = matchMedia('(max-width: 619px)');
-export const useEtroit = () => useSyncExternalStore((f) => { ETROIT.addEventListener('change', f); return () => ETROIT.removeEventListener('change', f); }, () => ETROIT.matches);
 
 /** L'épargne associée, telle que Finances la donne à cet instant. Elle mène à son détail. */
 export const EncartEpargne = ({ coffre, tout }: { coffre: F<Coffre>; tout: Tout }) => <a href={`#/finances/epargne/${coffre.id}`}><Icone nom="epargne" taille={28} /><span><small>{nomEpargne(coffre)}</small><b>{sommeCourte(etatCoffre(coffre, tout.mouvements).montant ?? 0)}</b>{coffre.champs.objectifCentimes ? <em> / {sommeCourte(coffre.champs.objectifCentimes)}</em> : null}</span><Icone nom="apres" taille={18} /></a>;

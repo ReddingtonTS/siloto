@@ -472,10 +472,11 @@ for (const [nom, width, height] of [['telephone-320', 320, 640], ['telephone-390
         const main = document.querySelector('main.page-sport')!, barre = document.querySelector('nav.barre')!.getBoundingClientRect(), limite = barre.height ? barre.top : innerHeight;
         scrollTo(0, document.documentElement.scrollHeight);
         await new Promise(requestAnimationFrame);
-        const bouts = [...main.querySelectorAll('*')].filter((e) => e.getClientRects().length && !e.closest('.paysage') && !e.closest('.menu-s')).map((e) => ({ y: e.getBoundingClientRect().bottom, e })).sort((a, b) => b.y - a.y), bas = bouts[0]!.y, caches: string[] = [];
+        const bouts = [...main.querySelectorAll('*')].filter((e) => e.getClientRects().length && !e.closest('.paysage') && !e.closest('.menu-s') && !e.matches('.defile-p *')).map((e) => ({ y: e.getBoundingClientRect().bottom, e })).sort((a, b) => b.y - a.y), bas = bouts[0]!.y, caches: string[] = [];
         if (bas > limite) caches.push(`fin : ${bouts[0]!.e.outerHTML.slice(0, 120)} ${Math.round(bas)}/${Math.round(limite)}`);
         for (const e of main.querySelectorAll<HTMLElement>('button, a, select, input:not([hidden])')) {
           if (!e.getClientRects().length) continue;
+          e.focus();
           e.scrollIntoView({ block: 'nearest' });
           const r = e.getBoundingClientRect(), la = document.elementFromPoint(r.left + r.width / 2, r.bottom - 4);
           if (r.bottom > limite + 1 || !(e.contains(la) || la?.closest('label')?.contains(e))) caches.push(`${e.textContent} ${Math.round(r.bottom)}/${Math.round(limite)} ${la?.className}`);

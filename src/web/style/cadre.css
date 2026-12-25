@@ -78,3 +78,15 @@ nav.volet { display: none; }
 .paysage { position: absolute; inset: 0 0 auto; width: 100%; height: 620px; pointer-events: none; --astre: #ffdf8a; --lueur: #f6b849; --r1: #2c6a50; --r2: #0f4636; --r3: #07291f; --ombre: #052019; }
 .paysage[data-moment='aube'] { --astre: #ffe3a8; --lueur: #f0a56a; --r1: #3d6d55; } .paysage[data-moment='soir'] { --astre: #ffcf74; --lueur: #ef9440; --r1: #35614a; } .paysage[data-moment='nuit'] { --astre: #e9dfb4; --lueur: #b7ab6a; --r1: #1a4b3b; --r2: #0b3428; } .paysage[data-moment='nuit'] .halo { stop-color: #7f9a72; }
 .halo { stop-color: var(--lueur); } .astre-a { stop-color: var(--astre); } .astre-b { stop-color: color-mix(in srgb, var(--astre) 62%, var(--lueur)); } .crete { fill: none; stroke: #e9e3b8; stroke-opacity: .16; stroke-width: 1.5; } .crete.vive { stroke-opacity: .3; } .courbes { fill: none; stroke: #cfe0b4; stroke-opacity: .1; stroke-width: 2; stroke-linecap: round; } .lueurs { fill: var(--lueur); opacity: .85; } .etoiles { fill: #f4ecce; opacity: .4; } .r1 { stop-color: var(--r1); } .r2 { stop-color: var(--r2); } .r3 { stop-color: var(--r3); } .mosquee { fill: var(--ombre); } .fleche { stroke: var(--ombre); stroke-width: 2.5; stroke-linecap: round; }
+
+/* Téléphone : un bloc par écran, que l'on fait glisser (panneaux.tsx). Le bord du suivant dépasse, la place se lit dessous, et tout tient au-dessus de la barre. */
+@media (max-width: 619px) {
+  .cadre:has(> .page > .defile-p) { padding-bottom: calc(var(--barre-s, 112px) + 12px); }
+  .page:has(> .defile-p) { display: flex; flex-direction: column; gap: 12px; padding-bottom: 0; min-height: calc(100dvh - var(--tete-p, 51px + env(safe-area-inset-top)) - var(--barre-s, 112px) - 12px); } .page:has(> .defile-p) > * { flex: none; }
+  .page > .defile-p { --gouttiere: 16px; flex: 1 1 0; min-height: 330px; display: flex; gap: 10px; margin-inline: calc(-1 * var(--gouttiere)); padding-inline: var(--gouttiere); scroll-padding-inline: var(--gouttiere); overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; } .defile-p::-webkit-scrollbar { display: none; }
+  .defile-p :is(.colonnes, .haut-fa, .grille-f) { display: contents; }
+  .defile-p > *, .defile-p > :is(.colonnes, .haut-fa, .grille-f) > * { flex: 0 0 calc(100% - clamp(8px, 5vw, 20px)); min-width: 0; min-height: 0; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden auto; align-content: start; grid-auto-rows: max-content; scrollbar-width: none; }
+  .groupe-p { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); border-radius: var(--r-4); }
+  .defile-p [data-suite] { -webkit-mask: linear-gradient(#000 calc(100% - 34px), transparent); mask: linear-gradient(#000 calc(100% - 34px), transparent); }
+  .place-p { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 20px; margin-top: -2px; font-size: 14px; line-height: 20px; color: var(--discret); } .place-p span { display: flex; gap: 6px; } .place-p i { width: 7px; height: 7px; border-radius: 4px; background: var(--trait-fort); transition: width .2s; } .place-p i[data-ici] { width: 20px; background: var(--m); }
+}

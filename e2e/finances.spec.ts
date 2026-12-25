@@ -784,7 +784,8 @@ for (const [largeur, sombre] of [[768, false], [800, false], [1024, false], [128
   await expect(budgets.getByRole('listitem')).toHaveCount(7);
   // Un nom d'un seul mot n'est jamais coupé en deux.
   expect(await budgets.getByText('Abonnements', { exact: true }).evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(30);
-  const haut = async (l: ReturnType<Page['getByRole']>) => (await l.boundingBox())!.y, main = page.getByRole('main');
+  // Sur téléphone, les blocs se suivent de gauche à droite.
+  const haut = async (l: ReturnType<Page['getByRole']>) => (await l.boundingBox())![largeur < 620 ? 'x' : 'y'], main = page.getByRole('main');
   for (const x of [page.getByRole('region', { name: 'Répartition des dépenses' }), main.getByRole('link', { name: 'Épargne', exact: true }), main.getByRole('link', { name: 'Prêts', exact: true })]) expect(await haut(budgets)).toBeLessThan(await haut(x));
   await page.getByRole('button', { name: 'Budget Courses' }).click();
   expect(await page.getByRole('dialog').evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);

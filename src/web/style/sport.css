@@ -96,3 +96,4 @@
   .page-sport > .entete-s { min-height: 60px; } .entete-s > p { display: none; }
   .onglets-s { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.24fr); } .onglets-s a { font-size: clamp(12.5px, 3.4vw, 14.5px); letter-spacing: 0; } .onglets-s a > span { text-transform: capitalize; } .possessif-s { display: none; }
 }
+@media (max-width: 379px) { .groupe-p .carte-s { padding: 12px 10px; } .groupe-p .cartes-s > a > span > span { font-size: 14px; } .groupe-p .cartes-s .valeur-s { font-size: 17.5px; } .groupe-p .poids-s { column-gap: 10px; } }

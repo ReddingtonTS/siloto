@@ -6,6 +6,7 @@ import { useMaintenant, visibles, type F } from '../composants.tsx';
 import { momentDe, Paysage, Vide } from '../decor.tsx';
 import { useFiches, useToutes } from '../etat.ts';
 import { Icone, type NomIcone } from '../icones.tsx';
+import { Groupe, Panneaux, useEtroit } from '../panneaux.tsx';
 import { Notifications } from './Notifications.tsx';
 import { useReglagePriere } from './Salat.tsx';
 import { EffacerActivite, Historique, LigneActivite, SaisieActivite } from './sport/Activites.tsx';
@@ -43,25 +44,29 @@ function Ajouts({ ouvrir, importer }: { ouvrir: Ouvrir; importer: () => void }) 
 
 /** L'accueil de Sport, d'après la maquette validée : ces blocs, dans cet ordre. L'ensemble des activités est sur sa propre page. */
 function VueEnsemble({ d, ouvrir, importer, supprimer }: { d: Donnees; ouvrir: Ouvrir; importer: () => void; supprimer: (a: F<Activite>) => void }) {
-  const mois = jourDe(new Date()).slice(0, 7), { velo, renforcement } = statistiques(d.activites, `${mois}-01`, `${mois}-31`);
+  // Sur téléphone, l'ajout se fait dès le premier panneau.
+  const etroit = useEtroit(), ajouts = <Ajouts ouvrir={ouvrir} importer={importer} />, mois = jourDe(new Date()).slice(0, 7), { velo, renforcement } = statistiques(d.activites, `${mois}-01`, `${mois}-31`);
   return (
-    <>
+    <Panneaux page="sport">
+      <Groupe>
       <div className="cartes-s">
         <Carte nom="Vélo" icone="sport" vers="#/sport/statistiques" valeur={velo.distanceM !== null ? km(velo.distanceM) : velo.nombre ? pluriel(velo.nombre, 'sortie') : 'Rien de noté'} notes={velo.nombre ? `${pluriel(velo.nombre, 'sortie')} ce mois${velo.sansDistance ? `, dont ${velo.sansDistance} sans distance` : ''}` : 'Ce mois-ci'} />
         <Carte nom="Renforcement" icone="renforcement" vers="#/sport/statistiques" valeur={renforcement.nombre ? pluriel(renforcement.nombre, 'séance') : 'Rien de noté'} notes={renforcement.dureeS !== null ? `${duree(renforcement.dureeS)} ce mois${renforcement.sansDuree ? `, dont ${renforcement.sansDuree} sans durée` : ''}` : 'Ce mois-ci'} />
         <CartePoids d={d} ouvrir={ouvrir} />
       </div>
+      {etroit && ajouts}
+      </Groupe>
       <div className="colonnes moities accueil-s">
         <ListeVelos d={d} ouvrir={ouvrir} />
         <section className="panneau" aria-label="Activités récentes">
           <div className="titre-s"><Icone nom="heure" taille={26} /><h2>Activités récentes</h2>{d.activites.length > 0 && <a className="lien-suite tout-s" href="#/sport/activites">Voir tout<Icone nom="apres" taille={18} /></a>}</div>
           {d.pret && !d.activites.length ? <Vide>Vos activités apparaîtront ici.</Vide> : <ul>{d.activites.slice(0, 3).map((a) => <LigneActivite key={a.id} a={a} ouvrir={ouvrir} supprimer={supprimer} />)}</ul>}
-          <Ajouts ouvrir={ouvrir} importer={importer} />
+          {!etroit && ajouts}
         </section>
         <EvolutionPoids mesures={d.mesures} pret={d.pret} detail />
         <MoisSport d={d} />
       </div>
-    </>
+    </Panneaux>
   );
 }
 

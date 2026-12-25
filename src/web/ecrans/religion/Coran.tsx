@@ -9,6 +9,7 @@ import { saisir, useFiches } from '../../etat.ts';
 import { jourLong, useEditeur } from '../../formulaire.tsx';
 import { Juz } from '../../decor.tsx';
 import { Icone } from '../../icones.tsx';
+import { Groupe, Panneaux } from '../../panneaux.tsx';
 import { ConfirmerPages } from './ConfirmerPages.tsx';
 
 export const derniereLecture = (l: { id: string; champs: Lecture }[]) => [...l].sort((a, b) => b.champs.jour.localeCompare(a.champs.jour) || b.champs.creeLe.localeCompare(a.champs.creeLe));
@@ -28,6 +29,8 @@ export function LectureCoran() {
   }, () => setChoisie(null));
   return (
     <>
+      <Panneaux page="religion">
+      <Groupe>
       <section className="carte profonde lutrin" aria-label="Où vous en êtes">
         <p className="arabe" lang="ar" dir="rtl">{sourate(page ? passages(page)[0]!.sourate : ici?.sourate ?? 1).arabe}</p>
         <div className="section">
@@ -40,6 +43,7 @@ export function LectureCoran() {
       </section>
       {attente && <section className="carte" aria-label="Pages à confirmer"><p>{attente.pages.length > 1 ? `${attente.pages.length} pages parcourues` : 'Une page parcourue'} {attente.jour === jourDe(new Date()) ? "aujourd'hui" : 'hier'} : {suites(attente.pages)}. {attente.pages.length > 1 ? 'Les avez-vous lues' : "L'avez-vous lue"} ?</p>
         <div className="actions"><button type="button" className="bouton principal" onClick={() => setConfirmer(true)}>Répondre</button></div></section>}
+      </Groupe>
       {confirmer && attente && <ConfirmerPages pages={attente.pages.map((p) => ({ jour: attente.jour, page: p }))} plusTard={() => setConfirmer(false)} fermer={() => setConfirmer(false)} suite={() => setConfirmer(false)} />}
       <div className="colonnes moities">
         <Objectifs vues={vues} reglage={reglage} modifier={() => ouvrir({
@@ -66,6 +70,7 @@ export function LectureCoran() {
           <button type="button" className="rond nu" aria-label={`Supprimer la lecture du ${jourLong(l.champs.jour)}`} onClick={() => supprimer('lecture', l.id)}><Icone nom="corbeille" /></button></li>
       ))}</ul></section>}
       </div>
+      </Panneaux>
       {rendu}
     </>
   );

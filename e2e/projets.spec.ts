@@ -513,7 +513,7 @@ test('budget d’un projet et épargne de Finances', async ({ browser }, info) =
 
 /** Sur téléphone : on glisse d'un projet à l'autre, chacun tient au-dessus de la barre, et rien n'a disparu. */
 async function unParEcran(page: Page, entier: boolean) {
-  const carte = (nom: string | RegExp) => page.getByRole('article', { name: nom }), place = page.locator('.place-pr'), largeur = page.viewportSize()!.width;
+  const carte = (nom: string | RegExp) => page.getByRole('article', { name: nom }), place = page.locator('.place-p'), largeur = page.viewportSize()!.width;
   const glisser = async (sens: 1 | -1) => {
     const cdp = await page.context().newCDPSession(page), y = (await carte(/^Aménager/).boundingBox())!.y + 30, doigt = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] });
     await doigt('touchStart', largeur * (0.5 + 0.3 * sens));
@@ -522,7 +522,7 @@ async function unParEcran(page: Page, entier: boolean) {
   };
   await page.locator('.defile-pr').evaluate((e) => { e.scrollLeft = 0; scrollTo(0, 0); });
   await expect(place).toHaveText('1 sur 4');
-  if (entier) expect(await page.evaluate(() => document.querySelector('.place-pr')!.getBoundingClientRect().bottom <= document.querySelector('nav.barre')!.getBoundingClientRect().top && document.documentElement.scrollHeight <= innerHeight)).toBe(true);
+  if (entier) expect(await page.evaluate(() => document.querySelector('.place-p')!.getBoundingClientRect().bottom <= document.querySelector('nav.barre')!.getBoundingClientRect().top && document.documentElement.scrollHeight <= innerHeight)).toBe(true);
   // Le bord du projet suivant dépasse.
   expect((await carte('Reliure').boundingBox())!.x).toBeLessThan(largeur - 8);
   // Les huit étapes sont dans la carte, la première à faire est visible sans rien toucher.

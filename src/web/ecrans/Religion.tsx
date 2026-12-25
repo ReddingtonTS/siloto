@@ -1,6 +1,7 @@
 import { Entete } from '../decor.tsx';
 import { SANS_COMPTE } from '../etat.ts';
 import { Icone, type NomIcone } from '../icones.tsx';
+import { useBarreDuBas } from './sport/commun.tsx';
 import { LectureCoran } from './religion/Coran.tsx';
 import { Cours } from './religion/Cours.tsx';
 import { EnteteJeunes, Jeunes } from './religion/Jeunes.tsx';
@@ -16,6 +17,7 @@ const Onglets = ({ ici }: { ici: string }) => <div className="onglets parties-r"
 
 export function Religion({ partie }: { partie: string | undefined }) {
   const [ici, , Ecran] = PARTIES.find(([k]) => k === partie) ?? PARTIES[0]!;
+  useBarreDuBas();
   if (ici === 'jeunes') return <main className="page religion page-jeunes"><EnteteJeunes><Onglets ici={ici} /></EnteteJeunes><Jeunes /></main>;
   if (ici === 'bibliotheque') return <MaBibliotheque><Onglets ici={ici} /></MaBibliotheque>;
   return (

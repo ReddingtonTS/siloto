@@ -1,0 +1,45 @@
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+
+const ETROIT = matchMedia('(max-width: 619px)');
+/** Un téléphone tenu droit : la même limite que dans les feuilles de style. */
+export const useEtroit = () => useSyncExternalStore((f) => { ETROIT.addEventListener('change', f); return () => ETROIT.removeEventListener('change', f); }, () => ETROIT.matches);
+
+/** Où l'on en est, sous ce que l'on fait glisser. */
+export const Place = ({ ici, total }: { ici: number; total: number }) => (total < 2 ? null : <p className="place-p">{total <= 12 && <span aria-hidden="true">{Array.from({ length: total }, (_, i) => <i key={i} data-ici={i === ici || undefined} />)}</span>}{ici + 1} sur {total}</p>);
+
+/** Les panneaux d'un défilé : ses enfants, ou les leurs quand un cadre ne sert qu'à la mise en page des grands écrans. */
+const panneauxDe = (e: Element): HTMLElement[] => ([...e.children] as HTMLElement[]).flatMap((c) => (c.tagName === 'DIALOG' ? [] : getComputedStyle(c).display === 'contents' ? panneauxDe(c) : c.getClientRects().length ? [c] : []));
+/** Le dernier panneau regardé de chaque page : au retour d'un détail, on le retrouve. */
+const regardes = new Map<string, number>();
+
+/** Sur téléphone, un bloc par écran : on glisse vers la gauche ou la droite. Ailleurs, la page reste telle quelle. */
+export function Panneaux({ page, children }: { page: string; children: ReactNode }) {
+  return useEtroit() ? <Defile page={page}>{children}</Defile> : <>{children}</>;
+}
+/** Des petits blocs qui partagent un même panneau sur téléphone. */
+export const Groupe = ({ children }: { children: ReactNode }) => (useEtroit() ? <div className="groupe-p">{children}</div> : <>{children}</>);
+
+function Defile({ page, children }: { page: string; children: ReactNode }) {
+  const cadre = useRef<HTMLDivElement>(null), [place, setPlace] = useState({ ici: 0, total: 0 });
+  useLayoutEffect(() => {
+    const c = cadre.current!, debut = (l: HTMLElement[], i: number) => l[i]!.offsetLeft - l[0]!.offsetLeft;
+    const suivre = () => {
+      const l = panneauxDe(c), ici = l.length > 1 ? Math.min(l.length - 1, Math.round(c.scrollLeft / debut(l, 1))) : 0;
+      setPlace((p) => (p.ici === ici && p.total === l.length ? p : { ici, total: l.length }));
+      regardes.set(page, ici);
+      // Un panneau trop long défile chez lui. Un fondu signale qu'il en reste dessous.
+      for (const p of l) p.toggleAttribute('data-suite', p.scrollHeight - p.clientHeight - p.scrollTop > 6);
+    };
+    const l = panneauxDe(c), i = Math.min(regardes.get(page) ?? 0, l.length - 1);
+    if (i > 0) c.scrollLeft = debut(l, i);
+    suivre();
+    const tailles = new ResizeObserver(suivre), contenu = new MutationObserver(suivre);
+    tailles.observe(c); contenu.observe(c, { childList: true, subtree: true });
+    // En capture : le défilement d'un panneau ne remonte pas.
+    // Au clavier, l'aimantation ramènerait au bloc précédent : celui qui reçoit le focus vient à l'écran.
+    const viser = (e: FocusEvent) => { const l = panneauxDe(c), i = l.findIndex((p) => p.contains(e.target as Node)); if (i >= 0 && l.length > 1 && i !== Math.round(c.scrollLeft / debut(l, 1))) c.scrollLeft = debut(l, i); };
+    c.addEventListener('focusin', viser); c.addEventListener('scroll', suivre, true); c.addEventListener('toggle', suivre, true);
+    return () => { tailles.disconnect(); contenu.disconnect(); c.removeEventListener('focusin', viser); c.removeEventListener('scroll', suivre, true); c.removeEventListener('toggle', suivre, true); };
+  }, [page]);
+  return <><div ref={cadre} className="defile-p">{children}</div><Place {...place} /></>;
+}
