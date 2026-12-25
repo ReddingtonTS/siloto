@@ -7,7 +7,7 @@ import { Annulable, Boite, ErreurSaisie, euros, useEnvoi } from '../composants.t
 import { Logo } from '../decor.tsx';
 import { saisir, useToutes } from '../etat.ts';
 import { Icone } from '../icones.tsx';
-import { Groupe, Panneaux } from '../panneaux.tsx';
+import { Groupe, Panneaux, useEtroit } from '../panneaux.tsx';
 import { Notifications } from './Notifications.tsx';
 import { useBarreDuBas } from './sport/commun.tsx';
 import { BoiteConsommation, Budgets, LigneBudget, NouveauBudget, PanneauBudget } from './finances/Budgets.tsx';
@@ -177,8 +177,12 @@ function Anneau({ tout, mois }: Page) {
 }
 
 function Plus({ ouvrir }: Page) {
-  const lien = (href: string, icone: 'historique' | 'importer' | 'don' | 'menu', nom: string, mot: string, ton: string) => <li><a className="ligne-f" href={href}><Pastille icone={icone} ton={ton} /><span className="corps-f"><strong>{nom}</strong><small>{mot}</small></span><Icone nom="apres" /></a></li>;
+  const etroit = useEtroit();
+  const lien = (href: string, icone: 'pret' | 'calendrier' | 'historique' | 'importer' | 'don' | 'menu', nom: string, mot: string, ton: string) => <li><a className="ligne-f" href={href}><Pastille icone={icone} ton={ton} /><span className="corps-f"><strong>{nom}</strong><small>{mot}</small></span><Icone nom="apres" /></a></li>;
   return <section className="section" aria-label="Plus"><ul className="carte liste-f">
+    {/* Sur téléphone, ces deux parties ne sont pas dans la barre du bas. */}
+    {etroit && lien('#/finances/prets', 'pret', 'Prêts', 'Ce que vous avez prêté et ce qui vous est rendu', 'petrole')}
+    {etroit && lien('#/finances/echeances', 'calendrier', 'Échéances', 'Ce qui revient, et vos crédits', 'or')}
     {lien('#/finances/operations', 'historique', 'Historique et recherche', 'Retrouver, filtrer et corriger une opération', 'vert')}
     {lien('#/finances/import', 'importer', 'Import bancaire', 'Ajouter les opérations d’un relevé CSV', 'petrole')}
     {lien('#/finances/dons', 'don', 'Dons et zakat', 'Votre carnet de dons et une estimation de la zakat', 'or')}

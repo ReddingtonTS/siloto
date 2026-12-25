@@ -17,7 +17,13 @@ async function finances(browser: Browser, largeur = 390, sombre = false) {
 const outils = (page: Page) => {
   const boite = page.getByRole('dialog'), region = (name: string) => page.getByRole('region', { name, exact: true });
   const valider = async (name: string | RegExp = 'Enregistrer') => { await boite.getByRole('button', { name, exact: true }).click(); await expect(boite).toBeHidden(); };
-  const partie = (name: string) => page.getByRole('navigation', { name: 'Navigation de Finances' }).getByRole('link', { name }).click();
+  const barre = page.getByRole('navigation', { name: 'Navigation de Finances' });
+  // Sur téléphone, Prêts et Échéances s'ouvrent depuis « Plus ».
+  const partie = async (name: string) => {
+    if (page.viewportSize()!.width >= 620 || !['Prêts', 'Échéances'].includes(name)) return barre.getByRole('link', { name }).click();
+    await barre.getByRole('link', { name: 'Plus' }).click();
+    await page.getByRole('region', { name: 'Plus', exact: true }).getByRole('link', { name }).click();
+  };
   const fermer = async () => { await boite.getByRole('button', { name: 'Fermer' }).click(); await expect(boite).toBeHidden(); };
   return { boite, region, valider, partie, fermer, dispo: region('Solde disponible') };
 };
@@ -753,6 +759,36 @@ test('historique : filtres, recherche, et anciennes données intactes', async ({
   await expect(total).toContainText('Une opération, sorties 7,00 €');
   // Parcourir l'écran n'a rien réécrit.
   for (const [i, type, champs] of anciennes) expect((await lire(page, type)).find((f) => f.id === i)?.champs).toEqual(champs);
+  expect(problemes).toEqual([]);
+});
+
+test('barre du bas de Finances : cinq boutons sur téléphone, sept sur tablette', async ({ browser }) => {
+  const { page, problemes } = await finances(browser), { partie } = outils(page), barre = page.getByRole('navigation', { name: 'Navigation de Finances' });
+  const plus = page.getByRole('region', { name: 'Plus', exact: true }), ici = barre.locator('[aria-current]'), noms = () => barre.getByRole('link').allInnerTexts();
+  for (const width of [320, 360, 430, 619]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('./#/finances');
+    await expect(barre.getByRole('link')).toHaveCount(5);
+    expect(await noms()).toEqual(['Accueil', 'Finances', 'Budgets', 'Épargne', 'Plus']);
+    // De la place pour le pouce, et aucun mot coupé.
+    for (const b of await barre.getByRole('link').all()) { const r = (await b.boundingBox())!; expect(r.width, `${width}`).toBeGreaterThanOrEqual(56); expect(r.height).toBeGreaterThanOrEqual(56); expect(await b.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true); }
+    for (const [nom, adresse] of [['Prêts', 'prets'], ['Échéances', 'echeances']] as const) {
+      await partie(nom);
+      await expect(page).toHaveURL(new RegExp(`#/finances/${adresse}$`));
+      await expect(page.getByRole('heading', { name: nom, level: 1 })).toBeVisible();
+      await expect(ici).toHaveText('Plus');
+    }
+  }
+  for (const width of [620, 768, 1024]) {
+    await page.setViewportSize({ width, height: 1024 });
+    await expect(barre.getByRole('link')).toHaveCount(7);
+    expect(await noms()).toEqual(['Accueil', 'Finances', 'Budgets', 'Épargne', 'Prêts', 'Échéances', 'Plus']);
+    await expect(ici).toHaveText('Échéances');
+  }
+  // Sur tablette, « Plus » ne répète pas ce que la barre montre déjà.
+  await partie('Plus');
+  await expect(plus.getByRole('link', { name: 'Historique et recherche' })).toBeVisible();
+  await expect(plus.getByRole('link', { name: 'Prêts' })).toHaveCount(0);
   expect(problemes).toEqual([]);
 });
 
