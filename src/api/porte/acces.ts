@@ -2,6 +2,7 @@ import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simp
 import { aleatoire, empreinte, memeSecret, normaliserCode, nouveauCodeSecours } from '../crypto.ts';
 import { ErreurApi } from '../erreurs.ts';
 import { lireTrousseau, remplacerTrousseau } from './coffre.ts';
+import { oublierInutiles } from './rappels.ts';
 import { lireDefi, optionsCreation, verifierConnexion, verifierEnregistrement, type Cadre, type Cle, type Defi } from '../modules/webauthn.ts';
 
 /** Ce que Siloto utilise de D1, la base de Cloudflare. Un `batch` est une transaction : tout passe, ou rien. */
@@ -153,7 +154,7 @@ export async function annulerInvitation(p: Porte, s: Session) {
 /** Retire l'accès en ligne et les données chiffrées qui s'y trouvent. Celles des appareils de cette personne y restent. */
 export async function retirerInvite(p: Porte, s: Session) {
   reserve(s);
-  await ensemble(p, [...['sessions', 'cles', 'codes', 'motsdepasse', 'journal', 'objets', 'morceaux', 'trousseaux'].map((t) => r(p, `DELETE FROM ${t} WHERE compte = ?`, INVITE)), r(p, 'DELETE FROM comptes WHERE id = ?', INVITE), noter(p, s.compte, 'compte.retire')]);
+  await ensemble(p, [...['rappels', 'abonnements', 'sessions', 'cles', 'codes', 'motsdepasse', 'journal', 'objets', 'morceaux', 'trousseaux'].map((t) => r(p, `DELETE FROM ${t} WHERE compte = ?`, INVITE)), r(p, 'DELETE FROM comptes WHERE id = ?', INVITE), noter(p, s.compte, 'compte.retire')]);
 }
 
 export async function optionsAjout(p: Porte, compte: number) {
@@ -285,4 +286,6 @@ export async function securite(p: Porte, actuelle: Session) {
 export const entretenir = (p: Porte) => p.base.batch([
   r(p, 'DELETE FROM sessions WHERE expireLe <= ?', le(p)), r(p, 'DELETE FROM defis WHERE expireLe <= ?', le(p)),
   r(p, 'DELETE FROM invitations WHERE expireLe <= ?', le(p)), r(p, 'DELETE FROM tentatives WHERE finLe <= ?', le(p)), r(p, 'DELETE FROM journal WHERE le <= ?', le(p) - JOURNAL_GARDE),
+  // Après les sessions : un appareil oublié n'a plus à être prévenu.
+  oublierInutiles(p),
 ]);

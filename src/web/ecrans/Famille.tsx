@@ -9,6 +9,7 @@ import { changer, saisir, useFiches } from '../etat.ts';
 import { jourLong } from '../formulaire.tsx';
 import { Icone, type NomIcone } from '../icones.tsx';
 import { Panneaux } from '../panneaux.tsx';
+import { PROTEGEE } from '../mode.ts';
 import { reglerNotifications, useNotificationsFamille } from '../rappels-famille.tsx';
 import { autorisation } from '../rappels-jeune.tsx';
 import { ICONES_CONTACT, useFamille, type Ouvert } from './famille/boites.tsx';
@@ -118,6 +119,7 @@ function Notifications() {
       <div className="rappel-fa"><span className="corps-s"><strong>Notifications de Famille</strong><small>{permis === 'denied' ? 'Les notifications sont refusées dans les réglages de cet appareil.' : permis === 'absente' ? 'Cet appareil ne propose pas les notifications ici.' : 'Seulement pour les rappels où vous avez choisi d’être prévenu, une seule fois chacun.'}</small></span>
         <button type="button" role="switch" className="bascule-fa" aria-checked={actives} aria-label="Notifications de Famille sur cet appareil" onClick={basculer}><i /></button></div>
       {actives && permis === 'default' && <button type="button" className="bouton" onClick={() => void Notification.requestPermission().then(setPermis)}>Autoriser sur cet appareil</button>}
+      {PROTEGEE && actives && <a className="bouton" href="#/reglages/rappels">Recevoir aussi Siloto fermé</a>}
     </section>
   );
 }

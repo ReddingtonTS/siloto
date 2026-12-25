@@ -10,7 +10,7 @@ GitHub, onglet Actions, « Publier Siloto », « Run workflow ». Les fichiers d
 
 ### Essai à une adresse séparée
 
-`scripts/essai-en-ligne.ts` crée `siloto-essai` (application et base d'accès), y déroule le parcours complet avec des données fictives, puis vide ses accès. Il ne part que lorsque la branche `essai-en-ligne` est envoyée. Si un compte d'essai existe déjà, il met seulement l'application à jour et garde les comptes, les clés, les codes et les données chiffrées. Les nouvelles tables (`porte/0003_compte_synchronise.sql`) s'ajoutent sans toucher aux anciennes.
+`scripts/essai-en-ligne.ts` crée `siloto-essai` (application et base d'accès), y déroule le parcours complet avec des données fictives, puis vide ses accès. Il ne part que lorsque la branche `essai-en-ligne` est envoyée. Si un compte d'essai existe déjà, il met seulement l'application à jour et garde les comptes, les clés, les codes et les données chiffrées. Les nouvelles tables (`porte/0003_compte_synchronise.sql`, `porte/0004_rappels.sql`) s'ajoutent sans toucher aux anciennes. Le réveil de chaque minute, pour les rappels, reste dans l'offre gratuite : un seul par application, sur cinq permis.
 
 | Secret GitHub | Origine |
 | --- | --- |

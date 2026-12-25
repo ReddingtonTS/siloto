@@ -10,6 +10,7 @@ import { momentDe, Paysage } from '../decor.tsx';
 import { useToutes } from '../etat.ts';
 import { jourLong, useEditeur, Vide, type Champ, type Edition } from '../formulaire.tsx';
 import { Icone, type NomIcone } from '../icones.tsx';
+import { PROTEGEE } from '../mode.ts';
 import { iconeDe, moduleDe } from '../modules.ts';
 import { remettre } from '../sans-compte/sauvegarde.ts';
 import { ICONES_CONTACT, useFamille } from './famille/boites.tsx';
@@ -23,7 +24,7 @@ const champs = (jour: string, genre?: string): Champ[] => [
   { cle: 'genre', nom: 'Type', genre: 'choix', choix: Object.entries(NOMS_EVENEMENT), requis: true, defaut: genre ?? 'personnel' }, { cle: 'repetition', nom: 'Répétition', genre: 'choix', choix: [['jamais', 'Une seule fois'], ['jour', 'Chaque jour'], ['semaine', 'Chaque semaine'], ['mois', 'Chaque mois'], ['an', 'Chaque année']], requis: true },
   { cle: 'quantite', nom: 'Quantité prévue', genre: 'nombre', aide: 'Facultatif, par exemple 25 km ou 5 pages. L’accueil suit votre avancée d’après vos activités et vos lectures notées.' }, { cle: 'unite', nom: 'Unité', genre: 'choix', choix: UNITES.map((u) => [u, u]) },
   { cle: 'sport', nom: 'Sport concerné', genre: 'choix', choix: SPORTS.map((s) => [s, NOMS_SPORT[s]]) },
-  { cle: 'lieu', nom: 'Lieu', genre: 'texte' }, { cle: 'rappelMinutes', nom: 'Rappel', genre: 'choix', choix: [['0', "À l'heure dite"], ['15', '15 minutes avant'], ['60', 'Une heure avant'], ['1440', 'La veille'], ['10080', 'Une semaine avant']], entier: true, aide: 'Pour être prévenu quand Siloto est fermé, ajoutez ensuite l’événement à l’agenda du téléphone.' }, { cle: 'note', nom: 'Note', genre: 'long' },
+  { cle: 'lieu', nom: 'Lieu', genre: 'texte' }, { cle: 'rappelMinutes', nom: 'Rappel', genre: 'choix', choix: [['0', "À l'heure dite"], ['15', '15 minutes avant'], ['60', 'Une heure avant'], ['1440', 'La veille'], ['10080', 'Une semaine avant']], entier: true, aide: PROTEGEE ? 'Pour être prévenu, activez une fois « Rappels, même Siloto fermé » dans les Réglages, sur chaque appareil.' : 'Pour être prévenu quand Siloto est fermé, ajoutez ensuite l’événement à l’agenda du téléphone.' }, { cle: 'note', nom: 'Note', genre: 'long' },
 ];
 
 /** Une date dans une autre rubrique, comme Famille. */

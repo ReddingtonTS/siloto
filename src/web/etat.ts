@@ -6,6 +6,7 @@ import { ErreurReseau, ErreurServeur, envoyer, lire } from './api.ts';
 import { enregistrer, lireFiches, lireMeta, local, viderAppareil, type Fiche } from './base-locale.ts';
 import { SansCle, synchroniserCompte, VersionAncienne, type Transport } from './compte/synchro.ts';
 import { PROTEGEE, SANS_COMPTE } from './mode.ts';
+import { rapprocherRappels } from './rappels-fermes.ts';
 import { ecrire, purger } from './sans-compte/fiches.ts';
 import { synchroniser } from './synchro.ts';
 
@@ -38,6 +39,8 @@ async function synchroniserProtegee() {
     await synchroniserCompte(local, porte);
     motif = '';
     definir('a_jour');
+    // À part : un service de notification en panne n'arrête pas la synchronisation.
+    await rapprocherRappels().catch(() => {});
   } catch (e) {
     motif = e instanceof VersionAncienne ? 'Un autre appareil utilise une version plus récente de Siloto. Fermez puis rouvrez Siloto ici.' : e instanceof ErreurServeur && e.code === 'plein' ? e.message : '';
     if (e instanceof ErreurServeur && e.statut === 401) surDeconnexion();

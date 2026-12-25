@@ -8,6 +8,7 @@ import { ErreurApi } from '../erreurs.ts';
 import { optionsConnexion } from '../modules/webauthn.ts';
 import * as acces from './acces.ts';
 import * as coffre from './coffre.ts';
+import * as rappels from './rappels.ts';
 
 /** Les fichiers de l'application, tels que l'hébergeur les range. */
 export type Fichiers = (r: Request) => Promise<Response>;
@@ -30,7 +31,9 @@ const trousseau = z.strictObject({ id: z.uuid(), enveloppe: chiffre(2_000) });
 const cleOpaque = z.string().regex(/^[\w-]{22}$/), rev = z.number().int().min(0);
 const echange = z.strictObject({ trousseau: z.uuid(), curseur: rev, envois: z.array(z.strictObject({ cle: cleOpaque, precedente: rev, contenu: chiffre(1_000_000) })).max(coffre.OBJETS_PAR_ECHANGE) });
 /** Les données chiffrées sont bien plus lourdes que les demandes de connexion. */
-const LOURDS = /^\/api\/(synchro|morceaux)$/;
+const LOURDS = /^\/api\/(synchro|morceaux|rappels)$/;
+const groupe = cleOpaque, rappel = z.strictObject({ cle: cleOpaque, groupe, quand: z.number().int().min(0), contenu: chiffre(3_000) });
+const abonnement = z.strictObject({ adresse: z.url().max(1_000), cle: z.string().regex(/^[\w-]{87}$/), secret: z.string().regex(/^[\w-]{22}$/), sauf: z.array(groupe).max(5) });
 const reponse = z.looseObject({ id: z.string().max(2000), response: z.looseObject({}) });
 
 async function lire<T extends z.ZodType>(c: Context, schema: T): Promise<z.infer<T>> {
@@ -159,6 +162,26 @@ export function creerPorte(p: acces.Porte, fichiers: Fichiers) {
   api.get('/morceaux/:cle', async (c) => c.json({ contenu: await coffre.lireMorceau(p, c.get('session').compte, c.req.param('cle')) }));
   api.post('/morceaux/retirer', async (c) => {
     await coffre.retirerMorceaux(p, c.get('session').compte, (await lire(c, z.strictObject({ cles: z.array(cleOpaque).max(1_000) }))).cles);
+    return c.json({ ok: true });
+  });
+
+  /* ---- Rappels reçus Siloto fermé ---- */
+
+  api.get('/rappels', async (c) => c.json(await rappels.etat(p, c.get('session'))));
+  api.post('/rappels', async (c) => {
+    await rappels.prevoir(p, c.get('session'), (await lire(c, z.strictObject({ rappels: z.array(rappel).max(rappels.RAPPELS_MAX) }))).rappels);
+    return c.json({ ok: true });
+  });
+  api.post('/rappels/abonner', async (c) => {
+    await rappels.abonner(p, c.get('session'), await lire(c, abonnement));
+    return c.json({ ok: true });
+  });
+  api.post('/rappels/arreter', async (c) => {
+    await rappels.desabonner(p, c.get('session'));
+    return c.json({ ok: true });
+  });
+  api.post('/rappels/essai', async (c) => {
+    await rappels.essayer(p, c.get('session'), await lire(c, z.strictObject({ cle: cleOpaque, contenu: chiffre(3_000) })));
     return c.json({ ok: true });
   });
 

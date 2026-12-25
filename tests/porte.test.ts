@@ -19,7 +19,7 @@ beforeAll(async () => {
 });
 afterAll(() => hebergeur.dispose());
 beforeEach(async () => {
-  await base.batch(['morceaux', 'objets', 'trousseaux', 'motsdepasse', 'cles', 'codes', 'sessions', 'invitations', 'comptes', 'defis', 'tentatives', 'journal'].map((t) => base.prepare(`DELETE FROM ${t}`)));
+  await base.batch(['rappels', 'abonnements', 'morceaux', 'objets', 'trousseaux', 'motsdepasse', 'cles', 'codes', 'sessions', 'invitations', 'comptes', 'defis', 'tentatives', 'journal'].map((t) => base.prepare(`DELETE FROM ${t}`)));
   await base.prepare("INSERT INTO comptes VALUES (1, 'AAAA', 0)").run();
   heure = Date.parse('2026-12-24T08:00:00Z');
   remis = [];
@@ -77,8 +77,8 @@ describe('porte', () => {
   it('ne reçoit de données que chiffrées, et seulement d’un appareil connecté', async () => {
     const { cookie } = await ouvrir(), trousseau = '7d0f7a34-6a0c-4c50-9d3c-0d6f1d1f0a01', envoi = (contenu: unknown) => ({ trousseau, curseur: 0, envois: [{ cle: 'A'.repeat(22), precedente: 0, contenu }] });
     for (const x of ['{"nom":"Salon"}', 'du texte lisible', { nom: 'Salon' }]) expect(await code(await poster('/synchro', envoi(x), { cookie })), JSON.stringify(x)).toBe('demande_invalide');
-    for (const c of ['/synchro', '/trousseau', '/morceaux', '/morceaux/retirer']) expect((await poster(c)).status, c).toBe(401);
-    for (const c of ['/api/trousseau', '/api/morceaux/AAAAAAAAAAAAAAAAAAAAAA']) expect((await lire(c)).status, c).toBe(401);
+    for (const c of ['/synchro', '/trousseau', '/morceaux', '/morceaux/retirer', '/rappels', '/rappels/abonner', '/rappels/arreter', '/rappels/essai']) expect((await poster(c)).status, c).toBe(401);
+    for (const c of ['/api/rappels', '/api/trousseau', '/api/morceaux/AAAAAAAAAAAAAAAAAAAAAA']) expect((await lire(c)).status, c).toBe(401);
     expect((await poster('/export', {}, { cookie })).status).toBe(404);
     expect((await app.request(`${ORIGINE}/`, { method: 'POST', headers: { origin: ORIGINE, cookie } })).status).toBe(404);
   });
@@ -367,6 +367,8 @@ describe('clé d’accès : la preuve est vérifiée en ligne', () => {
     const { results } = await base.prepare("SELECT m.name AS t, group_concat(c.name) AS c FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table' AND m.name NOT LIKE '\\_%' ESCAPE '\\' AND m.name NOT LIKE 'sqlite%' GROUP BY m.name ORDER BY m.name").all<{ t: string; c: string }>();
     // Toute colonne ajoutée fait échouer cet essai : elle doit être justifiée ici et dans docs/securite.md.
     expect(Object.fromEntries(results.map((x) => [x.t, x.c]))).toEqual({
+      // Rappels Siloto fermé : une heure et un texte chiffré, et où prévenir l'appareil.
+      abonnements: 'session,compte,adresse,cle,secret,sauf', rappels: 'compte,cle,groupe,quand,contenu', signature: 'id,publique,privee',
       morceaux: 'compte,cle,taille,contenu', objets: 'compte,cle,rev,precedente,contenu', trousseaux: 'compte,id,enveloppe,modifieLe,rev',
       cles: 'id,compte,clePublique,compteur,transports,nom,creeLe,utiliseeLe', codes: 'empreinte,compte,utiliseLe,enveloppe', comptes: 'id,identifiant,creeLe', defis: 'empreinte,expireLe',
       invitations: 'id,empreinte,expireLe', journal: 'id,compte,action,detail,le', motsdepasse: 'compte,empreinte,modifieLe', sel: 'id,valeur', sessions: 'id,compte,cle,empreinte,appareil,creeLe,vueLe,prouveeLe,expireLe', tentatives: 'provenance,nombre,finLe',

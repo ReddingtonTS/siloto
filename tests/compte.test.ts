@@ -55,7 +55,7 @@ beforeAll(async () => {
 });
 afterAll(() => hebergeur.dispose());
 beforeEach(async () => {
-  await base.batch(['morceaux', 'objets', 'trousseaux', 'motsdepasse', 'cles', 'codes', 'sessions', 'invitations', 'comptes', 'defis', 'tentatives', 'journal'].map((t) => base.prepare(`DELETE FROM ${t}`)));
+  await base.batch(['rappels', 'abonnements', 'morceaux', 'objets', 'trousseaux', 'motsdepasse', 'cles', 'codes', 'sessions', 'invitations', 'comptes', 'defis', 'tentatives', 'journal'].map((t) => base.prepare(`DELETE FROM ${t}`)));
   const porte: Porte = { base, maintenant: () => new Date(), config: { origine: ORIGINE, secretSession: 'secret-de-test-de-plus-de-32-caracteres', codeInstallation: 'installation-de-test' } };
   app = creerPorte(porte, async () => new Response(''));
   const r = await app.request(`${ORIGINE}/api/motdepasse/installation`, { method: 'POST', headers: { origin: ORIGINE, 'content-type': 'application/json' }, body: JSON.stringify({ code: 'installation-de-test', preuve: A, appareil: 'X' }) });

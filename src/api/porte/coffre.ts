@@ -29,7 +29,7 @@ export async function creerTrousseau(p: Porte, compte: number, t: { id: string; 
 export function remplacerTrousseau(p: Porte, compte: number, t: { id: string; enveloppe: string }, recommencer: boolean) {
   const poser = r(p, `INSERT INTO trousseaux (compte, id, enveloppe, modifieLe) VALUES (?1, ?2, ?3, ?4)
     ON CONFLICT (compte) DO UPDATE SET id = ?2, enveloppe = ?3, modifieLe = ?4, rev = CASE WHEN id = ?2 THEN rev ELSE 0 END`, compte, t.id, t.enveloppe, p.maintenant().getTime());
-  return recommencer ? [r(p, 'DELETE FROM objets WHERE compte = ?', compte), r(p, 'DELETE FROM morceaux WHERE compte = ?', compte), r(p, 'UPDATE codes SET enveloppe = NULL WHERE compte = ?', compte), poser] : [poser];
+  return recommencer ? [r(p, 'DELETE FROM objets WHERE compte = ?', compte), r(p, 'DELETE FROM morceaux WHERE compte = ?', compte), r(p, 'DELETE FROM rappels WHERE compte = ?', compte), r(p, 'UPDATE codes SET enveloppe = NULL WHERE compte = ?', compte), poser] : [poser];
 }
 
 /**

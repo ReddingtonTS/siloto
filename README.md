@@ -4,7 +4,7 @@ Application personnelle, à un seul compte, installable sur téléphone, tablett
 
 Siloto est en version bêta. Il réunit : salat, sport (GPX, FIT et suivi du poids), finances (avec dons et zakat), religion (lecture du Coran, mémorisation, jeûnes, mes cours, révisions, ma bibliothèque), famille et foyer, projets, planning, recherche et bilans.
 
-Ce que la bêta ne fait pas : envoyer une notification quand elle est fermée (un événement peut être ajouté à l'agenda du téléphone, qui s'en charge), et, dans la version publiée, synchroniser plusieurs appareils sans passer par une copie.
+Ce que la version publiée ne fait pas : envoyer une notification quand elle est fermée (un événement peut être ajouté à l'agenda du téléphone, qui s'en charge), et synchroniser plusieurs appareils sans passer par une copie.
 
 Trois versions existent, avec les mêmes écrans :
 

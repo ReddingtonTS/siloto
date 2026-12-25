@@ -69,7 +69,7 @@ const base = bases.find((b) => b.name === NOM)?.uuid ?? (await api<{ uuid: strin
 if (!base) arreter("La base d'essai n'a pas pu être créée.");
 
 const dossier = mkdtempSync(join(tmpdir(), 'siloto-')), cloudflare = { CLOUDFLARE_ACCOUNT_ID: compte };
-const vider = () => lancer(['wrangler', 'd1', 'execute', NOM, '-c', CONFIG, '--remote', '--yes', '--command', ['morceaux', 'objets', 'trousseaux', 'sessions', 'codes', 'cles', 'invitations', 'motsdepasse', 'comptes', 'defis', 'tentatives', 'journal'].map((t) => `DELETE FROM ${t}`).join(';')], cloudflare);
+const vider = () => lancer(['wrangler', 'd1', 'execute', NOM, '-c', CONFIG, '--remote', '--yes', '--command', ['rappels', 'abonnements', 'morceaux', 'objets', 'trousseaux', 'sessions', 'codes', 'cles', 'invitations', 'motsdepasse', 'comptes', 'defis', 'tentatives', 'journal'].map((t) => `DELETE FROM ${t}`).join(';')], cloudflare);
 try {
   ecrireConfig(base!);
   const secrets = join(dossier, 'secrets.json');

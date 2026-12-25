@@ -60,6 +60,17 @@ La même application, avec un compte qui synchronise les appareils sans pouvoir 
 
 **Ce que prouve l'empreinte.** La clé d'accès, facultative, est une authentification à distance : l'appareil signe un défi unique, et le serveur vérifie cette signature, l'adresse du site et la vérification de la personne. L'empreinte, le visage ou le code servent à l'appareil pour autoriser cette signature et ne le quittent jamais. Le verrou ci-dessous est différent : c'est une protection locale. L'application Android ne demande aucune empreinte : la clé rangée dans le téléphone n'est pas une authentification à distance.
 
+**Les rappels Siloto fermé**, à activer sur chaque appareil (`src/web/rappels-fermes.ts`) :
+
+- Le serveur apprend l'heure des rappels des deux prochains mois, leur nombre, leur taille arrondie, et un code opaque qui sépare Famille, Planning et jeûnes sans les nommer. Il n'a ni le texte, ni la rubrique, ni la clé. Tant qu'aucun appareil n'est abonné, il n'apprend rien.
+- Une ligne est effacée quand son heure arrive. Arrêter les rappels sur le dernier appareil efface toutes les heures.
+- Google, Apple, Microsoft ou Mozilla transmettent le message : ils voient qu'un message chiffré part de Siloto vers cet appareil, et quand. Le texte est chiffré deux fois, par la clé des rappels puis pour l'appareil. La signature des envois contient l'adresse du site, jamais celle d'une personne.
+- La clé des rappels est tirée de celle du compte (HKDF) : elle n'ouvre aucune fiche. Elle attend dans une base à part du navigateur, non exportable, car le texte doit se lire sans ouvrir Siloto. Verrouiller, se déconnecter, masquer le texte ou demander le mot de passe à chaque ouverture l'effacent : la notification dit alors seulement qu'il y a un rappel.
+- Le texte affiché peut se lire sur un écran verrouillé, selon les réglages de l'appareil. Une case permet de le masquer.
+- L'abonnement est lié à la session : un appareil déconnecté à distance ne reçoit plus rien.
+- La porte n'envoie qu'aux services des navigateurs connus (`adresseAcceptee`). Une adresse choisie par un appareil ne peut pas la mener ailleurs.
+- La clé qui signe les envois est dans la base. Volée avec elle, elle permettrait d'envoyer une notification vide de sens, pas de lire un rappel.
+
 **Le verrou**, sur l'appareil (`src/web/verrou`) :
 
 - Chaque ligne de la base est chiffrée (XChaCha20-Poly1305) avec une clé tirée au hasard, elle-même chiffrée par le mot de passe (PBKDF2-SHA-256, 600 000 tours, puis AES-GCM 256). Une ligne ne peut être ni modifiée ni échangée avec une autre.

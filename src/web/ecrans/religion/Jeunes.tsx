@@ -9,6 +9,7 @@ import { Annulable, Boite, useMaintenant, visibles } from '../../composants.tsx'
 import { changer, useFiches } from '../../etat.ts';
 import { jourLong } from '../../formulaire.tsx';
 import { Icone } from '../../icones.tsx';
+import { PROTEGEE } from '../../mode.ts';
 import { autorisation, notifier, usePonctuels, useReglageJeune, type Autorisation } from '../../rappels-jeune.tsx';
 import { remettre } from '../../sans-compte/sauvegarde.ts';
 import { Crepuscule } from './DecorSeance.tsx';
@@ -167,14 +168,15 @@ function Reglages({ reglage, permis, demander, fermer }: { reglage: ReglageJeune
         <p className="discret">Les rappels ponctuels restent prévus.</p>
         <section className="section"><h3>Sur cet appareil</h3>
           <p>{DIRE_PERMIS[permis]}</p>
-          <p className="discret">Siloto peut prévenir seulement s'il est ouvert à l'heure choisie, ou quand il est rouvert plus tard le même soir. Fermé, il ne peut rien envoyer. En arrière-plan, le téléphone peut aussi le mettre en veille.</p>
+          {PROTEGEE ? <p className="discret">Siloto prévient quand il est ouvert. Pour être prévenu aussi quand il est fermé, activez-le une fois sur cet appareil : <a href="#/reglages/rappels">Rappels, même Siloto fermé</a>.</p>
+            : <p className="discret">Siloto peut prévenir seulement s'il est ouvert à l'heure choisie, ou quand il est rouvert plus tard le même soir. Fermé, il ne peut rien envoyer. En arrière-plan, le téléphone peut aussi le mettre en veille.</p>}
           <div className="actions">
             {permis === 'default' && <button type="button" className="bouton" onClick={demander}>Autoriser les notifications</button>}
             {permis === 'granted' && <button type="button" className="bouton" onClick={() => void notifier('Voici à quoi ressemblera une suggestion de jeûne.', 'jeune-essai').then((ok) => setEssai(ok ? 'Essai envoyé. Si rien ne paraît, vérifiez les réglages de notification de l’appareil.' : "L'essai n'a pas pu partir sur cet appareil."))}><Icone nom="cloche" />Essayer</button>}
           </div>
           {essai && <p className="discret" role="status">{essai}</p>}
         </section>
-        <section className="section"><h3>Même quand Siloto est fermé</h3>
+        <section className="section"><h3>{PROTEGEE ? "Dans l'agenda du téléphone" : 'Même quand Siloto est fermé'}</h3>
           <p className="discret">L'agenda du téléphone peut s'en charger chaque semaine. Ouvrez le fichier avec votre agenda, puis vérifiez que l'alerte y figure : certains agendas ne la reprennent pas.</p>
           <div className="actions"><button type="button" className="bouton" disabled={!actif} onClick={agenda}><Icone nom="calendrier" />Ajouter à l'agenda</button></div>
           <p className="discret">{actif ? "L'agenda ne suit pas les changements faits ici : pour changer d'heure ou arrêter, modifiez aussi l'événement dans l'agenda." : "Activez d'abord au moins un rappel."}</p>

@@ -96,6 +96,21 @@ export async function cleAppareil(b: BaseLocale, c: CleCompte): Promise<Uint8Arr
 
 /* ---- Ce qui part en ligne ---- */
 
+/**
+ * Clé des rappels, tirée de celle du compte et réservée à cet usage. Elle peut attendre hors de la base chiffrée, pour servir quand Siloto est fermé :
+ * elle ne permet ni de retrouver la clé du compte, ni de lire une fiche.
+ */
+export async function cleDesRappels(c: CleCompte): Promise<CryptoKey> {
+  const brute = await crypto.subtle.importKey('raw', c.octets, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: enc.encode('rappels') }, brute, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+/** 12 octets d'amorce, puis le texte chiffré. Sa longueur est arrondie, et il est lié au nom du rappel. */
+export async function fermerRappel(cle: CryptoKey, nom: string, v: unknown): Promise<string> {
+  const o = enc.encode(JSON.stringify(v)), plein = new Uint8Array(Math.ceil(o.length / 512) * 512).fill(32), iv = hasard(12);
+  plein.set(o);
+  return versBase64(new Uint8Array([...iv, ...new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(nom) }, cle, plein))]));
+}
+
 /** Chiffre et déchiffre pour le compte. Le nom d'un objet en ligne ne dit ni son type, ni sa date : il est tiré de la clé. */
 export async function outilsCompte(c: CleCompte) {
   const brute = await crypto.subtle.importKey('raw', c.octets, 'HKDF', false, ['deriveBits']);

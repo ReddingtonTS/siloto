@@ -8,6 +8,8 @@ import { PliCorbeille } from '../ecrans/Corbeille.tsx';
 import { CodesSecours } from '../ecrans/Seuil.tsx';
 import { Entete } from '../decor.tsx';
 import { AVerifier } from '../compte/AVerifier.tsx';
+import { EtatRappelsFermes, RappelsFermes } from '../compte/RappelsFermes.tsx';
+import { arreterRappels } from '../rappels-fermes.ts';
 import { EtatSynchro } from '../ecrans/Notifications.tsx';
 import { lancerSynchro, useEnAttente } from '../etat.ts';
 import { PROTEGEE } from '../mode.ts';
@@ -47,7 +49,7 @@ function Effacement({ efface }: { efface: () => void }) {
       <p>{PROTEGEE ? 'Vos données disparaissent de cet appareil seulement. Elles restent dans votre compte, et vos autres appareils les gardent.' : 'Vos données disparaissent de cet appareil, le seul endroit où elles se trouvent. Faites une copie avant.'}</p>
       {confirmer && <p className="alerte">{PROTEGEE ? (attente ? `Attention : ${attente > 1 ? `${attente} saisies ne sont pas encore parties` : "une saisie n'est pas encore partie"} vers votre compte et seront perdues.` : 'Tout sera effacé de cet appareil. Vos données restent dans votre compte et sur vos autres appareils.') : 'Tout sera effacé de cet appareil, définitivement. Seule une copie permettra de retrouver vos données.'}</p>}
       <div className="actions">
-        <button type="button" className="bouton" onClick={() => (confirmer ? void viderAppareil(local, true).then(() => { verrouiller(); donnerCle(null); location.hash = '#/'; efface(); }) : setConfirmer(true))}>{confirmer ? 'Confirmer et tout effacer' : 'Effacer Siloto de cet appareil'}</button>
+        <button type="button" className="bouton" onClick={() => (confirmer ? void (PROTEGEE ? arreterRappels().catch(() => {}) : Promise.resolve()).then(() => viderAppareil(local, true)).then(() => { verrouiller(); donnerCle(null); location.hash = '#/'; efface(); }) : setConfirmer(true))}>{confirmer ? 'Confirmer et tout effacer' : 'Effacer Siloto de cet appareil'}</button>
         {confirmer && <button type="button" className="bouton" onClick={() => setConfirmer(false)}>Annuler</button>}
       </div>
     </>
@@ -96,6 +98,7 @@ export function ReglagesSansCompte({ efface, partie }: { efface: () => void; par
             <Pli cle="deconnexion" titre="Connexion de cet appareil" icone="personne" mot="Se déconnecter sans rien effacer"><Deconnexion /></Pli>
           </Groupe>}
           <Groupe titre="Fonctionnement">
+            {PROTEGEE && <Pli cle="rappels" titre="Rappels, même Siloto fermé" icone="cloche" mot={<EtatRappelsFermes />}><RappelsFermes /></Pli>}
             <Pli cle="hors-ligne" titre="Hors ligne" icone="internet" mot="Siloto sans réseau et pages du Coran gardées">
               <p>Après la première ouverture, Siloto fonctionne sans réseau. Seules les pages du Coran, plus lourdes, se gardent à part. L'écoute des récitations demande toujours du réseau.</p>
               <HorsLigne />
@@ -108,7 +111,8 @@ export function ReglagesSansCompte({ efface, partie }: { efface: () => void; par
             <Pli cle="confidentialite" titre="Où vont vos données" icone="info" mot={PROTEGEE ? 'Chiffrées avant de quitter vos appareils' : 'Elles ne quittent pas cet appareil'}>
               {PROTEGEE
                 ? <><p>Vos données sont chiffrées sur vos appareils avant d'être envoyées à votre compte en ligne. Le serveur ne reçoit jamais votre mot de passe et ne peut lire ni votre prénom, ni vos fiches, ni vos livres. Il voit seulement le nombre d'éléments, leur taille et le moment des envois.</p>
-                  <p>Pour vous reconnaître, il garde une empreinte de votre mot de passe, vos clés d'accès, le type de vos appareils et la date de vos connexions.</p></>
+                  <p>Pour vous reconnaître, il garde une empreinte de votre mot de passe, vos clés d'accès, le type de vos appareils et la date de vos connexions.</p>
+                  <p>Si vous activez les rappels Siloto fermé, il connaît aussi l'heure des rappels des deux prochains mois, jamais leur texte. Le service de notification du navigateur (Google, Apple, Microsoft ou Mozilla) voit seulement qu'un rappel arrive.</p></>
                 : <p>Vos données restent dans le navigateur de cet appareil. Une personne qui déverrouille l'appareil peut les lire, sauf le contenu des documents conservés, qui reste chiffré. Effacer les données du navigateur efface aussi Siloto.</p>}
             </Pli>
             <Pli cle="effacer" titre="Effacer cet appareil" icone="corbeille" mot={PROTEGEE ? 'Votre compte garde tout' : 'Une copie est nécessaire avant'}><Effacement efface={efface} /></Pli>

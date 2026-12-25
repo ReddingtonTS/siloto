@@ -1,5 +1,6 @@
 import { dansAndroid, demanderAndroid } from '../android.ts';
 import type { BaseLocale } from '../base-locale.ts';
+import { oublierCle } from '../rappels-cle.ts';
 import { cleOuverte, LIGNE_CONFIANCE } from './chiffrement.ts';
 
 /**
@@ -52,6 +53,8 @@ export const resteOuvert = async (b: BaseLocale) => (await lire(b)) !== undefine
 
 export async function oublierConfiance(b: BaseLocale) {
   await b.meta.delete(LIGNE_CONFIANCE);
+  // Verrouillé, l'appareil ne montre plus le texte des rappels.
+  await oublierCle().catch(() => {});
   const s = sorteDAppareil();
   if (enMoities(s)) poserMoitie('', 0);
   if (s === 'android') await demanderAndroid('oublier').catch(() => {});

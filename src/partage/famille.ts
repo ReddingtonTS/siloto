@@ -81,6 +81,9 @@ export function statut({ id, champs: p }: A<Proche>, evenements: A<Evenement>[],
 /** Sans heure choisie, un rappel est compté depuis 9 h. */
 export const HEURE_DEFAUT = '09:00';
 export interface Alerte { cle: string; texte: string }
+/** Un rappel par date, heure et délai : les changer permet d'être prévenu de nouveau. */
+export const cleAlerte = (id: string, e: Evenement, j: string) => `${id} ${j} ${e.heure ?? ''} ${e.rappelMinutes}`;
+export const texteAlerte = (e: Evenement, j: string, aujourdhui: string) => `${e.titre}, ${dans(j, aujourdhui).toLowerCase()}${e.heure ? ` à ${e.heure.replace(':', ' h ')}` : ''}`;
 /** Les rappels à proposer maintenant : de l'heure choisie jusqu'à deux heures après le début, ou jusqu'au soir sans heure. */
 export function alertes(l: A<Evenement>[], suivis: A<Suivi>[], maintenant: Date, aujourdhui: string): Alerte[] {
   return l.flatMap(({ id, champs: e }) => {
@@ -89,7 +92,7 @@ export function alertes(l: A<Evenement>[], suivis: A<Suivi>[], maintenant: Date,
     for (let j = aujourdhui, fin = decaler(aujourdhui, Math.ceil(e.rappelMinutes / 1440) + 1); j <= fin; j = decaler(j, 1)) {
       if (!tombe(e, j) || faits.has(j)) continue;
       const debut = new Date(`${j}T${e.heure ?? HEURE_DEFAUT}:00`).getTime(), t = maintenant.getTime(), limite = e.heure ? debut + 7_200_000 : new Date(`${j}T21:00:00`).getTime();
-      if (t >= debut - e.rappelMinutes * 60_000 && t <= limite) r.push({ cle: `${id} ${j} ${e.heure ?? ''} ${e.rappelMinutes}`, texte: `${e.titre}, ${dans(j, aujourdhui).toLowerCase()}${e.heure ? ` à ${e.heure.replace(':', ' h ')}` : ''}` });
+      if (t >= debut - e.rappelMinutes * 60_000 && t <= limite) r.push({ cle: cleAlerte(id, e, j), texte: texteAlerte(e, j, aujourdhui) });
     }
     return r;
   });

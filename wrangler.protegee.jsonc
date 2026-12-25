@@ -9,7 +9,8 @@
   "assets": { "directory": "./dist-protegee", "binding": "FICHIERS", "run_worker_first": true, "not_found_handling": "none" },
   // L'identifiant est donné par Cloudflare à la création de la base. Celui-ci ne sert qu'aux essais sur ordinateur.
   "d1_databases": [{ "binding": "ACCES", "database_name": "siloto-acces", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "porte" }],
-  "triggers": { "crons": ["15 3 * * *"] },
+  // Chaque minute : les rappels dont l'heure arrive. Le ménage de la nuit passe par le même réveil.
+  "triggers": { "crons": ["* * * * *"] },
   "workers_dev": true,
   "preview_urls": false,
   "send_metrics": false

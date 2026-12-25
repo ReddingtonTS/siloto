@@ -5,6 +5,9 @@ import { join } from 'node:path';
 import { aller, optionProjet, toutVoir, deplier } from './navigation.ts';
 import { photo } from './sans-compte.ts';
 
+// Le Chromium allégé des essais refuse toujours les notifications : il faut le navigateur entier.
+test.use(process.env.CHROMIUM ? {} : { channel: 'chromium' });
+
 const MOT = 'quatre mots sans lien', NOUVEAU = 'cinq autres mots sans lien', INSTALLATION = process.env.CODE_INSTALLATION ?? 'installation-de-test';
 
 /** Un navigateur séparé, avec sa propre puce de sécurité simulée. */
@@ -48,6 +51,8 @@ async function commencer(page: Page, nom = 'Camille') {
 /** Revenir dans Siloto suffit à le mettre à jour. */
 const revenir = (page: Page) => page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
 const synchronise = async (page: Page) => { await page.evaluate(() => { location.hash = '#/'; }); await expect(page.getByText('Tout est synchronisé')).toBeVisible(); };
+/** Sans recharger la page. */
+const versPage = (page: Page, adresse: string) => page.evaluate((a) => { location.hash = `#/${a}`; }, adresse);
 const photoVue = (p: Page) => expect.poll(() => p.getByRole('article').filter({ hasText: 'étagères' }).locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth).catch(() => 0)).toBe(64);
 async function renommer(page: Page, ancien: string, nouveau: string) {
   await aller(page, 'Projets');
@@ -245,6 +250,71 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
     await aller(pc.page, 'Projets');
     await revenir(pc.page);
     await fiche(pc.page, 'Noté sur le téléphone');
+  });
+
+  await test.step('rappels Siloto fermé : prévus depuis l’un, reçus par l’autre, et illisibles entre les deux', async () => {
+    const { page, contexte } = pc, cdp = await contexte.newCDPSession(page), inscriptions: { registrationId: string; scopeURL: string }[] = [];
+    await contexte.grantPermissions(['notifications']);
+    // Le vrai service de notification demande Internet : seule l'inscription est imitée. Le message, lui, passe par le vrai service worker.
+    await page.evaluate(async () => {
+      let abonne: object | null = null;
+      const k = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']), cle = await crypto.subtle.exportKey('raw', k.publicKey);
+      Object.assign(PushManager.prototype, {
+        getSubscription: async () => abonne,
+        subscribe: async (options: { applicationServerKey: Uint8Array }) => (abonne = { endpoint: 'https://fcm.googleapis.com/fcm/send/essai-de-siloto', options: { applicationServerKey: options.applicationServerKey.slice().buffer }, getKey: (n: string) => (n === 'auth' ? new Uint8Array(16).buffer : cle), unsubscribe: async () => { abonne = null; return true; } }),
+      });
+    });
+    cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => inscriptions.push(...e.registrations));
+    await cdp.send('ServiceWorker.enable');
+    // Personne n'attend de rappel : aucune heure n'est partie, d'aucun appareil.
+    const partis = () => [...pc.envois, ...tel.envois].filter((e) => e.startsWith('/api/rappels {"rappels"')).map((e) => (JSON.parse(e.slice(e.indexOf('{'))) as { rappels: { cle: string; quand: number; contenu: string }[] }).rappels);
+    await versPage(tel.page, 'religion/jeunes');
+    await tel.page.locator('summary').filter({ hasText: 'Rappels de jeûne' }).click();
+    await tel.page.getByRole('switch', { name: /Dimanche/ }).click();
+    await synchronise(tel.page);
+    expect(partis()).toEqual([]);
+    await synchronise(page);
+    await versPage(page, 'reglages/rappels');
+    const pli = page.getByRole('group', { name: 'Rappels, même Siloto fermé' }), recevoir = pli.getByLabel('Recevoir les rappels sur cet appareil');
+    await expect(recevoir).not.toBeChecked();
+    await recevoir.click();
+    await expect(pli.getByRole('status')).toHaveText('Cet appareil est prêt.');
+    await expect(recevoir).toBeChecked();
+    await sansDebordement(page);
+    await photo(page, 'protegee-rappels');
+    await revenir(page);
+    await expect.poll(() => partis().at(-1)?.length ?? 0).toBeGreaterThan(6);
+    // Un changement fait sur le téléphone met à jour ce que recevra l'ordinateur.
+    const avant = partis().length;
+    await versPage(tel.page, 'religion/jeunes');
+    await tel.page.locator('summary').filter({ hasText: 'Rappels de jeûne' }).click();
+    await tel.page.getByRole('switch', { name: /Mercredi/ }).click();
+    await synchronise(tel.page);
+    await expect.poll(() => partis().length).toBeGreaterThan(avant);
+    const liste = partis().at(-1)!;
+    expect(liste.length).toBeGreaterThan(14);
+    const recevoirDuServeur = (r: { cle: string; contenu: string }) => cdp.send('ServiceWorker.deliverPushMessage', { origin: new URL(baseURL!).origin, registrationId: inscriptions.at(-1)!.registrationId, data: JSON.stringify({ cle: r.cle, contenu: r.contenu }) });
+    const affichees = () => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.body));
+    await recevoirDuServeur(liste[0]!);
+    await expect.poll(affichees).toEqual([expect.stringMatching(/^(🌙 Demain, lundi|Petit rappel : demain, jeudi)/)]);
+    // Texte masqué : la notification arrive, sans rien dire.
+    await pli.getByLabel('Afficher le texte du rappel').click();
+    await expect(pli.getByLabel('Afficher le texte du rappel')).not.toBeChecked();
+    await recevoirDuServeur(liste[1]!);
+    await expect.poll(affichees).toContain('Vous avez un rappel.');
+    await pli.getByLabel('Afficher le texte du rappel').click();
+    await expect.poll(() => page.evaluate(() => new Promise((fini) => { const o = indexedDB.open('siloto-rappels'); o.onsuccess = () => { const q = o.result.transaction('etat').objectStore('etat').get('cle'); q.onsuccess = () => { o.result.close(); fini(q.result instanceof CryptoKey && !q.result.extractable); }; }; }))).toBe(true);
+    await pli.getByRole('button', { name: 'Essayer' }).click();
+    await expect(pli.getByRole('status')).toContainText('Fermez Siloto');
+    // Arrêter : l'appareil n'est plus inscrit, et le serveur oublie les heures.
+    await recevoir.click();
+    await expect(recevoir).not.toBeChecked();
+    const etat = await page.evaluate(async () => (await fetch('/api/rappels')).json() as Promise<{ appareils: number; cles: string[] }>);
+    expect([etat.appareils, etat.cles]).toEqual([0, []]);
+    await page.evaluate(async () => { for (const n of await (await navigator.serviceWorker.ready).getNotifications()) n.close(); });
+    await cdp.detach();
+    await page.reload();
+    await synchronise(page);
   });
 
   await test.step('la photo d’un projet arrive sur l’autre appareil', async () => {
@@ -484,7 +554,7 @@ test('version protégée : un mot de passe, puis un accès direct', async ({ bro
 
   await test.step('rien de lisible ni aucun mot de passe n’est jamais parti', async () => {
     const tout = [...tel.envois, ...pc.envois, ...autre.envois];
-    expect(tout.every((e) => /^\/api\/(motdepasse|connexion|secours|codes|synchro|trousseau|morceaux|appareils|deconnexion|second)/.test(e)), tout.join('\n').slice(0, 2000)).toBe(true);
+    expect(tout.every((e) => /^\/api\/(motdepasse|connexion|secours|codes|synchro|trousseau|morceaux|appareils|deconnexion|second|rappels)/.test(e)), tout.join('\n').slice(0, 2000)).toBe(true);
     expect(tout.join()).not.toMatch(/Camille|Sacha|étagères|hors ligne|Noté sur|Pas encore|Version d|fermeture|effacement|quatre mots|cinq autres|encore un autre|troisieme|mauvais mot|phrase de la copie/);
     // Une simple lecture pourrait aussi porter une donnée : chaque adresse demandée est celle d'un fichier de Siloto ou de la connexion.
     const lues = [...tel.adresses, ...pc.adresses, ...autre.adresses], fichier = /^\/($|index\.html$|assets\/|connexion\/|coran\/|pdfjs\/|api\/|workbox-[\w-]+\.js$|(sw|theme|rappels-sw|verrou-sw|registerSW)\.js$|manifest\.webmanifest$|icone)/;
