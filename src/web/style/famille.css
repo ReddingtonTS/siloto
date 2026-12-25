@@ -37,3 +37,11 @@
 @media (min-width: 1100px) { .page-famille:has(.entete-fa) { max-width: 1240px; } .paysage-fa { right: -40px; -webkit-mask: linear-gradient(90deg, #000 86%, transparent), linear-gradient(#000 62%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, #000 86%, transparent) intersect, linear-gradient(#000 62%, transparent); } }
 @media (min-width: 720px) { .taches-fa { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } }
 @media (min-width: 1280px) { .haut-fa { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: stretch; } .haut-fa > .panneau { grid-template-rows: auto 1fr auto; } .haut-fa .pastille-fa { max-width: 200px; } }
+
+/* Téléphone : l'en-tête tient sur une ligne, l'ajout devient un bouton rond. Le nom du bouton reste lu. */
+@media (max-width: 619px) {
+  .page-famille { gap: 14px; } .page-famille .entete-fa { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 60px; } .page-famille .entete-fa > p { display: none; }
+  .page-famille .entete-fa > .bouton { grid-column: 3; width: 50px; height: 50px; margin-top: 0; padding: 0; border-radius: 50%; } .mot-fa { display: none; }
+  .page-famille .paysage-fa { right: 44px; width: 210px; height: 90px; -webkit-mask: linear-gradient(90deg, transparent, #000 20% 84%, transparent), linear-gradient(#000 62%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 20% 84%, transparent) intersect, linear-gradient(#000 62%, transparent); }
+}
+@media (max-width: 379px) { .page-famille .paysage-fa { display: none; } }

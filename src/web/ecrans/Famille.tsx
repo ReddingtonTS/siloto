@@ -146,7 +146,7 @@ export function Famille({ adresse }: { adresse: string }) {
     );
     return (
       <>
-        <header className="entete-fa"><PaysageFamille /><span className="rond-s"><Icone nom="famille" taille={30} /></span><h1>Famille</h1><p>Entretenir les liens, partager des moments et organiser la vie de foyer.</p><button type="button" className="bouton principal" onClick={ajouterMoment}><Icone nom="calendrier" />Prévoir un moment</button></header>
+        <header className="entete-fa"><PaysageFamille /><span className="rond-s"><Icone nom="famille" taille={30} /></span><h1>Famille</h1><p>Entretenir les liens, partager des moments et organiser la vie de foyer.</p><button type="button" className="bouton principal" aria-label="Prévoir un moment" onClick={ajouterMoment}><Icone nom="calendrier" /><span className="mot-fa">Prévoir un moment</span></button></header>
         <div className="haut-fa">
           <section className="panneau" aria-label="Proches">
             <Tete icone="famille" nom="Vos proches" ajouter={ajouterProche} />

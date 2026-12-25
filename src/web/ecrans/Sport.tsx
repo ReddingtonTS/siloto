@@ -82,7 +82,7 @@ export function Sport({ adresse }: { adresse: string }) {
         {t && <Notifications t={t} aujourdhui={jourDe(maintenant)} />}
         <p>Suivre mes activités, mes vélos, mon poids et ma progression.</p>
       </header>
-      <section className="onglets-s" aria-label="Rubriques de Sport">{PARTIES.map(([p, nom, icone]) => <a key={p} href={`#/sport${p ? `/${p}` : ''}`} aria-current={page === p ? 'page' : undefined}><Icone nom={icone} taille={24} /><span>{nom}</span></a>)}</section></>}
+      <section className="onglets-s" aria-label="Rubriques de Sport">{PARTIES.map(([p, nom, icone]) => <a key={p} href={`#/sport${p ? `/${p}` : ''}`} aria-label={nom} aria-current={page === p ? 'page' : undefined}><Icone nom={icone} taille={24} /><span><span className="possessif-s">{nom.slice(0, 4)}</span>{nom.slice(4)}</span></a>)}</section></>}
       <input ref={fichier} type="file" multiple accept=".gpx,.fit,application/gpx+xml,application/octet-stream" aria-label="Fichiers GPX ou FIT" hidden onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; if (l.length) ouvrir({ quoi: 'import', fichiers: l }); }} />
       {page === 'velos' && <Ajouts ouvrir={ouvrir} importer={choisirFichiers} />}
       {message && <p role="status" className="message-s"><Icone nom="valide" />{message}</p>}

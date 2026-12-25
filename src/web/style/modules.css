@@ -51,3 +51,9 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
   .lutrin { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); padding: 34px 38px; gap: 34px; }
    .onglets { gap: 9px; } .apercu-theme { height: 116px; }
 }
+
+/* Religion sur téléphone : titre sur une ligne, puis six cases égales. */
+@media (max-width: 619px) {
+  .page.religion { gap: 16px; } .religion > .entete:not(.page-memo > *) { padding: 14px; gap: 12px; } .religion > .entete .entete-titre { gap: 12px; } .religion > .entete .entete-titre > .tuile { width: 44px; height: 44px; border-radius: 14px; } .religion > .entete .entete-titre p { display: none; }
+  .religion .onglets.parties-r { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .religion .onglets.parties-r a { flex-direction: column; justify-content: center; gap: 4px; min-height: 58px; padding: 7px 2px; font-size: clamp(12px, 3.2vw, 14px); line-height: 1.2; text-align: center; } .religion .onglets.parties-r a > svg { display: block; width: 21px; height: 21px; }
+}

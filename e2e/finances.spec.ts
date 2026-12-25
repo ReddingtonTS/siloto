@@ -426,7 +426,7 @@ test('épargne et prêts : versements, retraits, remboursements partiels', async
   await expect(sami).toHaveCount(0);
   await page.getByRole('button', { name: 'Annuler' }).click();
   await expect(sami).toContainText('Remboursé');
-  expect((await lire(page, 'mouvement')).filter((m) => !m.supprimeLe)).toHaveLength(6);
+  await expect.poll(async () => (await lire(page, 'mouvement')).filter((m) => !m.supprimeLe).length).toBe(6);
   expect(problemes).toEqual([]);
 });
 

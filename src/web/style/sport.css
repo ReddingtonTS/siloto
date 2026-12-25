@@ -90,3 +90,9 @@
 @media (min-width: 760px) and (max-width: 1299px) { .accueil-s .actions-s { display: grid; grid-template-columns: 1fr; } }
 @media (min-width: 1100px) { .cartes-s > a.carte-s { flex-wrap: nowrap; gap: 14px; } .cartes-s > a > span { flex: 1; order: 0; } }
 @media (min-width: 1000px) { .page-sport .colonnes.moities { grid-template-columns: 1fr 1fr; align-items: stretch; } .fiche-velo { grid-template-columns: 300px minmax(0, 1fr) minmax(0, 1.2fr); } .fiche-velo > .infos-s { grid-column: auto; align-content: center; } }
+
+/* Téléphone : l'en-tête tient sur une ligne et les rubriques se lisent en un mot. */
+@media (max-width: 619px) {
+  .page-sport > .entete-s { min-height: 60px; } .entete-s > p { display: none; }
+  .onglets-s { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.24fr); } .onglets-s a { font-size: clamp(12.5px, 3.4vw, 14.5px); letter-spacing: 0; } .onglets-s a > span { text-transform: capitalize; } .possessif-s { display: none; }
+}

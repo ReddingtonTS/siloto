@@ -12,7 +12,7 @@ const PARTIES: readonly (readonly [string, string, () => React.ReactNode, NomIco
   // Les livres restent sur l'appareil : la rubrique n'existe que dans la version sans compte.
   ...(SANS_COMPTE ? [['bibliotheque', 'Ma bibliothèque', () => null, 'bibliotheque'] as const] : [])];
 
-const Onglets = ({ ici }: { ici: string }) => <div className="onglets" role="group" aria-label="Parties de Religion">{PARTIES.map(([k, n, , i]) => <a key={k} href={`#/religion/${k}`} aria-current={k === ici ? 'page' : undefined}><Icone nom={i} taille={18} />{n}</a>)}</div>;
+const Onglets = ({ ici }: { ici: string }) => <div className="onglets parties-r" role="group" aria-label="Parties de Religion">{PARTIES.map(([k, n, , i]) => <a key={k} href={`#/religion/${k}`} aria-current={k === ici ? 'page' : undefined}><Icone nom={i} taille={18} />{n}</a>)}</div>;
 
 export function Religion({ partie }: { partie: string | undefined }) {
   const [ici, , Ecran] = PARTIES.find(([k]) => k === partie) ?? PARTIES[0]!;

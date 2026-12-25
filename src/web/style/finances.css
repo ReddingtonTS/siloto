@@ -124,3 +124,10 @@ nav.barre.barre-f { grid-template-columns: repeat(7, minmax(38px, auto)); width:
 @media (min-width: 720px) { .page-finances .defile { flex-wrap: wrap; overflow: visible; } }
 @media (min-width: 960px) { .grille-f { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } .grille-f > .carte { grid-template-rows: auto 1fr; } }
 @media (min-width: 1600px) { .page-finances { max-width: 1440px; } .budgets-mois ul:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } .budgets-mois ul:has(> :nth-child(5)) > :nth-child(3) { border-top: 0; } }
+
+/* Téléphone : le titre et le mois partagent une ligne, le solde et l'ajout aussi. Les budgets arrivent plus tôt. */
+@media (max-width: 619px) {
+  .bas-f { gap: 8px 10px; } .pieces-f, .page-finances:not(.sous-f) .nom-f p { display: none; } .nom-f { display: contents; } .bas-f h1 { flex: 0 1 auto; font-size: clamp(27px, 7.4vw, 31px); } .bas-f p { order: 3; flex: 1 1 100%; font-size: 14.5px; }
+  .outils-f { flex: 1 1 190px; gap: 8px; } .outils-f .rond { width: 46px; height: 46px; } .mois-f select { min-height: 46px; padding: 0 30px 0 12px; font-size: 15px; } .mois-f svg:first-child { display: none; } .mois-f svg:last-child { right: 8px; }
+  .page-finances:has(> .tuiles-f) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .page-finances:has(> .tuiles-f) > * { grid-column: 1 / -1; } .page-finances > .tuiles-f { display: contents; } .page-finances > .tuiles-f > :last-child, .page-finances > .ajout-haut { grid-column: auto; } .page-finances > .ajout-haut { padding: 0 10px; border-radius: var(--r-3); line-height: 1.25; }
+}

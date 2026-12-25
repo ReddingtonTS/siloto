@@ -49,3 +49,30 @@ test('sur téléphone, le programme du jour et les six espaces se voient sans d�
   expect(problemes).toEqual([]);
   await contexte.close();
 });
+
+test('sur téléphone, le haut des pages laisse vite la place au contenu', async ({ browser }) => {
+  const { contexte, page, problemes } = await commencer(browser, 400, 793);
+  await expect(page.getByRole('main')).toBeVisible();
+  // Ce que l'on vient lire commence dans les deux premiers cinquièmes de l'écran.
+  for (const [adresse, contenu, limite] of [['finances', '.budgets-mois', 360], ['religion', '.entete + *', 310], ['sport', '.cartes-s', 240], ['famille', '.panneau', 160]] as const) {
+    await page.goto(`./#/${adresse}`);
+    expect((await page.locator(contenu).first().boundingBox())!.y, adresse).toBeLessThan(limite);
+  }
+  // Rien n'a disparu : chaque commande garde son nom et sa place pour le doigt.
+  for (const [adresse, role, noms] of [
+    ['finances', 'link', ['Revenus du mois', 'Dépenses du mois', 'Voir les bilans']], ['finances', 'button', ['Ajouter une opération']], ['famille', 'button', ['Prévoir un moment']],
+    ['sport', 'link', ['Mes activités', 'Mes vélos', 'Mon poids', 'Mes statistiques']], ['religion', 'link', ['Lecture', 'Mémorisation', 'Jeûnes', 'Mes cours', 'Révisions', 'Ma bibliothèque']],
+  ] as const) for (const width of [320, 400]) {
+    await page.setViewportSize({ width, height: 793 });
+    await page.goto(`./#/${adresse}`);
+    for (const name of noms) {
+      const c = page.getByRole('main').getByRole(role, { name, exact: true }).first();
+      await expect(c).toBeVisible();
+      const b = (await c.boundingBox())!;
+      expect(Math.min(b.width, b.height), `${name} ${width}`).toBeGreaterThanOrEqual(44);
+      expect(await c.evaluate((e) => [e, ...e.querySelectorAll('span:not(.possessif-s, .mot-fa)')].every((x) => x.scrollWidth <= x.clientWidth + 1 || getComputedStyle(x).display === 'inline')), `${name} coupé ${width}`).toBe(true);
+    }
+  }
+  expect(problemes).toEqual([]);
+  await contexte.close();
+});
