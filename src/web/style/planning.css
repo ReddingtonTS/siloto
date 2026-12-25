@@ -1,11 +1,14 @@
-/* Planning, d'après la maquette du 24 décembre 2026. Le fond, l'en-tête, les panneaux et les boîtes sont ceux de sport.css (classe page-sport). */
+/* Planning, d'après la maquette du 24 décembre 2026. Vert forêt et or, distinct du sapin de l'accueil. L'en-tête, les panneaux et les boîtes sont ceux de sport.css (classe page-sport). */
+.cadre:has(> .page-planning) { background: radial-gradient(120% 620px at 60% 380px, #1c5136, transparent 75%), linear-gradient(var(--scene), #0a2718 900px); }
+.page-planning {
+  --or: #f3bb45; --sauge: #c3cfb0; --discret: #c3cfb0; --liseret: rgb(222 200 130 / .3); --scene: #123a26; --scene-2: #1d5237; --scene-bas: #0a2718; --boite: #12331f; --actif: linear-gradient(100deg, #3a7443, #20532f);
+  --carte: #173f28; --creux: #133521; --relief: #215234; --fond-2: #133521; --trait: #3a5f40; --trait-fort: #718f66; --action-2: #ffd27a; --sur-action: #17261c; --m-doux: #2a5a38;
+}
 .page-planning [data-c] { --c: #cfdcae; } .page-planning [data-c='religion'] { --c: #f3bb45; } .page-planning [data-c='sport'] { --c: #8be59a; } .page-planning [data-c='famille'] { --c: #f0a8bd; } .page-planning [data-c='finances'] { --c: #b9a8f5; }
 .page-planning .titre-s p { font-size: 15px; } .page-planning .titre-s > div { flex: 1 1 120px; } .page-planning .panneau h2 { overflow-wrap: normal; }
 .haut-p, .bas-p { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 .haut-p > .panneau { grid-template-rows: auto 1fr; }
 
-/* Fenêtres et message « Annuler » : fixés à l'écran, au-dessus de la barre du bas, quel que soit le défilement. */
-.page-sport.page-planning > dialog, .page-sport.page-planning > .message { position: fixed; }
 
 /* Le mois */
 .pas-p { display: flex; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--liseret); } .pas-p button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 99px; color: var(--or); }

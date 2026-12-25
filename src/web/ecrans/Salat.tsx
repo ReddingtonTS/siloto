@@ -216,7 +216,7 @@ function Reglage({ actuel, fermer }: { actuel: ReglagePriere | undefined; fermer
           <div className="deux">{PRIERES.map((n) => <label key={n}>{NOMS[n]}<input name={`ajuster-${n}`} type="number" step={1} min={-60} max={60} required defaultValue={actuel?.ajustements[n] ?? 0} /></label>)}</div>
         </div></details>
         {message && <p role="status" className="alerte">{message}</p>}
-        <button className="bouton principal">Enregistrer</button>
+        <div className="actions"><button className="bouton principal">Enregistrer</button></div>
       </form>
     </Boite>
   );

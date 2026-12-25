@@ -5,6 +5,23 @@ import { Icone } from './icones.tsx';
 export function Boite({ titre, fermer, children }: { titre: string; fermer: () => void; children: ReactNode }) {
   const boite = useRef<HTMLDialogElement>(null);
   useEffect(() => { boite.current?.showModal(); }, []);
+  // Le clavier du téléphone recouvre la page sans la rétrécir : la fenêtre suit la place qui reste, et le champ en cours s'y montre.
+  useEffect(() => {
+    const vue = window.visualViewport;
+    if (!vue) return;
+    const suivre = () => {
+      const d = boite.current, reste = innerHeight - vue.height - vue.offsetTop, clavier = vue.scale < 1.05 && innerHeight - vue.height > 100;
+      if (!d) return;
+      const avant = d.style.getPropertyValue('--clavier'), bas = clavier ? `${Math.max(0, Math.round(reste))}px` : '';
+      d.style.setProperty('--clavier', bas);
+      d.style.setProperty('--haut', clavier ? `${Math.round(vue.offsetTop)}px` : '');
+      if (bas && bas !== avant && d.contains(document.activeElement)) document.activeElement!.scrollIntoView({ block: 'nearest' });
+    };
+    suivre();
+    vue.addEventListener('resize', suivre);
+    vue.addEventListener('scroll', suivre);
+    return () => { vue.removeEventListener('resize', suivre); vue.removeEventListener('scroll', suivre); };
+  }, []);
   return (
     <dialog ref={boite} onClose={fermer} aria-label={titre}>
       <div className="ligne tete-boite"><h2>{titre}</h2><button type="button" className="rond nu" aria-label="Fermer" onClick={fermer}><Icone nom="fermer" /></button></div>

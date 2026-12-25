@@ -23,16 +23,16 @@
   --serie-1: #c8542a; --serie-2: #1f86a8; --serie-3: #b8860b;
 }
 
-/* Chaque espace a sa teinte : --m pour ce qui se lit, --m-doux pour les fonds, --m-fond pour les grands aplats. */
+/* Chaque espace a sa teinte : --m pour ce qui se lit, --m-doux pour les fonds, --m-fond pour les grands aplats, --bandeau pour la tête et le haut de la page (sapin commun quand il manque). */
 :root, [data-m='siloto'] { --m: #1d4a3e; --m-doux: #d7e5dc; --m-fond: #1a4337; --m-fond-2: #2f6a56; --m-eclat: #f0c36c; }
-[data-m='salat'] { --m: #2b4a7f; --m-doux: #dbe4f3; --m-fond: #172c4c; --m-fond-2: #37598c; --m-eclat: #f2c879; }
-[data-m='religion'] { --m: #11635a; --m-doux: #d0e8e2; --m-fond: #0b3f3b; --m-fond-2: #17635a; --m-eclat: #e6c57d; }
-[data-m='finances'] { --m: #46651c; --m-doux: #e3ecce; --m-fond: #24391b; --m-fond-2: #486929; --m-eclat: #d5e58c; }
-[data-m='sport'] { --m: #ac430f; --m-doux: #fbe0cf; --m-fond: #75300f; --m-fond-2: #bb531f; --m-eclat: #ffc79a; }
-[data-m='famille'] { --m: #8a3f6b; --m-doux: #f0dce7; --m-fond: #53274a; --m-fond-2: #884470; --m-eclat: #f6c6dc; }
-[data-m='projets'] { --m: #14607a; --m-doux: #d3e7ee; --m-fond: #113e52; --m-fond-2: #226e88; --m-eclat: #a5dcec; }
-[data-m='calendrier'] { --m: #83482d; --m-doux: #f0e1d5; --m-fond: #4f2d1f; --m-fond-2: #885137; --m-eclat: #f4c9a8; }
-[data-m='bilans'] { --m: #3e4c93; --m-doux: #e0e4f5; --m-fond: #252d5c; --m-fond-2: #495798; --m-eclat: #c3ccff; }
+[data-m='salat'] { --m: #1f5c3f; --m-doux: #dce8d3; --m-fond: #123c2b; --m-fond-2: #2f6b4c; --m-eclat: #f0c36c; }
+[data-m='religion'] { --m: #0f5f68; --m-doux: #cbe7e8; --m-fond: #0a4149; --m-fond-2: #0f6b57; --m-eclat: #e6c57d; --bandeau: #0a3f48; }
+[data-m='finances'] { --m: #0f6b45; --m-doux: #d8ecdc; --m-fond: #0a3f2f; --m-fond-2: #17694c; --m-eclat: #f2cf7e; }
+[data-m='sport'] { --m: #2a731b; --m-doux: #ddf3c8; --m-fond: #0a4a2c; --m-fond-2: #178050; --m-eclat: #c8f07a; --bandeau: #06482c; }
+[data-m='famille'] { --m: #8a3f6b; --m-doux: #f0dce7; --m-fond: #53274a; --m-fond-2: #884470; --m-eclat: #f6c6dc; --bandeau: #4a2638; }
+[data-m='projets'] { --m: #a23f3d; --m-doux: #fadfd6; --m-fond: #5c2b35; --m-fond-2: #96505a; --m-eclat: #ffc3b5; --bandeau: #4d2a33; }
+[data-m='calendrier'] { --m: #3c5a1f; --m-doux: #e8ebcd; --m-fond: #1f3d22; --m-fond-2: #45693a; --m-eclat: #f0c36c; }
+[data-m='bilans'] { --m: #3e4c93; --m-doux: #e0e4f5; --m-fond: #252d5c; --m-fond-2: #495798; --m-eclat: #c3ccff; --bandeau: #272e5e; }
 
 /* Thème sombre : une nuit verte à plusieurs profondeurs, éclairée au blé. */
 :root[data-theme='sombre'] { color-scheme: dark;
@@ -45,14 +45,14 @@
   --serie-1: #e0703f; --serie-2: #2b95bf; --serie-3: #b08a1c;
 }
 :root[data-theme='sombre'] [data-m='siloto'], :root[data-theme='sombre'] { --m: #8fcdb3; --m-doux: #20382f; --m-fond: #173a30; --m-fond-2: #2a5c4b; }
-:root[data-theme='sombre'] [data-m='salat'] { --m: #9dbcf0; --m-doux: #212f47; --m-fond: #14233c; --m-fond-2: #2b4872; }
-:root[data-theme='sombre'] [data-m='religion'] { --m: #79cdb8; --m-doux: #17382f; --m-fond: #0a332f; --m-fond-2: #155349; }
-:root[data-theme='sombre'] [data-m='finances'] { --m: #b9d480; --m-doux: #2a371d; --m-fond: #1f3118; --m-fond-2: #3c5923; }
-:root[data-theme='sombre'] [data-m='sport'] { --m: #ffa473; --m-doux: #43281a; --m-fond: #5c270e; --m-fond-2: #96441b; }
-:root[data-theme='sombre'] [data-m='famille'] { --m: #e3a3c6; --m-doux: #3c2435; --m-fond: #42203b; --m-fond-2: #6f385c; }
-:root[data-theme='sombre'] [data-m='projets'] { --m: #83c6dd; --m-doux: #19343f; --m-fond: #0f3344; --m-fond-2: #1c5a70; }
-:root[data-theme='sombre'] [data-m='calendrier'] { --m: #e0ae8d; --m-doux: #3a2a21; --m-fond: #40261b; --m-fond-2: #6e422d; }
-:root[data-theme='sombre'] [data-m='bilans'] { --m: #b1bcf5; --m-doux: #282e4b; --m-fond: #1f264d; --m-fond-2: #3d4981; }
+:root[data-theme='sombre'] [data-m='salat'] { --m: #e6c27a; --m-doux: #2e3524; --m-fond: #123626; --m-fond-2: #255741; }
+:root[data-theme='sombre'] [data-m='religion'] { --m: #72cbd0; --m-doux: #14393d; --m-fond: #08343b; --m-fond-2: #0e5547; --bandeau: #07313a; }
+:root[data-theme='sombre'] [data-m='finances'] { --m: #8fd8a8; --m-doux: #1b3d2c; --m-fond: #0b3324; --m-fond-2: #1d5c42; }
+:root[data-theme='sombre'] [data-m='sport'] { --m: #b2e36f; --m-doux: #263f1b; --m-fond: #0a3a22; --m-fond-2: #16683f; --bandeau: #053a23; }
+:root[data-theme='sombre'] [data-m='famille'] { --m: #e3a3c6; --m-doux: #3c2435; --m-fond: #42203b; --m-fond-2: #6f385c; --bandeau: #3a1e2d; }
+:root[data-theme='sombre'] [data-m='projets'] { --m: #f5a99f; --m-doux: #42262a; --m-fond: #45212a; --m-fond-2: #743d47; --bandeau: #3d2129; }
+:root[data-theme='sombre'] [data-m='calendrier'] { --m: #c3d08a; --m-doux: #2d3521; --m-fond: #1d331d; --m-fond-2: #3a5733; }
+:root[data-theme='sombre'] [data-m='bilans'] { --m: #b1bcf5; --m-doux: #282e4b; --m-fond: #1f264d; --m-fond-2: #3d4981; --bandeau: #1f254e; }
 
 /* Le même, quand l'appareil est en sombre et qu'aucun choix n'est enregistré. */
 @media (prefers-color-scheme: dark) {
@@ -66,14 +66,14 @@
     --serie-1: #e0703f; --serie-2: #2b95bf; --serie-3: #b08a1c;
   }
   :root:not([data-theme]) [data-m='siloto'], :root:not([data-theme]) { --m: #8fcdb3; --m-doux: #20382f; --m-fond: #173a30; --m-fond-2: #2a5c4b; }
-  :root:not([data-theme]) [data-m='salat'] { --m: #9dbcf0; --m-doux: #212f47; --m-fond: #14233c; --m-fond-2: #2b4872; }
-  :root:not([data-theme]) [data-m='religion'] { --m: #79cdb8; --m-doux: #17382f; --m-fond: #0a332f; --m-fond-2: #155349; }
-  :root:not([data-theme]) [data-m='finances'] { --m: #b9d480; --m-doux: #2a371d; --m-fond: #1f3118; --m-fond-2: #3c5923; }
-  :root:not([data-theme]) [data-m='sport'] { --m: #ffa473; --m-doux: #43281a; --m-fond: #5c270e; --m-fond-2: #96441b; }
-  :root:not([data-theme]) [data-m='famille'] { --m: #e3a3c6; --m-doux: #3c2435; --m-fond: #42203b; --m-fond-2: #6f385c; }
-  :root:not([data-theme]) [data-m='projets'] { --m: #83c6dd; --m-doux: #19343f; --m-fond: #0f3344; --m-fond-2: #1c5a70; }
-  :root:not([data-theme]) [data-m='calendrier'] { --m: #e0ae8d; --m-doux: #3a2a21; --m-fond: #40261b; --m-fond-2: #6e422d; }
-  :root:not([data-theme]) [data-m='bilans'] { --m: #b1bcf5; --m-doux: #282e4b; --m-fond: #1f264d; --m-fond-2: #3d4981; }
+  :root:not([data-theme]) [data-m='salat'] { --m: #e6c27a; --m-doux: #2e3524; --m-fond: #123626; --m-fond-2: #255741; }
+  :root:not([data-theme]) [data-m='religion'] { --m: #72cbd0; --m-doux: #14393d; --m-fond: #08343b; --m-fond-2: #0e5547; --bandeau: #07313a; }
+  :root:not([data-theme]) [data-m='finances'] { --m: #8fd8a8; --m-doux: #1b3d2c; --m-fond: #0b3324; --m-fond-2: #1d5c42; }
+  :root:not([data-theme]) [data-m='sport'] { --m: #b2e36f; --m-doux: #263f1b; --m-fond: #0a3a22; --m-fond-2: #16683f; --bandeau: #053a23; }
+  :root:not([data-theme]) [data-m='famille'] { --m: #e3a3c6; --m-doux: #3c2435; --m-fond: #42203b; --m-fond-2: #6f385c; --bandeau: #3a1e2d; }
+  :root:not([data-theme]) [data-m='projets'] { --m: #f5a99f; --m-doux: #42262a; --m-fond: #45212a; --m-fond-2: #743d47; --bandeau: #3d2129; }
+  :root:not([data-theme]) [data-m='calendrier'] { --m: #c3d08a; --m-doux: #2d3521; --m-fond: #1d331d; --m-fond-2: #3a5733; }
+  :root:not([data-theme]) [data-m='bilans'] { --m: #b1bcf5; --m-doux: #282e4b; --m-fond: #1f264d; --m-fond-2: #3d4981; --bandeau: #1f254e; }
 
 }
 

@@ -75,7 +75,7 @@ export function Sport({ adresse }: { adresse: string }) {
   const page = partie === 'ajouter' ? '' : partie, supprimerActivite = (a: F<Activite>) => ouvrir({ quoi: 'effacer', fiche: a });
   useBarreDuBas();
   return (
-    <main className="page page-sport fenetres-fixes">
+    <main className="page page-sport">
       {page === 'activites' ? <header className="entete-h"><a href="#/sport" aria-label="Revenir à Sport"><Icone nom="avant" taille={26} /></a><h1>Historique des activités</h1></header> : <><header className="entete-s">
         <Paysage moment={momentDe(maintenant, reglage)} />
         <div className="nom-s"><span className="rond-s"><Icone nom="sport" taille={30} /></span><h1>Sport</h1>{page === '' && <span className="vue-s">Vue d’ensemble</span>}</div>

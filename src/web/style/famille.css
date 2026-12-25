@@ -1,10 +1,9 @@
 /* Famille, d'après la maquette du 24 décembre 2026 : vieux rose sur prune sombre, dans les deux thèmes. L'ossature vient de sport.css (classe page-sport), les couleurs sont redéfinies ici. */
-.cadre:has(> .page-famille) { --prune: #1a1116; background: linear-gradient(var(--scene), #33202b 210px, var(--prune) 640px, #130d10); }
+.cadre:has(> .page-famille) { --prune: #1a1116; background: linear-gradient(var(--bandeau), #33202b 210px, var(--prune) 640px, #130d10); }
 .page-famille {
-  --or: #f4b3c4; --dore: #f3bb45; --sauge: #cdb4be; --discret: #cdb4be; --liseret: rgb(244 179 196 / .3); --scene: #2a1a23; --scene-2: #5d3345; --scene-bas: #160e12; --carte: #3a2430; --creux: #311e29; --relief: #452b39; --fond-2: #311e29; --trait: #553645; --trait-fort: #9a6f80;
+  --boite: #2a1a23; --actif: var(--m-doux); --or: #f4b3c4; --dore: #f3bb45; --sauge: #cdb4be; --discret: #cdb4be; --liseret: rgb(244 179 196 / .3); --scene: #2a1a23; --scene-2: #5d3345; --scene-bas: #160e12; --carte: #3a2430; --creux: #311e29; --relief: #452b39; --fond-2: #311e29; --trait: #553645; --trait-fort: #9a6f80;
   --action: #f4b6c6; --action-2: #fbd0db; --sur-action: #3a1626; --m: #f4b3c4; --m-doux: #52303f; --m-eclat: #f4b3c4; --vert-s: #a5d6a0; gap: 18px;
 }
-.page-sport.page-famille > dialog, .page-sport.page-famille > .message { position: fixed; } .page-famille dialog { background: #2a1a23; } .page-famille .tete-boite { background: linear-gradient(#2a1a23 78%, transparent); }
 .page-famille.page-sport::after { background: linear-gradient(transparent, #150e12 24px); }
 .page-famille .panneau { background: linear-gradient(180deg, color-mix(in srgb, var(--scene-2) 62%, transparent), color-mix(in srgb, var(--scene) 78%, transparent) 130px); padding: 16px 18px; } .page-famille .panneau h2 { font-size: 22px; }
 

@@ -48,12 +48,21 @@ input[type=checkbox]:focus-visible { outline: 3px solid var(--m); outline-offset
 .choix { display: flex; flex-wrap: wrap; gap: 6px; } .choix button { min-height: 44px; padding: 0 14px; border-radius: 13px; background: var(--creux); font-weight: 600; font-size: 15px; box-shadow: inset 0 0 0 1px var(--trait); transition: background .15s, color .15s, transform .15s var(--elan); } .choix button:active { transform: scale(.96); }
 .choix [aria-pressed='true'] { background: var(--m); color: var(--carte); box-shadow: none; }
 
-/* Fenêtres : feuille du bas sur téléphone, carte au centre ailleurs */
-dialog { width: 100%; max-width: 100%; max-height: calc(100dvh - 36px); margin: auto 0 0; border: 0; border-radius: var(--r-4) var(--r-4) 0 0; padding: 0 20px calc(22px + env(safe-area-inset-bottom)); background: var(--carte); color: var(--encre); box-shadow: var(--ombre-2); overflow-y: auto; overscroll-behavior: contain; }
+/* Fenêtres : feuille du bas sur téléphone, carte au centre ailleurs. Le contenu défile, le titre reste en haut et les commandes en bas.
+   --clavier et --haut sont mesurés par `Boite` : la fenêtre tient dans la place que laisse le clavier. */
+dialog { --fond-boite: var(--carte); --cote: 20px; --clavier: 0px; --haut: 0px; width: 100%; max-width: 100%; inset-block: var(--haut) var(--clavier); max-height: calc(100dvh - max(36px, env(safe-area-inset-top) + 12px) - var(--clavier) - var(--haut)); margin: auto 0 0; border: 0; border-radius: var(--r-4) var(--r-4) 0 0; padding: 0 var(--cote); scroll-padding: 84px 0 calc(112px + env(safe-area-inset-bottom)); background: var(--fond-boite); color: var(--encre); box-shadow: var(--ombre-2); overflow-y: auto; overscroll-behavior: contain; }
 dialog::backdrop { background: var(--voile); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); } dialog form { display: grid; gap: 16px; }
-.tete-boite { position: sticky; top: 0; z-index: 2; background: linear-gradient(var(--carte) 78%, transparent); margin: 0 -20px 6px; padding: 24px 20px 14px; } .tete-boite::before { content: ''; position: absolute; top: 9px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--trait-fort); }
-.tete-boite h2 { font-size: 23px; } dialog form > .actions:last-child { margin-top: 4px; } dialog form > .actions:last-child .principal { flex: 1 1 180px; }
-@media (min-width: 640px) { dialog { width: min(560px, 100% - 40px); margin: auto; border-radius: var(--r-4); padding-bottom: 24px; padding-inline: 26px; } .tete-boite { margin-inline: -26px; padding-inline: 26px; } .tete-boite::before { display: none; } }
+.tete-boite { position: sticky; top: 0; z-index: 3; background: linear-gradient(var(--fond-boite) 78%, transparent); margin: 0 calc(-1 * var(--cote)) 6px; padding: 24px var(--cote) 14px; } .tete-boite::before { content: ''; position: absolute; top: 9px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--trait-fort); }
+.tete-boite h2 { font-size: 23px; }
+dialog :is(form, .tete-boite ~ *) > .actions:last-child, dialog > .actions:last-child { position: sticky; z-index: 2; bottom: 0; margin: 0 calc(-1 * var(--cote)); padding: 12px var(--cote) calc(14px + env(safe-area-inset-bottom)); background: var(--fond-boite); box-shadow: 0 -1px var(--trait); }
+dialog :is(form, .tete-boite ~ *) > .actions:last-child .bouton, dialog > .actions:last-child .bouton { flex: 1 1 auto; } dialog form > .actions:last-child .principal { flex: 1 1 180px; }
+/* Sans commandes au bout, un espace termine le contenu. Deux petits formulaires à la suite gardent leurs commandes en place. */
+dialog:not(:has(> .actions:last-child, > :last-child > .actions:last-child, > :last-child > form:last-child > .actions:last-child))::after { content: ''; display: block; height: calc(22px + env(safe-area-inset-bottom)); }
+dialog .index-coran form > .actions:last-child { position: static; margin: 0; padding: 0; background: none; box-shadow: none; } dialog .index-coran form > .actions:last-child .bouton { flex: none; }
+@media (min-width: 640px) { dialog { --cote: 26px; width: min(560px, 100% - 40px); margin: auto; border-radius: var(--r-4); } .tete-boite::before { display: none; } }
+/* Côte à côte, même sur un téléphone étroit : les commandes prennent peu de hauteur. */
+@media (max-width: 480px) { dialog :is(form, .tete-boite ~ *) > .actions:last-child:not(:has(> :nth-child(3))) { flex-wrap: nowrap; } dialog :is(form, .tete-boite ~ *) > .actions:last-child .bouton { min-width: 0; padding: 4px 10px; line-height: 1.2; } }
+@media (max-height: 480px) { dialog { max-height: calc(100dvh - max(16px, env(safe-area-inset-top) + 8px) - var(--clavier) - var(--haut)); scroll-padding-top: 62px; } .tete-boite { padding-block: 8px; } dialog :is(form, .tete-boite ~ *) > .actions:last-child { padding-block: 8px calc(8px + env(safe-area-inset-bottom)); } }
 
 /* Message bref */
 .message { position: fixed; z-index: 5; left: 14px; right: 14px; bottom: calc(108px + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 460px; background: #14231e; color: #f2f7f1; border-radius: var(--r-3); padding: 8px 8px 8px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; box-shadow: var(--ombre-2), inset 0 0 0 1px rgb(255 255 255 / .1); font-weight: 520; }

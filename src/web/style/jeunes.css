@@ -1,5 +1,5 @@
 /* Jeûnes, d'après la maquette validée le 23 décembre 2026 : vert profond autour, cartes crème, or discret. En sombre, les cartes passent au vert. */
-.cadre:has(> .page-jeunes) { overflow-x: clip; background: linear-gradient(var(--scene), var(--scene-bas) 900px); }
+.cadre:has(> .page-jeunes) { overflow-x: clip; background: linear-gradient(var(--bandeau), #06302f 900px); }
 .page-jeunes {
   --encre: #15211c; --discret: #55625a; --carte: #fdf6ea; --creux: #fffaf2; --relief: #fffdf9; --trait: #e8dcc6; --trait-fort: #b3a68c; --bande: #f4e7cd;
   --m: #14593c; --m-doux: #d3edcd; --action: #0c4a35; --action-2: #14634a; --or-j: #a8740f; --jeune: #bfe5bb; --jeune-e: #0d4a2e;

@@ -1,13 +1,13 @@
 /* Bilans : indigo de nuit et or discret, dans les deux thèmes. L'ossature vient de sport.css (page-sport), l'en-tête de famille.css (entete-fa). */
-.cadre:has(> .page-bilans) { overflow-x: clip; background: linear-gradient(var(--scene), #20264a 210px, #141830 640px, #0f1224); }
+.cadre:has(> .page-bilans) { overflow-x: clip; background: linear-gradient(var(--bandeau), #20264a 210px, #141830 640px, #0f1224); }
 .page-bilans {
-  --or: #bcc6fa; --dore: #f3bb45; --sauge: #bcc1da; --discret: #bcc1da; --liseret: rgb(188 198 250 / .26); --scene: #1b2040; --scene-2: #3b4586; --scene-bas: #0f1224; --carte: #272e58; --creux: #20274c; --relief: #323a6c; --fond-2: #20274c; --trait: #3c4476; --trait-fort: #7f88b8;
+  --boite: #20264a; --actif: var(--m-doux); --or: #bcc6fa; --dore: #f3bb45; --sauge: #bcc1da; --discret: #bcc1da; --liseret: rgb(188 198 250 / .26); --scene: #1b2040; --scene-2: #3b4586; --scene-bas: #0f1224; --carte: #272e58; --creux: #20274c; --relief: #323a6c; --fond-2: #20274c; --trait: #3c4476; --trait-fort: #7f88b8;
   --action: #c4cdfb; --action-2: #d9dffd; --sur-action: #1a1f42; --m: #bcc6fa; --m-doux: #323a6c; --m-eclat: #bcc6fa; gap: 18px;
 }
 .page-bilans.page-sport::after { background: linear-gradient(transparent, #0f1224 24px); } .page-bilans .entete-fa .rond-s { background: #3b4586; }
 .page-bilans .panneau { background: linear-gradient(180deg, color-mix(in srgb, var(--scene-2) 52%, transparent), color-mix(in srgb, var(--scene) 80%, transparent) 130px); padding: 16px 18px; } .page-bilans .panneau h2 { font-size: 21px; }
 /* La couleur de chaque espace, éclaircie pour ce fond, ne sert qu'à son icône et à son graphique. */
-.page-bilans [data-m='religion'] { --m: #79cdb8; } .page-bilans [data-m='sport'] { --m: #ffa473; } .page-bilans [data-m='finances'] { --m: #b9d480; } .page-bilans [data-m='famille'] { --m: #f0adc4; }
+.page-bilans [data-m='religion'] { --m: #7fd3d8; } .page-bilans [data-m='sport'] { --m: #b8ea78; } .page-bilans [data-m='finances'] { --m: #8fd8a8; } .page-bilans [data-m='famille'] { --m: #f0adc4; } .page-bilans [data-m='projets'] { --m: #ffb3a7; }
 
 .choix-b { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 18px; background: rgb(10 13 32 / .42); } .choix-b button { min-height: 46px; border-radius: 14px; font-weight: 600; font-size: 15px; color: var(--creme); } .choix-b [aria-pressed='true'] { background: var(--action); color: var(--sur-action); }
 .nom-b { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 8px; } .page-bilans .nom-b h2 { text-align: center; font-size: clamp(21px, 4.6vw, 30px); line-height: 1.2; text-wrap: balance; } .nom-b .rond:disabled { opacity: .32; } .periode-b > p { text-align: center; }

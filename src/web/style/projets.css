@@ -1,10 +1,9 @@
 /* Projets, d'après la maquette du 25 décembre 2026 : brun rosé, corail et champagne, dans les deux thèmes. L'ossature vient de sport.css (page-sport), l'en-tête de famille.css (entete-fa). */
-.cadre:has(> .page-projets) { overflow-x: clip; background: linear-gradient(var(--scene), #2a1a20 200px, #1a1115 620px, #120d10); }
+.cadre:has(> .page-projets) { overflow-x: clip; background: linear-gradient(var(--bandeau), #2a1a20 200px, #1a1115 620px, #120d10); }
 .page-projets {
-  --or: #ffb3a7; --dore: #f7ca78; --sauge: #d9bfc3; --discret: #d9bfc3; --liseret: rgb(240 160 158 / .34); --scene: #281820; --scene-2: #5e3340; --scene-bas: #150e11; --carte: #3a222b; --creux: #2f1c24; --relief: #472a35; --fond-2: #2f1c24; --trait: #573642; --trait-fort: #a87480;
+  --boite: #2b1a21; --actif: var(--m-doux); --or: #ffb3a7; --dore: #f7ca78; --sauge: #d9bfc3; --discret: #d9bfc3; --liseret: rgb(240 160 158 / .34); --scene: #281820; --scene-2: #5e3340; --scene-bas: #150e11; --carte: #3a222b; --creux: #2f1c24; --relief: #472a35; --fond-2: #2f1c24; --trait: #573642; --trait-fort: #a87480;
   --action: #f79a92; --action-2: #ffb5ad; --sur-action: #35121a; --m: #f79a92; --m-doux: #5a303b; --m-eclat: #f79a92; --fait: #5cb65a; gap: 18px;
 }
-.page-sport.page-projets > dialog, .page-sport.page-projets > .message { position: fixed; } .page-projets dialog { background: #2b1a21; } .page-projets .tete-boite { background: linear-gradient(#2b1a21 78%, transparent); }
 .page-projets.page-sport::after { background: linear-gradient(transparent, #140e11 24px); }
 .page-projets .panneau { background: linear-gradient(180deg, color-mix(in srgb, var(--scene-2) 56%, transparent), color-mix(in srgb, var(--scene) 80%, transparent) 130px); padding: 16px 18px; } .page-projets .panneau h2 { font-size: 22px; }
 .page-projets .entete-fa .rond-s { background: #6d3541; } .page-projets small { font-size: 13.5px; line-height: 1.4; color: var(--sauge); font-weight: 450; }

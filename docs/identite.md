@@ -30,6 +30,8 @@ Le nom Siloto et son dôme restent dans la barre latérale ; en haut de l'accuei
 - Le paysage suit le moment de la journée. Il est calé sous les dates : le soleil n'est jamais sous un texte ni sous une carte.
 - La cloche n'a de point que s'il y a vraiment quelque chose à lire.
 - Téléphone et tablette : barre du bas (`BARRE`) et menu général depuis l'en-tête. Grand écran : le menu général reste ouvert à gauche et remplace la barre.
+- Ordre du menu : Accueil, Salat ; Pilotage (Bilans, Projets) ; Vie personnelle (Famille, Sport) ; Ressources (Religion, Finances) ; Organisation (Planning) ; Réglages. La recherche n'est pas une rubrique : elle s'ouvre par la loupe, dans l'en-tête et en haut du menu. La corbeille est dans les Réglages.
+- L'en-tête prend la couleur de l'espace (`--bandeau`). La barre du bas et le menu restent sapin et or partout.
 
 ## Tablette, téléphone, ordinateur
 
@@ -60,17 +62,17 @@ D'après la maquette validée le 23 décembre 2026 (`jeunes.css`) : vert profond
 
 ## Une teinte par espace
 
-La couleur dit où l'on est. L'attribut `data-m` la pose sur une page, une carte ou une ligne, y compris hors de l'espace : une échéance de finances reste olive dans le calendrier.
+La couleur dit où l'on est. L'attribut `data-m` la pose sur une page, une carte ou une ligne, y compris hors de l'espace : une échéance de finances reste émeraude dans le calendrier.
 
 | Espace | `--m` en clair | `--m` en sombre | Présentation |
 | --- | --- | --- | --- |
-| Salat | `#2b4a7f` | `#9dbcf0` | Page en sapin et or, comme l'accueil ; la teinte bleue reste celle de Salat ailleurs |
-| Religion | `#11635a` | `#79cdb8` | Émeraude, étoiles à huit branches, calligraphie des noms, mosaïque des sourates |
-| Finances | `#46651c` | `#b9d480` | Tout sur ivoire, d'après la maquette du 24 décembre 2026 : revenus, dépenses et solde du mois, tous les budgets, répartition, épargne, prêts, puis le solde disponible. Échéances et opérations ont leurs propres pages. Dans la page, vert pour les revenus, rouge doux pour les dépenses, or pour l'épargne, bleu pétrole pour les prêts (jetons `--f-*`) |
-| Sport | `#ac430f` | `#ffa473` | Sapin et or dans les deux thèmes (`style/sport.css`) : total des vélos en vert, échéance d'entretien en or, sans barre |
+| Salat | `#1f5c3f` | `#e6c27a` | Vert profond et or, dans la page comme ailleurs |
+| Religion | `#0f5f68` | `#72cbd0` | Turquoise profond vers vert, or, étoiles à huit branches, calligraphie des noms, mosaïque des sourates |
+| Finances | `#0f6b45` | `#8fd8a8` | Tout sur ivoire, d'après la maquette du 24 décembre 2026 : revenus, dépenses et solde du mois, tous les budgets, répartition, épargne, prêts, puis le solde disponible. Échéances et opérations ont leurs propres pages. Dans la page, vert pour les revenus, rouge doux pour les dépenses, or pour l'épargne, bleu pétrole pour les prêts (jetons `--f-*`) |
+| Sport | `#2a731b` | `#b2e36f` | Vert vif et accents lumineux dans les deux thèmes (`style/sport.css`) : total des vélos en vert, échéance d'entretien en or, sans barre |
 | Famille | `#8a3f6b` | `#e3a3c6` | Vieux rose sur prune sombre dans les deux thèmes (`style/famille.css`), or discret, d'après la maquette du 24 décembre 2026 |
-| Projets | `#14607a` | `#83c6dd` | Brun rosé, corail et champagne dans les deux thèmes (`style/projets.css`) : une grande carte par projet, avec photo ou illustration, étapes et avancement, puis une page par projet pour la gestion |
-| Calendrier | `#83482d` | `#e0ae8d` | Le mois et le jour, côte à côte |
+| Projets | `#a23f3d` | `#f5a99f` | Brun rosé, corail et champagne dans les deux thèmes (`style/projets.css`) : une grande carte par projet, avec photo ou illustration, étapes et avancement, puis une page par projet pour la gestion |
+| Calendrier | `#3c5a1f` | `#c3d08a` | Vert forêt et or dans les deux thèmes (`style/planning.css`), le mois et le jour côte à côte |
 | Bilans | `#3e4c93` | `#b1bcf5` | Indigo de nuit et or discret dans les deux thèmes (`style/bilans.css`) : la période, un panneau par thème, puis les graphiques |
 
 - `--m` : textes, icônes et boutons actifs. `--m-doux` : fonds légers.
@@ -90,6 +92,11 @@ Les paires de texte ont un contraste d'au moins 4,5. À vérifier de nouveau si 
 - `Entete plein` pour un espace qui s'ouvre sur un chiffre ou un ciel ; `Entete` simple pour un espace où l'on range.
 - Le dessin d'un en-tête et le paysage sont décoratifs. Ils ne représentent jamais une donnée.
 - Une donnée absente n'a pas de barre, pas de zéro et pas de couleur : un simple trait ou « Non renseigné ».
+
+## Plis et fenêtres
+
+- `Pli` et `Groupe` (`src/web/pli.tsx`) rangent les parties secondaires d'une page longue. L'essentiel reste visible, l'en-tête replié dit déjà l'état, un pli n'en contient jamais un autre, et replier ne perd aucune saisie. `#/reglages/copie` ouvre directement un pli.
+- Dans une fenêtre (`Boite`), le contenu défile seul : le titre reste en haut, `.actions` en dernier reste en bas. La fenêtre se range au-dessus du clavier du téléphone. Une page ordinaire n'a pas de commandes fixes.
 
 ## Mouvement
 
