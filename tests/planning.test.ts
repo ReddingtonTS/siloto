@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { Toutes } from '../src/partage/agenda.ts';
+import { creneauxLibres, direDuree, direHoraire, dureeMinutes, erreurHoraire, type Toutes } from '../src/partage/agenda.ts';
 import { habitudesSemaine, montants, planning, quotidien, regrouper } from '../src/partage/planning.ts';
 
 const creeLe = '2026-12-01T08:00:00.000Z', J = '2026-12-24';
@@ -49,5 +49,32 @@ it('compte les habitudes de la semaine, un jour une seule fois', () => {
     habitude: [f('h', { nom: 'Lire', rythme: 'jour' }), f('s', { nom: 'Bilan', rythme: 'semaine' }), f('z', { nom: 'Pause', rythme: 'jour', pause: true })],
     pointage: [p('1', 'h', '2026-12-21'), p('2', 'h', '2026-12-21'), p('3', 'h', J), p('4', 'h', '2026-12-20'), p('5', 'h', '2026-12-22', false), p('6', 's', '2026-12-21')],
   };
-  expect(habitudesSemaine(t, J)).toEqual([{ id: 'h', nom: 'Lire', jour: J, fait: true, fois: 2, sur: 7 }, { id: 's', nom: 'Bilan', jour: '2026-12-21', fait: true, fois: 1, sur: 1 }]);
+  expect(habitudesSemaine(t, J)).toEqual([{ id: 'h', nom: 'Lire', jour: J, fait: true, fois: 2, sur: 7, duJour: true }, { id: 's', nom: 'Bilan', jour: '2026-12-21', fait: true, fois: 1, sur: 1, duJour: false }]);
+  // Le même suivi, avec un objectif choisi : les jours déjà cochés comptent tels quels.
+  const souple = { ...t, habitude: [f('h', { nom: 'Lire', rythme: 'jour', foisParSemaine: 3 })] };
+  expect(habitudesSemaine(souple, J)).toEqual([{ id: 'h', nom: 'Lire', jour: J, fait: true, fois: 2, sur: 3, duJour: true }]);
+});
+
+it('trouve les moments libres sans supposer une fin inconnue', () => {
+  const e = (titre: string, heure: string | null, heureFin?: string | null, plus: object = {}) => f(titre, { titre, jour: J, heure, heureFin, genre: 'personnel', repetition: 'jamais', ...plus });
+  const libres = (l: ReturnType<typeof e>[], ...x: string[]) => { const c = creneauxLibres({ evenement: l }, J, ...x); return c && [c.libres.map((y) => `${y.de}-${y.a}`), c.sansFin]; };
+  expect(libres([])).toBeNull();
+  expect(libres([e('Courses', null)])).toBeNull();
+  expect(libres([e('a', '10:00', '11:30'), e('b', '11:00', '12:00'), e('c', '12:20', '14:00')])).toEqual([['08:00-10:00', '14:00-22:00'], []]);
+  // Un ancien événement, sans fin : la suite reste inconnue jusqu'à la fin d'un événement suivant.
+  expect(libres([e('a', '10:00')])).toEqual([['08:00-10:00'], ['a']]);
+  expect(libres([e('a', '10:00'), e('b', '15:00', '16:00')])).toEqual([['08:00-10:00', '16:00-22:00'], ['a']]);
+  // Commencé la veille, fini ce matin.
+  expect(libres([e('Nuit', '21:00', '09:00', { jour: '2026-12-23' })])).toEqual([['09:00-22:00'], []]);
+  expect(libres([e('Soirée', '21:00', '00:30')])).toEqual([['08:00-21:00'], []]);
+  expect(libres([e('a', '10:00', '11:00')], '14:10')).toEqual([['14:10-22:00'], []]);
+  expect(libres([e('a', '10:00', '11:00', { pause: true, repetition: 'jour' })])).toBeNull();
+});
+
+it('dit la durée, et refuse une fin sans début', () => {
+  expect([['15:00', '16:30'], ['22:00', '00:15'], ['09:00', '09:45'], ['09:00', '11:00']].map(([heure, heureFin]) => direDuree(dureeMinutes({ heure, heureFin })!))).toEqual(['1 h 30', '2 h 15', '45 min', '2 h']);
+  expect([direHoraire({ heure: '15:00', heureFin: '16:30' }), direHoraire({ heure: '15:00' }), direHoraire({ heureFin: '16:30' })]).toEqual(['15 h 00 à 16 h 30', '15 h 00', '']);
+  expect([erreurHoraire({ heure: '15:00' }), erreurHoraire({ heure: '15:00', heureFin: '16:00' })]).toEqual([null, null]);
+  expect(erreurHoraire({ heureFin: '16:00' })).toMatch('heure de début');
+  expect(erreurHoraire({ heure: '16:00', heureFin: '16:00' })).toMatch('identique');
 });

@@ -24,6 +24,12 @@
 .jour-p { flex: none; width: 50px; min-height: 52px; display: grid; align-content: center; justify-items: center; border-radius: 14px; font-size: 12.5px; font-weight: 600; line-height: 1.2; color: var(--creme); background: linear-gradient(150deg, #5a4522, #3b331c); } .jour-p strong { font-size: 19px; line-height: 1.1; }
 .bas-p ul > li + li, .operations-p > li + li { border-top: 1px solid var(--trait); }
 
+/* Avec une heure de fin, la pastille passe sur deux lignes */
+.heure-p:has(small) { padding: 6px 12px; border-radius: 16px; text-align: center; line-height: 1.25; } .heure-p small { display: block; font-size: 13px; font-weight: 560; }
+.libres-p { display: grid; gap: 8px; align-content: start; } .libres-p h3 { font-size: 15.5px; } .libres-p > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; } .page-planning .libres-p .bouton { min-height: 52px; padding: 6px 8px; display: grid; gap: 1px; justify-items: center; align-content: center; border-radius: 14px; font-size: 14.5px; font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1px var(--liseret); } .libres-p small { font-size: 13px; font-weight: 500; color: var(--sauge); }
+/* Objectif souple : un trait sépare la semaine en cours de la précédente */
+.cases .debut-semaine { position: relative; } .cases .debut-semaine::before { content: ''; position: absolute; left: -3px; top: 10px; bottom: 10px; width: 2px; border-radius: 2px; background: var(--or); }
+
 /* À venir et habitudes : deux panneaux sur téléphone, un seul cadre dès que la place le permet */
 .avenir-p, .habitudes-p { border-radius: 24px; padding: 14px 16px; background: linear-gradient(165deg, color-mix(in srgb, var(--scene-2) 82%, transparent), color-mix(in srgb, var(--scene) 76%, transparent) 60%); box-shadow: inset 0 0 0 1.5px var(--liseret); }
 .avenir-p { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; } .tete-p { display: contents; } .tete-p h2 { grid-area: 1 / 1; } .tete-p small { display: none; } .avenir-p > .lien-p { grid-area: 1 / 2; } .avenir-p .filtres-p, .liste-p { grid-column: 1 / -1; }
@@ -38,7 +44,7 @@
 @media (max-width: 1299px) { .retour-p.ici { display: none; } .pas-p { order: 1; } .page-planning .titre-s > .retour-p { padding: 0 12px; } }
 @media (max-width: 759px) { .avenir-p .ligne-p, .page-planning > .panneau .ligne-p { gap: 10px; } .avenir-p .pastille-s, .page-planning > .panneau .pastille-s { width: 26px; background: none; box-shadow: none; } .avenir-p .heure-p, .page-planning > .panneau .heure-p { padding: 0; box-shadow: none; } }
 @media (hover: hover) { .mois-p button:not([aria-pressed='true']):hover, .pas-p button:hover, .lien-p:hover { background: rgb(190 205 130 / .14); } }
-@media (max-width: 380px) { .page-planning .habitudes .carte { padding-inline: 8px; } .page-planning .cases { gap: 2px; } .ligne-p { gap: 9px; } .ligne-p .pastille-s { width: 42px; } .heure-p { padding: 4px 8px; font-size: 13.5px; } .page-planning .filtres-p .bouton { font-size: 13px; } .filtres-p svg { display: none; } .avenir-p .pastille-s { display: none; } }
+@media (max-width: 380px) { .page-planning .habitudes .carte { padding-inline: 8px; } .page-planning .cases { gap: 2px; } .ligne-p { gap: 9px; } .ligne-p .pastille-s { width: 42px; } .heure-p { padding: 4px 8px; font-size: 13.5px; } .heure-p:has(small) { padding: 5px 8px; } .page-planning .filtres-p .bouton { font-size: 13px; } .filtres-p svg { display: none; } .avenir-p .pastille-s { display: none; } }
 @media (min-width: 760px) {
   .haut-p { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .haut-p, .bas-p { gap: 16px; } .haut-p > .panneau { padding: 18px; }
   .bas-p { grid-template-columns: minmax(0, 1fr) 268px; border-radius: 24px; padding: 18px; background: linear-gradient(165deg, color-mix(in srgb, var(--scene-2) 82%, transparent), color-mix(in srgb, var(--scene) 76%, transparent) 60%); box-shadow: inset 0 0 0 1.5px var(--liseret), 0 18px 34px -20px rgb(0 20 14 / .85); }

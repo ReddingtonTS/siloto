@@ -9,11 +9,12 @@ const ev = (n: number, titre: string, jour: string, heure: string | null, genre:
 const rec = (n: number, nom: string, debut: string, montantCentimes: number | null, genre = 'charge') => [id(n), 'recurrent', { nom, genre, debut, frequence: 'mensuel', montantCentimes, creeLe }] as const;
 /** Données fictives. */
 const FICHES = [
-  ev(1, 'Salle de sport', '2026-12-24', '15:00', 'sport', 'jamais'), ev(2, 'Jumu’ah', '2026-12-18', '12:00', 'priere', 'semaine', { lieu: 'Mosquée du centre' }), ev(8, 'Séance du mardi', '2027-01-05', '15:00', 'sport', 'semaine'),
-  ev(9, 'Repas du dimanche avec toute la famille réunie', '2026-12-27', '12:30', 'famille', 'jamais'), ev(10, 'Dentiste', '2027-01-20', '09:15', 'rendezVous', 'jamais'), ev(11, 'Quelques versets', '2026-12-24', null, 'coran', 'jour'),
+  ev(1, 'Salle de sport', '2026-12-24', '15:00', 'sport', 'jamais', { heureFin: '16:30' }), ev(2, 'Jumu’ah', '2026-12-18', '12:00', 'priere', 'semaine', { lieu: 'Mosquée du centre' }), ev(8, 'Séance du mardi', '2027-01-05', '15:00', 'sport', 'semaine'),
+  ev(9, 'Repas du dimanche avec toute la famille réunie', '2026-12-27', '12:30', 'famille', 'jamais', { heureFin: '15:00' }), ev(10, 'Dentiste', '2027-01-20', '09:15', 'rendezVous', 'jamais'), ev(11, 'Quelques versets', '2026-12-24', null, 'coran', 'jour'),
   rec(3, 'Internet', '2026-11-24', 2_999), rec(4, 'Salaire', '2026-11-30', null, 'revenu'), rec(5, 'Loyer', '2026-11-04', 62_000), rec(6, 'Électricité', '2026-11-04', 7_450), rec(7, 'Assurance', '2026-11-04', null),
   [id(12), 'tache', { titre: 'Changer l’ampoule', jour: '2027-01-08', creeLe }],
   [id(20), 'habitude', { nom: 'Lecture du soir', rythme: 'jour', creeLe }], [id(21), 'habitude', { nom: 'Bilan de la semaine', rythme: 'semaine', creeLe }],
+  [id(22), 'habitude', { nom: 'Marcher trente minutes', rythme: 'jour', foisParSemaine: 3, creeLe: '2026-12-02T08:00:00.000Z' }], [id(32), 'pointage', { habitudeId: id(22), jour: '2026-12-22', fait: true }],
   [id(30), 'pointage', { habitudeId: id(20), jour: '2026-12-21', fait: true }], [id(31), 'pointage', { habitudeId: id(20), jour: '2026-12-20', fait: true }],
 ] as const;
 
@@ -112,7 +113,7 @@ test('planning : jour, à venir, filtres, groupes et liens avec les modules', as
     await enregistrer(page);
     await expect(lignes.nth(1)).toContainText('Marché');
     await lignes.nth(1).getByRole('button').click();
-    await boite(page).getByRole('textbox', { name: 'Heure' }).fill('10:00');
+    await boite(page).getByRole('textbox', { name: 'Heure', exact: true }).fill('10:00');
     await enregistrer(page);
     await expect(lignes.nth(1)).toContainText('10 h 00');
     await lignes.nth(1).getByRole('button').click();
@@ -123,7 +124,7 @@ test('planning : jour, à venir, filtres, groupes et liens avec les modules', as
     // Une répétition n'a qu'une fiche : la corriger change toutes ses dates, sans copie.
     await lignes.nth(0).getByRole('button', { name: /Jumu’ah/ }).click();
     await expect(boite(page)).toContainText('vaut pour toutes ses dates');
-    await boite(page).getByRole('textbox', { name: 'Heure' }).fill('13:00');
+    await boite(page).getByRole('textbox', { name: 'Heure', exact: true }).fill('13:00');
     await enregistrer(page);
     await expect(lignes.filter({ hasText: 'Jumu’ah' })).toHaveText([/13 h 00/, /13 h 00/]);
     expect((await fiches(page)).filter((f) => f.champs.titre === 'Jumu’ah')).toHaveLength(1);
@@ -146,6 +147,63 @@ test('planning : jour, à venir, filtres, groupes et liens avec les modules', as
     await h.getByRole('link', { name: 'Voir toutes les habitudes' }).click();
     await expect(page.getByRole('article', { name: 'Lecture du soir' })).toContainText('2 fois sur 30 jours');
     await expect(page.getByRole('article', { name: 'Bilan de la semaine' })).toContainText('1 fois sur 12 semaines');
+  });
+
+  await test.step('objectif souple : compté sur la semaine, à partir des mêmes jours cochés', async () => {
+    const marche = page.getByRole('article', { name: 'Marcher trente minutes' }), soir = page.getByRole('article', { name: 'Lecture du soir' }), habitude = async (n: number) => (await fiches(page)).find((f) => f.id === id(n))!.champs;
+    await expect(marche).toContainText('1 sur 3 cette semaine · 1 fois sur 30 jours');
+    await marche.getByRole('button', { name: /24 décembre/ }).click();
+    await expect(marche).toContainText('2 sur 3 cette semaine');
+    await marche.getByRole('button', { name: /24 décembre/ }).click();
+    const avantMarche = await habitude(22);
+    await marche.getByRole('button', { name: /^Marcher/ }).click();
+    await expect(boite(page).getByLabel('Rythme')).toHaveValue('3');
+    await enregistrer(page);
+    expect(await habitude(22)).toEqual({ ...avantMarche, pause: false });
+    // Une habitude de chaque jour change d'objectif, puis revient : les jours cochés restent.
+    for (const [choix, fois, texte] of [['4 fois par semaine', 4, '1 sur 4 cette semaine · 2 fois sur 30 jours'], ['Chaque jour', null, '2 fois sur 30 jours']] as const) {
+      await soir.getByRole('button', { name: /^Lecture/ }).click();
+      await boite(page).getByLabel('Rythme').selectOption({ label: choix });
+      await enregistrer(page);
+      await expect(soir).toContainText(texte);
+      expect(await habitude(20)).toMatchObject({ rythme: 'jour', foisParSemaine: fois });
+    }
+    await page.getByRole('link', { name: 'Revenir au Planning' }).click();
+    await expect(region(page, 'Mes habitudes').getByRole('listitem').filter({ hasText: 'Marcher' })).toContainText('1 / 3');
+  });
+
+  await test.step('heure de fin, durée et moments libres', async () => {
+    const libres = jour.getByRole('group', { name: 'Moments libres' });
+    await expect(jour.getByRole('listitem').filter({ hasText: 'Salle de sport' })).toContainText(/1\sh\s30.*15 h 00 à 16 h 30/);
+    await expect(libres.getByRole('button')).toHaveText([/10 h 24 à 15 h 00.*4 h 36/, /16 h 30 à 22 h 00.*5 h 30/]);
+    await libres.getByRole('button').nth(1).click();
+    await expect(boite(page).getByRole('textbox', { name: 'Heure', exact: true })).toHaveValue('16:30');
+    await boite(page).getByLabel('Titre').fill('Courses');
+    await boite(page).getByRole('textbox', { name: 'Heure de fin' }).fill('16:30');
+    await boite(page).getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(boite(page)).toContainText('identique à l’heure de début');
+    await boite(page).getByRole('textbox', { name: 'Heure de fin' }).fill('17:15');
+    await expect(boite(page)).toContainText('Durée : 45 min.');
+    await photo(page, 'pl-saisie-fin');
+    await enregistrer(page);
+    await expect(libres.getByRole('button')).toHaveText([/15 h 00/, /17 h 15 à 22 h 00/]);
+    // Sans fin, la suite n'est pas annoncée libre.
+    await jour.getByRole('button', { name: /Courses/ }).click();
+    await boite(page).getByRole('textbox', { name: 'Heure de fin' }).fill('');
+    await enregistrer(page);
+    await expect(libres.getByRole('button')).toHaveCount(1);
+    await expect(libres).toContainText('Sans heure de fin (Courses)');
+    // Un moment en famille garde la même règle dans sa propre boîte.
+    await venir.getByRole('button', { name: /Repas du dimanche/ }).click();
+    await expect(boite(page)).toContainText('12 h 30 à 15 h 00 · 2 h 30');
+    await boite(page).getByRole('button', { name: 'Modifier' }).click();
+    await expect(boite(page).getByRole('textbox', { name: 'Heure de fin' })).toHaveValue('15:00');
+    await photo(page, 'pl-moment-fin');
+    await enregistrer(page);
+    await aller(page, 'Accueil');
+    await expect(region(page, 'Programme du jour')).toContainText('15 h 00 à 16 h 30');
+    await expect(region(page, 'Programme du jour')).toContainText('Habitude, 1 sur 3 cette semaine');
+    await aller(page, 'Planning');
   });
 
   await test.step('hors ligne, puis sauvegarde et restauration ailleurs', async () => {

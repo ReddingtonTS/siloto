@@ -58,6 +58,15 @@ it('réunit habitudes et tâches, sans montrer un ancien objectif lié', () => {
   expect(programme(t, J).map((p) => [p.id, p.detail, p.etat])).toEqual([['rouler', 'Personnel', 'aFaire'], ['h', 'Habitude', 'realise'], ['t', 'Foyer', 'realise']]);
 });
 
+it('un objectif souple se propose jusqu’à ce qu’il soit atteint', () => {
+  const t = (...jours: string[]): Toutes => ({ habitude: [f('h', { nom: 'Lire', rythme: 'jour', foisParSemaine: 2 })], pointage: jours.map((jour) => f(jour, { habitudeId: 'h', jour, fait: true })) });
+  const lignes = (x: Toutes, jour = '2026-12-24') => programme(x, jour).map((p) => [p.detail, p.etat]);
+  expect(lignes(t('2026-12-20', J))).toEqual([['Habitude, 1 sur 2 cette semaine', 'aFaire']]);
+  expect(lignes(t('2026-12-21', J))).toEqual([]);
+  expect(lignes(t('2026-12-21', J), J)).toEqual([['Habitude, 2 sur 2 cette semaine', 'realise']]);
+  expect(lignes(t('2026-12-21', J), '2026-12-28')).toEqual([['Habitude, 0 sur 2 cette semaine', 'aFaire']]);
+});
+
 it('garde les événements déjà enregistrés et refuse une unité inconnue', () => {
   const ancien = { titre: 'Dentiste', jour: J, heure: '16:30', genre: 'rendezVous', repetition: 'jamais', creeLe };
   expect(verifierFiche('evenement', ancien).ok).toBe(true);

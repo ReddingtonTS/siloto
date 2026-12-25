@@ -37,8 +37,9 @@ it('réunit les dates de tous les modules, sans ce qui est réglé ou terminé',
 
 it('écrit un fichier d’agenda conforme', () => {
   const ics = versIcs('abc', { titre: 'Dîner, à deux; chez nous', jour: '2026-03-10', heure: '19:30', genre: 'couple', repetition: 'an', lieu: 'É'.repeat(60), note: 'a\nb', rappelMinutes: 60, creeLe }, new Date('2026-03-01T10:00:00.123Z'));
-  for (const l of ['DTSTAMP:20260301T100000Z', 'DTSTART:20260310T193000', 'RRULE:FREQ=YEARLY', 'SUMMARY:Dîner\\, à deux\\; chez nous', 'DESCRIPTION:a\\nb', 'TRIGGER:-PT60M']) expect(ics.split('\r\n')).toContain(l);
+  for (const l of ['DTSTAMP:20260301T100000Z', 'DTSTART:20260310T193000', 'RRULE:FREQ=YEARLY', 'SUMMARY:Dîner\\, à deux\\; chez nous', 'DESCRIPTION:a\\nb', 'TRIGGER:-PT60M', 'DURATION:PT1H']) expect(ics.split('\r\n')).toContain(l);
   expect(Math.max(...ics.split('\r\n').map((l) => new TextEncoder().encode(l).length))).toBeLessThanOrEqual(75);
+  expect(versIcs('abc', { titre: 'Soirée', jour: '2026-03-10', heure: '19:30', heureFin: '00:15', genre: 'couple', repetition: 'jamais', creeLe }, new Date())).toContain('DURATION:PT285M');
   expect(ics.replaceAll('\r\n ', '')).toContain(`LOCATION:${'É'.repeat(60)}`);
 });
 

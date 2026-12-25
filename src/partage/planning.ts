@@ -62,12 +62,20 @@ export function montants(l: Element[]): { total: number | null; inconnus: number
 /** Ce qui revient chaque jour noierait les listes : il se voit en touchant une date. */
 export const quotidien = (x: Element) => x.evenement?.repetition === 'jour' && (x.evenement.tousLes ?? 1) === 1;
 
-export interface Semaine { id: string; nom: string; fait: boolean; fois: number; sur: number; jour: string }
+/** `duJour` : l'habitude se coche pour aujourd'hui, et non pour la semaine entière. */
+export interface Semaine { id: string; nom: string; fait: boolean; fois: number; sur: number; jour: string; duJour: boolean }
+/** Les jours cochés d'une habitude, dans la semaine de ce jour, du lundi au dimanche. Un jour compte une fois. */
+export function foisSemaine(pointages: { champs: Pointage }[], habitudeId: string, jour: string): number {
+  const debut = lundi(jour), fin = decaler(debut, 6);
+  return new Set(pointages.filter(({ champs: p }) => p.fait && p.habitudeId === habitudeId && p.jour >= debut && p.jour <= fin).map((p) => p.champs.jour)).size;
+}
+/** Le nombre de jours choisi, ou `null` pour une habitude de chaque jour ou de chaque semaine. */
+export const objectifSouple = (h: Habitude) => (h.rythme === 'jour' && h.foisParSemaine && h.foisParSemaine < 7 ? h.foisParSemaine : null);
 /** Les habitudes de la semaine en cours, lues dans les pointages qui alimentent aussi l'accueil. Un jour compte une fois. */
 export function habitudesSemaine(t: Toutes, aujourdhui: string): Semaine[] {
-  const debut = lundi(aujourdhui), fin = decaler(debut, 6), faits = de<Pointage>(t, 'pointage').filter((p) => p.champs.fait);
+  const debut = lundi(aujourdhui), faits = de<Pointage>(t, 'pointage').filter((p) => p.champs.fait);
   return de<Habitude>(t, 'habitude').filter((h) => !h.champs.pause).sort((a, b) => a.champs.creeLe.localeCompare(b.champs.creeLe)).map(({ id, champs: h }) => {
     const hebdo = h.rythme === 'semaine', jours = new Set(faits.filter((p) => p.champs.habitudeId === id).map((p) => p.champs.jour)), jour = hebdo ? debut : aujourdhui;
-    return { id, nom: h.nom, jour, fait: jours.has(jour), fois: hebdo ? Number(jours.has(debut)) : [...jours].filter((j) => j >= debut && j <= fin).length, sur: hebdo ? 1 : 7 };
+    return { id, nom: h.nom, jour, fait: jours.has(jour), fois: hebdo ? Number(jours.has(debut)) : foisSemaine(faits, id, aujourdhui), sur: hebdo ? 1 : objectifSouple(h) ?? 7, duJour: !hebdo };
   });
 }

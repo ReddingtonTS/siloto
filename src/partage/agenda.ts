@@ -2,13 +2,47 @@ import { aSuivre, echeances } from './finances.ts';
 import { decaler } from './salat.ts';
 import type { Champs, Coffre, DocumentFiche, Etape, Evenement, Mouvement, Proche, Projet, Recurrent, Tache, TypeFiche, Unite } from './types-fiches.ts';
 
-export interface Ligne { id: string; type: TypeFiche; titre: string; detail: string; jour: string; heure: string | null; page: string }
+export interface Ligne { id: string; type: TypeFiche; titre: string; detail: string; jour: string; heure: string | null; heureFin?: string | null; page: string }
 export type Toutes = Partial<Record<TypeFiche, { id: string; champs: Champs }[]>>;
 
 /** Les fiches d'un type, avec leur forme exacte. */
 export const de = <T>(t: Toutes, type: TypeFiche) => (t[type] ?? []) as unknown as { id: string; champs: T }[];
 export const joursEntre = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const dernierDuMois = (a: number, m: number) => new Date(Date.UTC(a, m, 0)).getUTCDate();
+
+const enMinutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+export type Horaire = { heure?: string | null | undefined; heureFin?: string | null | undefined };
+/** Durée en minutes, ou `null` si l'une des deux heures manque. Une fin plus tôt que le début tombe le lendemain. */
+export const dureeMinutes = ({ heure, heureFin }: Horaire): number | null => (heure && heureFin && heure !== heureFin ? (enMinutes(heureFin) - enMinutes(heure) + 1440) % 1440 : null);
+export const direDuree = (n: number) => (n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? ` ${String(n % 60).padStart(2, '0')}` : ''}`);
+const lire = (h: string) => h.replace(':', ' h ');
+/** « 15 h 00 à 16 h 30 », ou l'heure de début seule. */
+export const direHoraire = (x: Horaire) => (x.heure ? `${lire(x.heure)}${dureeMinutes(x) === null ? '' : ` à ${lire(x.heureFin!)}`}` : '');
+/** Ce qui empêche d'enregistrer ces heures, ou `null`. */
+export const erreurHoraire = ({ heure, heureFin }: Horaire) => (!heureFin ? null : !heure ? 'Heure de fin : indiquez aussi l’heure de début.' : heure === heureFin ? 'Heure de fin : elle est identique à l’heure de début.' : null);
+
+export interface Creneaux { libres: { de: string; a: string }[]; /** Titres des événements dont la fin n'est pas connue. */ sansFin: string[] }
+/**
+ * Les moments libres d'au moins trente minutes, entre 8 h et 22 h, d'après les événements qui ont une heure. `null` : aucun n'en a ce jour-là.
+ * Après un événement sans heure de fin, rien n'est dit libre avant la fin connue d'un événement suivant.
+ */
+export function creneauxLibres(t: Toutes, jour: string, debut = '08:00', fin = '22:00'): Creneaux | null {
+  const z = enMinutes(fin), pris: { de: number; a: number | null; titre: string }[] = [];
+  for (const { champs: e } of de<Evenement>(t, 'evenement')) if (e.heure) {
+    const d = enMinutes(e.heure), n = dureeMinutes(e);
+    if (tombe(e, jour)) pris.push({ de: d, a: n === null ? null : d + n, titre: e.titre });
+    // Commencé la veille au soir, terminé ce jour-là.
+    if (n !== null && d + n > 1440 && tombe(e, decaler(jour, -1))) pris.push({ de: 0, a: d + n - 1440, titre: e.titre });
+  }
+  if (!pris.length) return null;
+  pris.sort((x, y) => x.de - y.de);
+  const libres: Creneaux['libres'] = [], heure = (n: number) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+  let ici = enMinutes(debut), connu = true;
+  const poser = (a: number) => { if (connu && a - ici >= 30) libres.push({ de: heure(ici), a: heure(a) }); };
+  for (const p of pris) { poser(Math.min(p.de, z)); ici = Math.max(ici, p.a ?? p.de); connu = p.a !== null; }
+  poser(z);
+  return { libres, sansFin: pris.filter((p) => p.a === null && p.de < z).map((p) => p.titre) };
+}
 
 export type Regle = Pick<Evenement, 'jour' | 'repetition'> & Partial<Pick<Evenement, 'tousLes' | 'reports' | 'pause'>>;
 /** Vrai si l'événement tombe ce jour. Le 31 devient le dernier jour des mois plus courts, le 29 février le 28. */
@@ -36,11 +70,11 @@ export const quantite = (n: number, unite: Unite | null | undefined) => [n.toLoc
 /** Tout ce qui concerne une période, bornes comprises, quel que soit le module d'origine. */
 export function agenda(t: Toutes, debut: string, fin: string): Ligne[] {
   const lignes: Ligne[] = [];
-  const poser = (type: TypeFiche, id: string, titre: string, detail: string, jour: string | null | undefined, page: string, heure: string | null = null) => {
-    if (jour && jour >= debut && jour <= fin) lignes.push({ id, type, titre, detail, jour, heure, page });
+  const poser = (type: TypeFiche, id: string, titre: string, detail: string, jour: string | null | undefined, page: string, h: Horaire = {}) => {
+    if (jour && jour >= debut && jour <= fin) lignes.push({ id, type, titre, detail, jour, heure: h.heure ?? null, ...(dureeMinutes(h) !== null && { heureFin: h.heureFin! }), page });
   };
   for (let j = debut; j <= fin; j = decaler(j, 1)) {
-    for (const e of de<Evenement>(t, 'evenement')) if (tombe(e.champs, j)) poser('evenement', e.id, e.champs.titre, [nomEvenement(e.champs) === e.champs.titre ? '' : nomEvenement(e.champs), e.champs.quantite == null ? '' : quantite(e.champs.quantite, e.champs.unite), e.champs.lieu].filter(Boolean).join(', '), j, 'calendrier', e.champs.heure ?? null);
+    for (const e of de<Evenement>(t, 'evenement')) if (tombe(e.champs, j)) poser('evenement', e.id, e.champs.titre, [nomEvenement(e.champs) === e.champs.titre ? '' : nomEvenement(e.champs), e.champs.quantite == null ? '' : quantite(e.champs.quantite, e.champs.unite), e.champs.lieu].filter(Boolean).join(', '), j, 'calendrier', e.champs);
     for (const p of de<Proche>(t, 'proche')) if (p.champs.anniversaire && tombe({ jour: p.champs.anniversaire, repetition: 'an' }, j)) poser('proche', p.id, `Anniversaire de ${p.champs.nom}`, 'Famille', j, 'famille');
   }
   for (let m = debut.slice(0, 7); m <= fin.slice(0, 7); m = decaler(`${m}-28`, 5).slice(0, 7)) {
@@ -65,12 +99,12 @@ export function fichierIcs(evenements: { id: string; champs: Evenement }[], main
   return lignes.flatMap((l) => { const m: string[] = []; let c = ''; for (const s of l) { if (new TextEncoder().encode(c + s).length > 73) { m.push(c); c = ' '; } c += s; } return [...m, c]; }).join('\r\n') + '\r\n';
 }
 function lignesIcs(id: string, e: Evenement, maintenant: Date): string[] {
-  const j = e.jour.replaceAll('-', ''), h = e.heure?.replace(':', '');
+  const j = e.jour.replaceAll('-', ''), h = e.heure?.replace(':', ''), duree = dureeMinutes(e);
   const instant = (x: string) => (h ? `:${x.replaceAll('-', '')}T${h}00` : `;VALUE=DATE:${x.replaceAll('-', '')}`), reports = e.repetition === 'jamais' ? [] : e.reports ?? [];
   const regle = { jamais: null, jour: 'DAILY', semaine: 'WEEKLY', mois: 'MONTHLY', an: 'YEARLY' }[e.repetition];
   return [
     'BEGIN:VEVENT', `UID:${id}@siloto`, `DTSTAMP:${maintenant.toISOString().replace(/[-:]|\.\d+/g, '')}`,
-    h ? `DTSTART:${j}T${h}00` : `DTSTART;VALUE=DATE:${j}`, h ? 'DURATION:PT1H' : 'DURATION:P1D', ...(regle ? [`RRULE:FREQ=${regle}${(e.tousLes ?? 1) > 1 ? `;INTERVAL=${e.tousLes}` : ''}`] : []), ...reports.flatMap((r) => [`EXDATE${instant(r.jour)}`, `RDATE${instant(r.vers)}`]),
+    h ? `DTSTART:${j}T${h}00` : `DTSTART;VALUE=DATE:${j}`, h ? `DURATION:PT${duree === null ? '1H' : `${duree}M`}` : 'DURATION:P1D', ...(regle ? [`RRULE:FREQ=${regle}${(e.tousLes ?? 1) > 1 ? `;INTERVAL=${e.tousLes}` : ''}`] : []), ...reports.flatMap((r) => [`EXDATE${instant(r.jour)}`, `RDATE${instant(r.vers)}`]),
     `SUMMARY:${echapper(e.titre)}`, ...(e.lieu ? [`LOCATION:${echapper(e.lieu)}`] : []), ...(e.note ? [`DESCRIPTION:${echapper(e.note)}`] : []),
     ...(e.rappelMinutes != null ? ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${echapper(e.titre)}`, `TRIGGER:-PT${e.rappelMinutes}M`, 'END:VALARM'] : []),
     'END:VEVENT',

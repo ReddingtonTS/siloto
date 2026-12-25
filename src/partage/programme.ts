@@ -3,11 +3,12 @@ import { rang } from './coran.ts';
 import { aSuivre, echeances } from './finances.ts';
 import { confirmees, pagesCoran } from './lecture-coran.ts';
 import { bornes, pageDuRang, positionPage } from './mushaf.ts';
+import { foisSemaine, objectifSouple } from './planning.ts';
 import type { Activite, Coffre, Etape, Evenement, Habitude, Lecture, Mouvement, PageCoran, Pointage, Projet, Recurrent, Sport, Suivi, Tache, TypeFiche, Unite } from './types-fiches.ts';
 
 export type Etat = 'aFaire' | 'enCours' | 'realise';
 export interface Prevu {
-  id: string; type: TypeFiche; genre?: Evenement['genre']; sport?: Sport | null; titre: string; detail: string; heure: string | null; page: string;
+  id: string; type: TypeFiche; genre?: Evenement['genre']; sport?: Sport | null; titre: string; detail: string; heure: string | null; heureFin?: string | null; page: string;
   /** Ce qui est visé et ce qui est fait, dans l'unité choisie. `fait` vaut `null` tant que rien ne permet de le connaître. */
   vise: { quantite: number; unite: Unite | null } | null; fait: number | null;
   /** `null` : une simple date, comme un anniversaire. */
@@ -91,15 +92,19 @@ export function programme(t: Toutes, jour: string): Prevu[] {
   const r: Prevu[] = evenements.map(({ id, champs: e }) => {
     const m = mesures.get(id), s = suivis.get(id), fait = m ? m.fait : s?.quantite ?? null;
     return {
-      id, type: 'evenement', genre: e.genre, sport: e.sport ?? null, titre: e.titre, heure: e.heure ?? null, page: { sport: 'sport', coran: 'lire', priere: 'salat' }[e.genre as string] ?? 'calendrier',
+      id, type: 'evenement', genre: e.genre, sport: e.sport ?? null, titre: e.titre, heure: e.heure ?? null, heureFin: e.heureFin ?? null, page: { sport: 'sport', coran: 'lire', priere: 'salat' }[e.genre as string] ?? 'calendrier',
       detail: [e.quantite == null ? nomEvenement(e) : '', e.lieu].filter(Boolean).join(', '),
       vise: e.quantite == null ? null : { quantite: e.quantite, unite: e.unite ?? null }, fait, source: m ? 'module' : 'main', etat: m ? m.etat : s?.fait ? 'realise' : etatDe(e.quantite, fait, !!fait), ...(e.contact && { contact: e }),
     };
   });
   const simple = (type: TypeFiche, id: string, titre: string, detail: string, page: string, etat: Etat | null, source: Prevu['source']) => r.push({ id, type, titre, detail, page, etat, source, heure: null, vise: null, fait: null });
   const coche = (fait: boolean | undefined): Etat => (fait ? 'realise' : 'aFaire');
-  const pointees = new Set(de<Pointage>(t, 'pointage').filter((p) => p.champs.fait && p.champs.jour === jour).map((p) => p.champs.habitudeId));
-  for (const h of de<Habitude>(t, 'habitude')) if (!h.champs.pause && h.champs.rythme === 'jour') simple('habitude', h.id, h.champs.nom, 'Habitude', 'calendrier', coche(pointees.has(h.id)), 'main');
+  const pointages = de<Pointage>(t, 'pointage'), pointees = new Set(pointages.filter((p) => p.champs.fait && p.champs.jour === jour).map((p) => p.champs.habitudeId));
+  for (const h of de<Habitude>(t, 'habitude')) if (!h.champs.pause && h.champs.rythme === 'jour') {
+    // Un objectif souple déjà atteint cette semaine ne se propose plus, sauf le jour où il a été coché.
+    const sur = objectifSouple(h.champs), fois = sur ? foisSemaine(pointages, h.id, jour) : 0, fait = pointees.has(h.id);
+    if (!sur || fait || fois < sur) simple('habitude', h.id, h.champs.nom, sur ? `Habitude, ${fois} sur ${sur} cette semaine` : 'Habitude', 'calendrier', coche(fait), 'main');
+  }
   for (const x of de<Tache>(t, 'tache')) if (x.champs.jour === jour) simple('tache', x.id, x.champs.titre, 'Foyer', 'famille', coche(x.champs.faite), 'main');
   const projets = new Map(de<Projet>(t, 'projet').filter((x) => !x.champs.archive).map((x) => [x.id, x.champs.nom]));
   for (const x of de<Etape>(t, 'etape')) if (x.champs.jour === jour && projets.has(x.champs.parentId)) simple('etape', x.id, x.champs.titre, projets.get(x.champs.parentId)!, 'projets', coche(x.champs.faite), 'main');

@@ -91,4 +91,12 @@ describe('sauvegarde complète', () => {
     // Les fiches d'avant, sans ces champs, restent telles quelles.
     expect(fiches.some((f) => f.type === 'mouvement' && !('consommation' in f.champs))).toBe(true);
   });
+
+  it('reprend une copie du 25 décembre 2026, d’avant l’heure de fin et les objectifs par semaine', async () => {
+    const neuf = await appareil(), r = await reprendreCopie(neuf, readFileSync('tests/copie-2026-12-25.json', 'utf8'), PHRASE), { fiches } = await contenu(neuf);
+    expect([r.ajoutees, r.theme]).toEqual([fiches.length, 'sombre']);
+    // Rien n'est ajouté : ni fin, ni durée, ni objectif.
+    expect(fiches.filter((f) => f.type === 'evenement').map((f) => 'heureFin' in f.champs)).toEqual([false, false]);
+    expect(fiches.filter((f) => f.type === 'habitude').map((f) => [f.champs.rythme, 'foisParSemaine' in f.champs])).toEqual([['jour', false], ['jour', false]]);
+  });
 });

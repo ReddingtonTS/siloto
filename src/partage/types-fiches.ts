@@ -241,7 +241,10 @@ const proche = z.strictObject({ nom: titre, lien: court, frequenceJours: z.numbe
 export const CONTACTS = ['appel', 'message', 'visite', 'autre'] as const;
 const echange = z.strictObject({ procheId: z.uuid(), jour, genre: z.enum(CONTACTS), genreNom: z.string().max(100).nullable().optional(), note: long, evenementId: reference, prevuLe: jourLibre, creeLe: cree });
 const evenement = z.strictObject({
-  titre, jour, heure: z.iso.time({ precision: -1 }).nullable().optional(), genre: z.enum(['personnel', 'rendezVous', 'famille', 'couple', 'foyer', 'sport', 'coran', 'priere']),
+  titre, jour, heure: z.iso.time({ precision: -1 }).nullable().optional(),
+  /** Absente : la durée n'est pas connue. Avant `heure` : l'événement se termine le lendemain. Sans `heure`, elle est ignorée. */
+  heureFin: z.iso.time({ precision: -1 }).nullable().optional(),
+  genre: z.enum(['personnel', 'rendezVous', 'famille', 'couple', 'foyer', 'sport', 'coran', 'priere']),
   repetition: z.enum(['jamais', 'jour', 'semaine', 'mois', 'an']), lieu: court, note: long, rappelMinutes: z.number().int().min(0).max(40320).nullable().optional(), creeLe: cree,
   /** Ce qui est visé ce jour-là, dans l'unité choisie. Absent : l'activité est faite ou ne l'est pas. */
   quantite: z.number().positive().max(100_000).nullable().optional(), unite: z.enum(UNITES).nullable().optional(),
@@ -291,7 +294,12 @@ const objectif = z.strictObject({
   statut: z.enum(['actif', 'pause', 'atteint', 'clos']), note: long, creeLe: cree,
 });
 const avancee = z.strictObject({ objectifId: z.uuid(), jour, valeur: z.number().min(0).max(1e9), creeLe: cree });
-const habitude = z.strictObject({ nom: titre, rythme: z.enum(['jour', 'semaine']), pause: z.boolean().optional(), creeLe: cree });
+const habitude = z.strictObject({
+  nom: titre, rythme: z.enum(['jour', 'semaine']),
+  /** Avec le rythme `jour` : nombre de jours visés dans la semaine, au choix de la personne. Absent : chaque jour. */
+  foisParSemaine: z.number().int().min(1).max(7).nullable().optional(),
+  pause: z.boolean().optional(), creeLe: cree,
+});
 const pointage = z.strictObject({ habitudeId: z.uuid(), jour, fait: z.boolean() });
 
 // Corps. Les anciennes fiches sont une par jour ; une pesée notée dans Sport a la sienne, avec `noteLe`.

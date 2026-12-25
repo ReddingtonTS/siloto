@@ -3,7 +3,7 @@ import { agenda } from '../../partage/agenda.ts';
 import { aVenir, dans, dernierContact, direRepetition, estFamille, faitsDe, ilYA, nomEchange, prochaineDate, statut, type Vue } from '../../partage/famille.ts';
 import { dateDe, decaler, jourDe } from '../../partage/salat.ts';
 import type { Echange, Evenement, Proche, Suivi, Tache } from '../../partage/types-fiches.ts';
-import { useMaintenant, visibles, type F } from '../composants.tsx';
+import { Horaire, useMaintenant, visibles, type F } from '../composants.tsx';
 import { style, Vide } from '../decor.tsx';
 import { changer, saisir, useFiches } from '../etat.ts';
 import { jourLong } from '../formulaire.tsx';
@@ -53,7 +53,7 @@ function LigneMoment({ v, t, tuile = false, fait = false }: { v: Vue; t: Tout; t
       {tuile && <span className="date-fa">{court(jour).split(' ')[0]}<strong>{d.getDate()}</strong>{d.toLocaleDateString('fr-FR', { month: 'short' })}</span>}
       <span className="pastille-s"><Icone nom={iconeMoment(e)} taille={24} /></span>
       <span className="corps-s"><strong>{e.titre}</strong><small>{mots([!tuile && court(jour), fait && 'Réalisé', passe && 'Date passée, à noter ou à reporter', noms, e.lieu, !noms && !e.lieu && e.note, e.repetition !== 'jamais' && direRepetition(e)])}</small></span>
-      {e.heure && <span className="heure-p">{heure(e.heure)}</span>}<Icone nom="apres" taille={20} />
+      <Horaire x={e} /><Icone nom="apres" taille={20} />
     </button></li>
   );
 }

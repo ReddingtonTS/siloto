@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Toutes } from '../../partage/agenda.ts';
+import { direHoraire, type Toutes } from '../../partage/agenda.ts';
 import { idReglement } from '../../partage/finances.ts';
 import { avancement, programme, type Etat, type Prevu } from '../../partage/programme.ts';
 import { Boite, ErreurSaisie, nombre, useEnvoi } from '../composants.tsx';
@@ -47,7 +47,7 @@ export function Programme({ t, jour }: { t: Toutes; jour: string }) {
       <h2><a href="#/calendrier"><Icone nom="calendrier" taille={28} />Programme du jour<Icone nom="apres" taille={24} /></a></h2>
       {!lignes.length ? <div className="programme-vide"><p>Rien de prévu aujourd'hui.</p><a className="etat-prevu" href="#/calendrier/nouveau">Prévoir une activité</a></div> : (
         <ul>{lignes.map((p) => {
-          const mots = [p.heure?.replace(':', ' h '), avancement(p), p.detail].filter(Boolean).join(' · ');
+          const mots = [direHoraire(p), avancement(p), p.detail].filter(Boolean).join(' · ');
           return (
             <li key={p.type + p.id} className={p.etat ?? undefined}>
               <a href={`#/${p.page}`}><Icone nom={icone(p)} taille={30} /><span><strong>{p.titre}</strong><span>{mots}</span>{p.vise && p.fait !== null && <progress max={p.vise.quantite} value={Math.min(p.fait, p.vise.quantite)} aria-label={avancement(p)} />}</span></a>

@@ -174,7 +174,7 @@ test('moments, foyer et planning : une seule donnée', async ({ browser }, info)
     await page.getByRole('button', { name: 'Prévoir un moment' }).click();
     await boite(page).getByLabel('Nom du moment').fill('Soirée jeux');
     await boite(page).getByLabel('Date').fill('2026-12-25');
-    await boite(page).getByRole('textbox', { name: 'Heure' }).fill('20:00');
+    await boite(page).getByRole('textbox', { name: 'Heure', exact: true }).fill('20:00');
     await boite(page).getByLabel('Martin').check();
     await boite(page).getByLabel('Lieu').fill('À la maison');
     await enregistrer(page);
@@ -184,7 +184,7 @@ test('moments, foyer et planning : une seule donnée', async ({ browser }, info)
     const ligne = region(page, 'À venir').getByRole('button', { name: /Soirée jeux/ });
     await ligne.click();
     await bouton(page, 'Modifier').click();
-    await boite(page).getByRole('textbox', { name: 'Heure' }).fill('19:15');
+    await boite(page).getByRole('textbox', { name: 'Heure', exact: true }).fill('19:15');
     await enregistrer(page);
     await expect(ligne).toContainText('19 h 15');
     expect((await fiches(page)).length).toBe(avant + 1);

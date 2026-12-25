@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { dureeMinutes, type Horaire as Heures } from '../partage/agenda.ts';
 import type { Fiche } from './base-locale.ts';
 import { Icone } from './icones.tsx';
 
@@ -56,6 +57,10 @@ export function Annulable({ texte, annuler, fin }: { texte: string; annuler: () 
 /** Message destiné à la personne. */
 export class ErreurSaisie extends Error {}
 
+/** L'heure d'un événement, et sa fin dessous quand elle est connue. */
+export function Horaire({ x }: { x: Heures }) {
+  return x.heure ? <span className="heure-p">{x.heure.replace(':', ' h ')}{dureeMinutes(x) !== null && <small> à {x.heureFin!.replace(':', ' h ')}</small>}</span> : null;
+}
 export const euros = (c: number) => (c / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 
 /** Vide : non renseigné. Illisible : refusé, jamais remplacé par zéro. */

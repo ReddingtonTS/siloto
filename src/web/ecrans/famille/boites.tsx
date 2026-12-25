@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { versIcs } from '../../../partage/agenda.ts';
+import { direDuree, direHoraire, dureeMinutes, versIcs } from '../../../partage/agenda.ts';
 import { direRepetition, faitsDe, motFait, NOMS_CONTACT, reporter, titreContact, type Contact } from '../../../partage/famille.ts';
 import { idReglement } from '../../../partage/finances.ts';
 import { decaler, jourDe } from '../../../partage/salat.ts';
@@ -7,7 +7,7 @@ import { CONTACTS, type Echange, type Evenement, type Proche, type Suivi, type T
 import { Boite, ErreurSaisie, nombre, texte, useEnvoi, visibles, type F } from '../../composants.tsx';
 import { changer, saisir, useFiches } from '../../etat.ts';
 import { marquer } from '../../famille.ts';
-import { jourLong } from '../../formulaire.tsx';
+import { DureeSaisie, jourLong, verifierHoraire } from '../../formulaire.tsx';
 import { Icone, type NomIcone } from '../../icones.tsx';
 import { autorisation } from '../../rappels-jeune.tsx';
 import { remettre } from '../../sans-compte/sauvegarde.ts';
@@ -26,12 +26,14 @@ const Actions = ({ supprimer, children }: { supprimer?: (() => void) | undefined
 const Texte = ({ nom, cle, defaut, requis = false, indice }: { nom: string; cle: string; defaut?: string | null | undefined; requis?: boolean; indice?: string }) => <label>{nom}<input name={cle} defaultValue={defaut ?? ''} required={requis} maxLength={cle.startsWith('contact') || cle === 'genreNom' ? 100 : 200} placeholder={indice} autoComplete="off" /></label>;
 const Note = ({ defaut, nom = 'Note' }: { defaut?: string | null | undefined; nom?: string }) => <label>{nom}<textarea name="note" rows={3} maxLength={20_000} defaultValue={defaut ?? ''} /></label>;
 
-/** Date, heure, répétition et rappel : les mêmes pour un moment et pour une prise de nouvelles. */
-function Quand({ e }: { e: Evenement | undefined }) {
+/** Date, heure, répétition et rappel : les mêmes pour un moment et pour une prise de nouvelles. Seul un moment a une heure de fin. */
+function Quand({ e, fin = false }: { e: Evenement | undefined; fin?: boolean }) {
   const [repetition, setRepetition] = useState<Evenement['repetition']>(e?.repetition ?? 'jamais');
   return (
     <>
-      <div className="deux"><label>Date<input type="date" name="jour" required defaultValue={e?.jour ?? jourDe(new Date())} /></label><label>Heure<input type="time" name="heure" defaultValue={e?.heure ?? ''} /></label></div>
+      <div className={`deux${fin ? ' trois-fa' : ''}`}><label>Date<input type="date" name="jour" required defaultValue={e?.jour ?? jourDe(new Date())} /></label><label>Heure<input type="time" name="heure" defaultValue={e?.heure ?? ''} /></label>
+        {fin && <label>Heure de fin<input type="time" name="heureFin" defaultValue={e?.heureFin ?? ''} /></label>}</div>
+      {fin && <p className="discret"><DureeSaisie /></p>}
       <div className="deux"><label>Répétition<select name="repetition" value={repetition} onChange={(x) => setRepetition(x.target.value as Evenement['repetition'])}>{REPETITIONS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
         {repetition !== 'jamais' && <label>Tous les<input name="tousLes" inputMode="numeric" autoComplete="off" required defaultValue={e?.tousLes ?? 1} /></label>}</div>
       <label>Me prévenir<select name="rappelMinutes" defaultValue={e?.rappelMinutes ?? ''}>{RAPPELS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
@@ -44,7 +46,9 @@ function lireQuand(d: FormData, e: Evenement | undefined) {
   const jour = String(d.get('jour')), repetition = d.get('repetition') as Evenement['repetition'], n = repetition === 'jamais' ? null : nombre(d, 'tousLes'), rappel = texte(d, 'rappelMinutes');
   if (n !== null && (!Number.isInteger(n) || n < 1 || n > 365)) throw new ErreurSaisie('Tous les : indiquez un nombre entier entre 1 et 365.');
   const tousLes = n === 1 ? null : n, meme = e && e.jour === jour && e.repetition === repetition && (e.tousLes ?? null) === tousLes;
-  return { jour, heure: texte(d, 'heure'), repetition, tousLes, rappelMinutes: rappel === null ? null : Number(rappel), ...(meme ? {} : { reports: null }) };
+  const heure = texte(d, 'heure'), fin = d.has('heureFin') ? { heureFin: texte(d, 'heureFin') } : {};
+  verifierHoraire({ heure, ...fin });
+  return { jour, heure, ...fin, repetition, tousLes, rappelMinutes: rappel === null ? null : Number(rappel), ...(meme ? {} : { reports: null }) };
 }
 /** Demandée seulement quand la personne vient de choisir d'être prévenue. */
 const demanderPermission = (d: FormData) => { if (d.get('rappelMinutes') && autorisation() === 'default') void Notification.requestPermission(); };
@@ -85,7 +89,7 @@ function SaisieMoment({ fiche, proches, fermer, supprimer }: { fiche: F<Evenemen
     <Boite titre={fiche ? 'Modifier le moment' : 'Prévoir un moment'} fermer={fermer}><form onSubmit={envoi}>
       <Texte nom="Nom du moment" cle="titre" defaut={e?.titre} requis />
       <label>Type<select name="genre" defaultValue={e?.genre ?? 'famille'}><option value="famille">Moment en famille</option><option value="couple">Moment en couple</option></select></label>
-      <Quand e={e} />
+      <Quand e={e} fin />
       {proches.length > 0 && <fieldset><legend>Personnes concernées, facultatif</legend><div className="qui-fa">{proches.map((p) => <label className="case" key={p.id}><input type="checkbox" name="procheIds" value={p.id} defaultChecked={e?.procheIds?.includes(p.id)} />{p.champs.nom}</label>)}</div></fieldset>}
       <Texte nom="Lieu" cle="lieu" defaut={e?.lieu} />
       <Note defaut={e?.note} />
@@ -154,7 +158,7 @@ function Evenement1({ fiche, jour, proches, fait, fermer, modifier, supprimer }:
   const noter = (f: boolean) => void marquer(id, e, jour, f).then(fermer);
   return (
     <Boite titre={e.titre} fermer={fermer}><div className="detail-p">
-      <p><strong>{jourLong(jour)}{e.heure ? `, ${e.heure.replace(':', ' h ')}` : ''}</strong></p>
+      <p><strong>{jourLong(jour)}{e.heure ? `, ${direHoraire(e)}` : ''}</strong>{dureeMinutes(e) !== null && ` · ${direDuree(dureeMinutes(e)!)}`}</p>
       {(repete || noms.length > 0 || e.lieu) && <p>{[repete && direRepetition(e), noms.join(', '), e.lieu].filter(Boolean).join(' · ')}</p>}
       {e.note && <p className="note-fa">{e.note}</p>}
       {report ? (

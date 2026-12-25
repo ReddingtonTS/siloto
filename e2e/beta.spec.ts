@@ -62,7 +62,7 @@ test('famille, projets, calendrier et recherche', async ({ browser }) => {
     await aller(page, 'Famille');
     await page.getByRole('button', { name: 'Prévoir un moment' }).click();
     await boite(page).getByLabel('Nom du moment').fill('Pique-nique');
-    await boite(page).getByRole('textbox', { name: 'Heure' }).fill('12:30');
+    await boite(page).getByRole('textbox', { name: 'Heure', exact: true }).fill('12:30');
     await boite(page).getByLabel('Me prévenir').selectOption({ label: 'Une heure avant' });
     await enregistrer(page);
     await expect(boite(page)).toHaveCount(0);

@@ -1,4 +1,5 @@
-import { useState, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { direDuree, dureeMinutes, erreurHoraire } from '../partage/agenda.ts';
 import type { Champs, TypeFiche } from '../partage/types-fiches.ts';
 import { Annulable, Boite, ErreurSaisie, nombre, texte, useEnvoi } from './composants.tsx';
 import { saisir } from './etat.ts';
@@ -10,7 +11,7 @@ export interface Champ {
   genre: 'texte' | 'long' | 'date' | 'heure' | 'nombre' | 'choix' | 'case' | 'lien';
   requis?: boolean;
   choix?: readonly (readonly [string, string])[];
-  aide?: string;
+  aide?: ReactNode;
   /** Propositions d'un texte libre. */
   suggestions?: readonly string[];
   /** Champ montré seulement quand cette case est cochée. Décochée, la valeur enregistrée ne change pas. */
@@ -41,6 +42,24 @@ export interface Edition {
   avant?: ReactNode;
   /** Ce que la saisie entraîne d'autre sur la même fiche. */
   completer?: (valeurs: Champs) => Champs;
+}
+
+/** La durée entre les champs « heure » et « heureFin » du même formulaire, tenue à jour pendant la saisie. */
+export function DureeSaisie() {
+  const ici = useRef<HTMLSpanElement>(null), [mot, setMot] = useState('');
+  useEffect(() => {
+    const f = ici.current!.closest('form')!;
+    const lire = () => { const d = new FormData(f), x = { heure: texte(d, 'heure'), heureFin: texte(d, 'heureFin') }, n = dureeMinutes(x); setMot(n === null ? 'Heure de fin facultative. Elle sert à voir la durée et les moments libres.' : `Durée : ${direDuree(n)}${x.heureFin! < x.heure! ? ', fin le lendemain' : ''}.`); };
+    lire();
+    f.addEventListener('input', lire);
+    return () => f.removeEventListener('input', lire);
+  }, []);
+  return <span ref={ici} aria-live="polite">{mot}</span>;
+}
+/** Arrête l'enregistrement si l'heure de fin ne peut pas être comprise. */
+export function verifierHoraire(x: { heure?: unknown; heureFin?: unknown }) {
+  const e = erreurHoraire(x as Parameters<typeof erreurHoraire>[0]);
+  if (e) throw new ErreurSaisie(e);
 }
 
 export function lireChamp(d: FormData, c: Champ): unknown {
