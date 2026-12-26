@@ -11,7 +11,7 @@ export interface Champ {
   requis?: boolean;
   choix?: readonly (readonly [string, string])[];
   aide?: string;
-  /** Propositions d'un texte libre. */
+  /** Propositions d'un texte libre : une liste, et « Autre… » pour écrire soi-même. */
   suggestions?: readonly string[];
   /** Champ montré seulement quand cette case est cochée. Décochée, la valeur enregistrée ne change pas. */
   si?: string;
@@ -57,6 +57,25 @@ export function lireChamp(d: FormData, c: Champ): unknown {
   return c.entier && t !== null ? Number(t) : t;
 }
 
+const AUTRE = '\u0000autre';
+/** Une vraie liste, comme les autres choix : Android montre les propositions d'un `datalist` au-dessus du clavier, où elles passent inaperçues. */
+function ChoixLibre({ c, valeur }: { c: Champ; valeur: string }) {
+  const [choix, setChoix] = useState(valeur), autre = choix === AUTRE, liste = c.suggestions!;
+  return (
+    <>
+      <label>{c.nom}
+        <select name={autre ? undefined : c.cle} value={choix} required={!!c.requis} onChange={(e) => setChoix(e.target.value)}>
+          {(!c.requis || !valeur) && <option value="">{c.vide ?? 'Non renseigné'}</option>}
+          {valeur && !liste.includes(valeur) && <option value={valeur}>{valeur}</option>}
+          {liste.map((x) => <option key={x} value={x}>{x}</option>)}
+          <option value={AUTRE}>Autre…</option>
+        </select>
+      </label>
+      {autre && <label>{c.nom} à écrire<input name={c.cle} type="text" required={!!c.requis} maxLength={c.max ?? 200} autoComplete="off" autoFocus /></label>}
+    </>
+  );
+}
+
 export function Saisie({ c, valeur }: { c: Champ; valeur: unknown }) {
   const v = valeur ?? c.defaut ?? null;
   if (c.genre === 'case') return <label className="case"><input type="checkbox" name={c.cle} defaultChecked={!!v} />{c.nom}</label>;
@@ -64,12 +83,11 @@ export function Saisie({ c, valeur }: { c: Champ; valeur: unknown }) {
   const commun = { name: c.cle, defaultValue: t, required: !!c.requis };
   return (
     <>
-      <label>{c.nom}
+      {c.suggestions ? <ChoixLibre c={c} valeur={t} /> : <label>{c.nom}
         {c.genre === 'long' ? <textarea {...commun} rows={3} maxLength={c.max ?? 20000} />
           : c.genre === 'choix' ? <select {...commun}>{!c.requis && <option value="">{c.vide ?? 'Non renseigné'}</option>}{c.choix!.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
-          : <input {...commun} type={c.genre === 'date' ? 'date' : c.genre === 'heure' ? 'time' : 'text'} inputMode={c.genre === 'nombre' ? 'decimal' : c.genre === 'lien' ? 'url' : undefined} maxLength={c.genre === 'lien' ? 2000 : c.max ?? 200} autoComplete="off" list={c.suggestions && `liste-${c.cle}`} />}
-        {c.suggestions && <datalist id={`liste-${c.cle}`}>{c.suggestions.map((x) => <option key={x} value={x} />)}</datalist>}
-      </label>
+          : <input {...commun} type={c.genre === 'date' ? 'date' : c.genre === 'heure' ? 'time' : 'text'} inputMode={c.genre === 'nombre' ? 'decimal' : c.genre === 'lien' ? 'url' : undefined} maxLength={c.genre === 'lien' ? 2000 : c.max ?? 200} autoComplete="off" />}
+      </label>}
       {c.aide && <p className="discret">{c.aide}</p>}
     </>
   );

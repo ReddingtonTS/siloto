@@ -194,7 +194,7 @@ test('projets : cartes, étapes, ordre, photos, Finances, Planning, hors ligne e
     await page.getByRole('button', { name: 'Nouveau projet' }).click();
     await boite(page).getByLabel('Nom du projet').fill('Changer de voiture');
     await page.clock.setFixedTime(new Date(+MAINTENANT + 60_000));
-    await boite(page).getByLabel('Catégorie').fill('Automobile');
+    await boite(page).getByLabel('Catégorie').selectOption('Automobile');
     await enregistrer(page);
     await carte('Changer de voiture').getByRole('link', { name: 'Changer de voiture', exact: true }).click();
     const r = region(page, 'Véhicules et scénarios');
@@ -624,3 +624,37 @@ for (const [nom, width, height] of [['telephone-320', 320, 568], ['telephone-360
     await contexte.close();
   });
 }
+
+test('catégorie d’un projet : la liste s’ouvre sur tous les écrans, une catégorie écrite à la main est gardée', async ({ browser }) => {
+  for (const [nom, width, height] of [['tablette-portrait', 820, 1180], ['tablette-paysage', 1180, 820], ['telephone-etroit', 360, 740], ['telephone-large', 430, 932], ['portable', 1366, 768], ['grand-ecran', 1920, 1080]] as const) {
+    const { page, contexte } = await preparer([projet(1, 'Reliure', { categorie: 'Artisanat' })], browser, width, height, true);
+    const categorie = boite(page).getByRole('combobox', { name: 'Catégorie', exact: true }), ecrite = boite(page).getByLabel('Catégorie à écrire');
+    const lire = async () => (await fiches(page)).find((f) => f.id === id(1))!.champs.categorie;
+    await options(page, 'Reliure', 'Modifier le projet');
+    // Une vraie liste, sans clavier : la catégorie déjà écrite y figure.
+    await expect(categorie).toHaveJSProperty('tagName', 'SELECT');
+    await expect(categorie).toHaveValue('Artisanat');
+    await expect(categorie.getByRole('option')).toHaveText(['Non renseigné', 'Artisanat', 'Voyage', 'Voyage et spiritualité', 'Automobile', 'Maison', 'Famille', 'Apprentissage', 'Santé', 'Création', 'Autre…']);
+    await enregistrer(page);
+    expect(await lire()).toBe('Artisanat');
+    await options(page, 'Reliure', 'Modifier le projet');
+    await categorie.selectOption('Maison');
+    await categorie.scrollIntoViewIfNeeded();
+    await photo(page, `categorie-${nom}`);
+    await enregistrer(page);
+    expect(await lire()).toBe('Maison');
+    await options(page, 'Reliure', 'Modifier le projet');
+    await categorie.selectOption({ label: 'Autre…' });
+    await expect(ecrite).toBeFocused();
+    await ecrite.fill('Papeterie');
+    await photo(page, `categorie-autre-${nom}`);
+    expect(await boite(page).evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
+    await enregistrer(page);
+    expect(await lire()).toBe('Papeterie');
+    await options(page, 'Reliure', 'Modifier le projet');
+    await categorie.selectOption('');
+    await enregistrer(page);
+    expect(await lire()).toBeNull();
+    await contexte.close();
+  }
+});
