@@ -77,7 +77,7 @@ test('sur téléphone, le haut des pages laisse vite la place au contenu', async
   await contexte.close();
 });
 
-test('sur téléphone, Finances, Religion, Sport et Famille se parcourent en glissant, un bloc par écran', async ({ browser }) => {
+test('sur téléphone, Finances, Sport et Famille se parcourent en glissant, un bloc par écran', async ({ browser }) => {
   const { contexte, page, problemes } = await commencer(browser, 400, 793), place = page.locator('.place-p'), main = page.getByRole('main');
   await expect(main).toBeVisible();
   const cdp = await contexte.newCDPSession(page);
@@ -87,7 +87,7 @@ test('sur téléphone, Finances, Religion, Sport et Famille se parcourent en gli
     for (let i = 1; i <= 10; i++) await doigt('touchMove', 200 + 130 * sens - 26 * sens * i);
     await doigt('touchEnd');
   };
-  for (const [adresse, total, dernier] of [['finances', 4, 'Dons et zakat'], ['religion', 4, 'Noter ma lecture'], ['sport', 5, 'Statistiques du mois'], ['famille', 3, 'Foyer']] as const) {
+  for (const [adresse, total, dernier] of [['finances', 4, 'Dons et zakat'], ['sport', 5, 'Statistiques du mois'], ['famille', 3, 'Foyer']] as const) {
     await page.goto(`./#/${adresse}`);
     await expect(place).toHaveText(`1 sur ${total}`);
     // La page elle-même ne défile pas : tout tient au-dessus de la barre, et le bord du bloc suivant dépasse.

@@ -111,14 +111,7 @@ test('religion, poids et bilans', async ({ browser }) => {
 
   await test.step('coran', async () => {
     await aller(page, 'Religion');
-    await page.getByRole('combobox', { name: 'Sourate' }).selectOption('2');
-    await page.getByLabel('Dernier verset lu').fill('287');
-    await page.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(page.getByRole('alert')).toContainText('286 versets');
-    await page.getByLabel('Dernier verset lu').fill('255');
-    await page.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(region(page, 'Où vous en êtes')).toContainText('Al Baqarah, verset 255');
-    await expect(region(page, 'Où vous en êtes')).toContainText(/Verset 262 sur 6.236/);
+    await expect(region(page, 'Où vous en êtes')).toContainText('Lire le Coran');
     await photo(page, 'b8-coran');
     await partie('Mémorisation');
     await page.getByLabel('Rechercher une sourate').fill('fatiha');

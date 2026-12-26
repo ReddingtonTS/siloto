@@ -51,12 +51,6 @@ export function passages(page: number): { sourate: number; de: number; a: number
   for (let { sourate: s, verset: v } = versetDuRang(a); s <= 114 && rang(s, v) <= z; s++, v = 1) r.push({ sourate: s, de: v, a: Math.min(sourate(s).versets, v + z - rang(s, v)) });
   return r;
 }
-/** Passages de plusieurs pages rangées dans l'ordre, réunis quand ils se suivent. */
-export function passagesReunis(pages: number[]) {
-  const r: { sourate: number; de: number; a: number }[] = [];
-  for (const p of pages.flatMap(passages)) { const d = r.at(-1); if (d && d.sourate === p.sourate && d.a === p.de - 1) d.a = p.a; else r.push({ ...p }); }
-  return r;
-}
 export const nomsPage = (page: number) => passages(page).map((p) => sourate(p.sourate).nom).join(', ');
 
 /** Pages lues jusqu'au verset de rang donné. Une page entamée compte pour sa part. */

@@ -52,18 +52,17 @@ test('programme du jour : du planning à la réalisation', async ({ browser }) =
     await expect(ligne(page, 'Pompes')).toContainText('À faire');
   });
 
-  await test.step('une lecture notée dans Coran', async () => {
+  await test.step('une page confirmée dans le lecteur du Coran', async () => {
     await ligne(page, 'Ma lecture').getByRole('link').click();
     await expect(page.getByRole('img', { name: /^Page 1 du Mushaf/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Marquer cette page comme lue' }).click();
+    await expect(page.getByText('Page lue, selon vous')).toBeVisible();
     await page.getByRole('link', { name: 'Quitter le lecteur' }).click();
-    await page.getByRole('combobox', { name: 'Sourate' }).selectOption('18');
-    await page.getByLabel('Dernier verset lu').fill('20');
-    await page.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(page.getByRole('region', { name: 'Où vous en êtes' })).toContainText('verset 20');
+    await expect(page.getByRole('region', { name: 'Où vous en êtes' })).toContainText('Page 1');
     await aller(page, 'Accueil');
-    // Premier repère : le nombre de versets lus n'est pas inventé.
+    // La page 1 porte les sept versets d'Al Fâtiha.
+    await expect(ligne(page, 'Ma lecture')).toContainText('7 sur 10 versets');
     await expect(ligne(page, 'Ma lecture')).toContainText('En cours');
-    await expect(ligne(page, 'Ma lecture')).not.toContainText('sur 10');
   });
 
   await test.step('à la main, puis après réouverture', async () => {

@@ -50,15 +50,17 @@ python -I scripts/coran/emballer.py <dossier .svg> <dossier des traductions> . <
 
 ## Progression
 
-- Page consultée : affichée deux secondes. Elle va dans l'historique.
-- Page parcourue : affichée dix secondes, écran visible et sans fenêtre par-dessus. Elle va dans l'historique et peut être confirmée.
-- Page lue : seulement si la personne la confirme. Elle seule compte dans les objectifs, le programme du jour et les bilans.
+- Page consultée : affichée deux secondes. Elle est enregistrée, sans rien demander.
+- Page parcourue : affichée dix secondes, écran visible et sans fenêtre par-dessus. Elle peut être confirmée.
+- Page lue : seulement si la personne la confirme. Elle seule compte dans le programme du jour et les bilans.
 
 En quittant le lecteur, une seule question porte sur toutes les pages parcourues sans réponse. « Plus tard » laisse la question dans l'onglet, jusqu'au lendemain. `lue: false` est une réponse, un champ absent n'en est pas une.
 
 La reprise se fait à la dernière page confirmée (`pageReprise`). Naviguer, chercher ou quitter ne la déplace jamais : seul `repondre` écrit `page` et `pageLe` dans `reglageCoran`. Les premières versions y notaient la dernière page ouverte : la valeur n'est donc retenue que si cette page est confirmée. Sans page confirmée, la reprise se fait au dernier repère noté, sinon à la page 1.
 
-Une fiche `pageCoran` par page et par jour rend le double compte impossible. Les objectifs comptent des pages différentes sur la période. Le programme du jour retient la plus grande des deux mesures, lecteur ou repères notés, sans les additionner.
+Une fiche `pageCoran` par page et par jour rend le double compte impossible. La page Lecture montre la reprise, les pages à confirmer et les signets. Les objectifs, l'historique et la saisie à la main en ont été retirés le 26 décembre 2026, à la demande de la personne propriétaire. Leurs données restent enregistrées et dans les copies. Un ancien repère noté sert encore de départ tant qu'aucune page n'est confirmée.
+
+Le programme du jour retient la plus grande des deux mesures, lecteur ou repères notés, sans les additionner.
 
 À la reprise d'une copie, une page vue le même jour sur deux appareils est réunie champ par champ : la rouvrir d'un côté n'efface pas la confirmation de l'autre.
 

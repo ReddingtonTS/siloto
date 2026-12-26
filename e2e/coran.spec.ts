@@ -105,9 +105,8 @@ test('lecteur : tourner, chercher, reprendre, puis suivre le programme', async (
     const question = page.getByRole('dialog', { name: 'Avez-vous lu cette page ?' }), reprise = page.getByRole('region', { name: 'Où vous en êtes' });
     await page.getByRole('link', { name: 'Quitter le lecteur' }).click();
     await question.getByRole('button', { name: 'Plus tard' }).click();
-    // Sans réponse, ni la reprise ni l'objectif n'avancent.
+    // Sans réponse, ni la reprise ni le programme n'avancent.
     await expect(reprise).toContainText('Page 100');
-    await expect(page.getByRole('region', { name: 'Objectifs de lecture' })).toContainText('1 page');
     await aller(page, 'Accueil');
     await expect(ligne).toContainText('1 sur 2 pages');
     await page.evaluate(() => { location.hash = '#/religion/coran'; });
@@ -115,12 +114,14 @@ test('lecteur : tourner, chercher, reprendre, puis suivre le programme', async (
     await question.getByRole('button', { name: 'Confirmer la page' }).click();
     await expect(reprise).toContainText('Page 101');
     await expect(page.getByRole('region', { name: 'Pages à confirmer' })).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Historique de lecture' })).toContainText('2 pages parcourues : 100, 101');
-    await expect(page.getByRole('region', { name: 'Historique de lecture' })).toContainText('2 pages marquées comme lues : 100, 101');
-    await page.getByRole('button', { name: 'Fixer un objectif' }).click();
-    await page.getByLabel('Par jour').fill('5');
-    await boite.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    await expect(page.getByRole('region', { name: 'Objectifs de lecture' })).toContainText('2 sur 5 pages');
+    // La page ne garde que la reprise : ni objectifs, ni historique, ni saisie à la main, sur aucun appareil.
+    for (const width of [360, 820, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(reprise).toBeVisible();
+      await expect(page.getByText(/^(Objectifs|Historique|Noter ma lecture|Lectures notées)$/)).toHaveCount(0);
+      await expect(page.locator('.place-p')).toHaveCount(0);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
     await photo(page, 'c2-onglet');
     await aller(page, 'Accueil');
     await expect(ligne).toContainText('2 sur 2 pages');
@@ -155,7 +156,7 @@ test('lecteur : une seule question en partant, et rien ne compte sans réponse',
   const { page, contexte, problemes } = await commencer(browser);
   await page.clock.install({ time: new Date('2026-12-22T09:00:00Z') });
   await page.reload();
-  const reprise = page.getByRole('region', { name: 'Où vous en êtes' }), objectifs = page.getByRole('region', { name: 'Objectifs de lecture' }), historique = page.getByRole('region', { name: 'Historique de lecture' });
+  const reprise = page.getByRole('region', { name: 'Où vous en êtes' });
   const quitter = () => page.getByRole('link', { name: 'Quitter le lecteur' }).click(), etat = page.locator('.etat-page');
   await ouvrirPage(page, 12);
 
@@ -184,9 +185,6 @@ test('lecteur : une seule question en partant, et rien ne compte sans réponse',
   await photo(page, 'c3-confirmer');
   await question.getByRole('button', { name: 'Confirmer les 2 pages' }).click();
   await expect(reprise).toContainText('Page 13');
-  await expect(objectifs).toContainText('2 pages');
-  await expect(historique).toContainText('2 pages marquées comme lues : 12, 13');
-  await expect(historique).toContainText('1 page seulement consultée : 15');
   // La page écartée a eu sa réponse : la question ne revient pas.
   await expect(page.getByRole('region', { name: 'Pages à confirmer' })).toHaveCount(0);
 
@@ -203,7 +201,6 @@ test('lecteur : une seule question en partant, et rien ne compte sans réponse',
   await page.clock.runFor(11_000);
   await quitter();
   await expect(reprise).toContainText('Page 13');
-  await expect(objectifs).toContainText('2 pages');
   await expect(page.getByRole('region', { name: 'Pages à confirmer' })).toContainText("Une page parcourue aujourd'hui : 440");
   // Annuler la dernière confirmation ramène à la précédente.
   await ouvrirPage(page, 13);
@@ -211,7 +208,6 @@ test('lecteur : une seule question en partant, et rien ne compte sans réponse',
   await expect(etat).toHaveAttribute('aria-pressed', 'false');
   await quitter();
   await expect(reprise).toContainText('Page 12');
-  await expect(objectifs).toContainText('1 page');
   await contexte.close();
   expect(problemes).toEqual([]);
 });

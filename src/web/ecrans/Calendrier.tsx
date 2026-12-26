@@ -21,7 +21,7 @@ import { ICONES_SPORT, NOMS_SPORT } from './Sport.tsx';
 const champs = (jour: string, genre?: string): Champ[] => [
   { cle: 'titre', nom: 'Titre', genre: 'texte', requis: true }, { cle: 'jour', nom: 'Date', genre: 'date', requis: true, defaut: jour }, { cle: 'heure', nom: 'Heure', genre: 'heure' },
   { cle: 'genre', nom: 'Type', genre: 'choix', choix: Object.entries(NOMS_EVENEMENT), requis: true, defaut: genre ?? 'personnel' }, { cle: 'repetition', nom: 'Répétition', genre: 'choix', choix: [['jamais', 'Une seule fois'], ['jour', 'Chaque jour'], ['semaine', 'Chaque semaine'], ['mois', 'Chaque mois'], ['an', 'Chaque année']], requis: true },
-  { cle: 'quantite', nom: 'Quantité prévue', genre: 'nombre', aide: 'Facultatif, par exemple 25 km ou 5 pages. L’accueil suit votre avancée d’après vos activités et vos lectures notées.' }, { cle: 'unite', nom: 'Unité', genre: 'choix', choix: UNITES.map((u) => [u, u]) },
+  { cle: 'quantite', nom: 'Quantité prévue', genre: 'nombre', aide: 'Facultatif, par exemple 25 km ou 5 pages. L’accueil suit votre avancée d’après vos activités et les pages du Coran que vous confirmez.' }, { cle: 'unite', nom: 'Unité', genre: 'choix', choix: UNITES.map((u) => [u, u]) },
   { cle: 'sport', nom: 'Sport concerné', genre: 'choix', choix: SPORTS.map((s) => [s, NOMS_SPORT[s]]) },
   { cle: 'lieu', nom: 'Lieu', genre: 'texte' }, { cle: 'rappelMinutes', nom: 'Rappel', genre: 'choix', choix: [['0', "À l'heure dite"], ['15', '15 minutes avant'], ['60', 'Une heure avant'], ['1440', 'La veille'], ['10080', 'Une semaine avant']], entier: true, aide: 'Pour être prévenu quand Siloto est fermé, ajoutez ensuite l’événement à l’agenda du téléphone.' }, { cle: 'note', nom: 'Note', genre: 'long' },
 ];

@@ -4,8 +4,8 @@ import { gunzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import type { Toutes } from '../src/partage/agenda.ts';
 import { rang, SOURATES, VERSETS } from '../src/partage/coran.ts';
-import { aConfirmer, enAttente, idPage, idSignet, objectifsPages, pageReprise, seances, suites } from '../src/partage/lecture-coran.ts';
-import { bornes, pageDuRang, pageDuVerset, PAGES, passages, passagesReunis, positionPage, versetDuRang } from '../src/partage/mushaf.ts';
+import { aConfirmer, confirmees, enAttente, idPage, idSignet, pageReprise, suites } from '../src/partage/lecture-coran.ts';
+import { bornes, pageDuRang, pageDuVerset, PAGES, passages, positionPage, versetDuRang } from '../src/partage/mushaf.ts';
 import { avancement, programme } from '../src/partage/programme.ts';
 import { verifierFiche, type PageCoran } from '../src/partage/types-fiches.ts';
 import empreintes from '../src/web/coran/empreintes.json' with { type: 'json' };
@@ -50,7 +50,6 @@ it('la pagination couvre chaque verset une seule fois', () => {
   expect(passages(121)[0]).toEqual({ sourate: 5, de: 78, a: 83 });
   expect([positionPage(0), positionPage(7), positionPage(VERSETS)]).toEqual([0, 1, 604]);
   expect(pageDuRang(8)).toBe(2);
-  expect(passagesReunis([2, 3, 604])).toEqual([{ sourate: 2, de: 1, a: 16 }, { sourate: 112, de: 1, a: 4 }, { sourate: 113, de: 1, a: 5 }, { sourate: 114, de: 1, a: 6 }]);
 });
 
 const J = '2026-12-22', creeLe = '2026-12-22T08:00:00Z';
@@ -59,8 +58,7 @@ const mettre = (l: PageCoran[]) => l.map((champs) => ({ id: idPage(champs.jour, 
 
 it('distingue consultée, parcourue et lue, sans double compte', () => {
   const l = [vue(12), vue(13), vue(14, J, {}), vue(15, J, { lue: true }), vue(16, J, { parcourue: true }), vue(12, '2026-12-21'), vue(20, '2026-12-01'), vue(12, '2026-12-01')];
-  expect(objectifsPages(l, { objectifJour: 5, objectifMois: 100 }, J).map((o) => [o.vise, o.fait])).toEqual([[5, 3], [null, 3], [100, 4]]);
-  expect(seances(l)[0]).toEqual({ jour: J, parcourues: [12, 13, 15, 16], consultees: [14], lues: [12, 13, 15] });
+  expect([[J, J], ['2026-12-21', '2026-12-27'], ['2026-12-01', '2026-12-31']].map(([de, a]) => confirmees(l, de!, a!).size)).toEqual([3, 3, 4]);
   expect(suites([12, 13, 14, 20, 30, 31])).toBe('12 à 14, 20, 30, 31');
   for (const p of l) expect(verifierFiche('pageCoran', p).ok).toBe(true);
   expect(verifierFiche('pageCoran', vue(605)).ok).toBe(false);

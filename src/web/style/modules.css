@@ -10,10 +10,9 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 /* Religion : lutrin */
 .juz { display: grid; gap: 8px; } .juz > div { display: flex; gap: 3px; } .juz i { flex: 1; height: 18px; border-radius: 3px; background: linear-gradient(90deg, var(--m-eclat) var(--p), rgb(255 255 255 / .19) var(--p)); }
 .onglets { display: flex; gap: 7px; flex-wrap: wrap; } .onglets a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 15px; border-radius: 14px; color: #fff !important; font-weight: 600; font-size: 15px; text-decoration: none; background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .13); } .onglets a[aria-current] { background: var(--m-eclat); color: #16241f !important; box-shadow: none; } .onglets a:not([aria-current]):hover { background: rgb(255 255 255 / .2); }
-.lutrin { padding: 26px 24px; gap: 14px; } .lutrin > .arabe { font-size: clamp(64px, 15vw, 118px); line-height: 1.32; color: var(--m-eclat); text-align: center; align-self: center; } .lutrin .chiffre { margin: 3px 0; }
+.lutrin { padding: 26px 24px; gap: 14px; } .lutrin > .arabe { white-space: nowrap; font-size: clamp(64px, 15vw, 118px); line-height: 1.32; color: var(--m-eclat); text-align: center; align-self: center; } .lutrin .chiffre { margin: 3px 0; }
 .quiz { padding: 24px; } .religion form.carte { max-width: 680px; } .boites { display: inline-flex; gap: 3px; margin-right: 9px; vertical-align: middle; } .boites b { width: 12px; height: 6px; border-radius: 3px; background: var(--trait); } .boites .ok { background: var(--m); }
 
-.objectif-pages { display: grid; gap: 7px; } .objectif-pages p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
 .sources-r, .sources-r > div { display: grid; gap: 14px; } .sources-r > div + div { padding-top: 18px; border-top: 1px solid var(--trait); } .provenance { display: grid; gap: 10px; } .provenance + .provenance { padding-top: 14px; border-top: 1px solid var(--trait); } .provenance dt { font-size: 14px; color: var(--discret); } .provenance code { font: 13px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
 
 .notes-cours { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
@@ -45,7 +44,7 @@ i.faite { background: var(--m); } i.rattrapee { background: repeating-linear-gra
 
 @media (max-width: 420px) { .themes strong { font-size: 13.5px; } .themes strong, .themes small { padding: 0 1px; } .prieres .choix button { padding: 0 11px; } }
 @media (min-width: 720px) {
-  .lutrin { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); padding: 34px 38px; gap: 34px; }
+  .lutrin { grid-template-columns: minmax(34%, auto) minmax(0, 1fr); align-items: center; padding: 34px 38px; gap: 34px; }
    .onglets { gap: 9px; } .apercu-theme { height: 116px; }
 }
 
