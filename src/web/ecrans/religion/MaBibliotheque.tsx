@@ -5,7 +5,9 @@ import type { CategorieLivre } from '../../../partage/types-fiches.ts';
 import { Boite } from '../../composants.tsx';
 import { PROTEGEE } from '../../mode.ts';
 import { useEditeur, Vide } from '../../formulaire.tsx';
+import { useFeuillets } from '../../feuillets.tsx';
 import { Icone, type NomIcone } from '../../icones.tsx';
+import { useEtroit } from '../../panneaux.tsx';
 import { AjouterLivre, CHAMPS_LIVRE } from '../bibliotheque/AjouterLivre.tsx';
 import { Couverture } from '../bibliotheque/Couverture.tsx';
 import { messageLivre, telechargerLivre, useApercu, useLivres, type UnLivre } from '../bibliotheque/livres.ts';
@@ -17,24 +19,27 @@ type Ouverte = { quoi: 'details' | 'options' | 'supprimer'; id: string } | null;
 /** Lire et consulter, sans plus : ni questions, ni objectif, ni lien avec « Mes cours ». */
 export function MaBibliotheque({ children }: { children: ReactNode }) {
   const livres = useLivres(), [filtre, setFiltre] = useState<CategorieLivre | 'tous'>('tous'), [ajout, setAjout] = useState(false), [boite, setBoite] = useState<Ouverte>(null), [retour, setRetour] = useState(''), [erreur, setErreur] = useState('');
-  const { rendu, ouvrir, supprimer } = useEditeur();
+  const { rendu, ouvrir, supprimer } = useEditeur(), etroit = useEtroit(), choix = [['tous', 'Tous', 'Tous'], ...CATEGORIES] as const, ajouter = () => { setRetour(''); setErreur(''); setAjout(true); };
   const nombre = (c: CategorieLivre | 'tous') => (livres ?? []).filter((l) => c === 'tous' || l.champs.categorie === c).length;
   const vus = (livres ?? []).filter((l) => filtre === 'tous' || l.champs.categorie === filtre), choisi = livres?.find((l) => l.id === boite?.id);
   const fermer = () => setBoite(null);
   const telecharger = (l: UnLivre) => { fermer(); setErreur(''); setRetour(''); telechargerLivre(l).catch((e: unknown) => setErreur(messageLivre(e))); };
   const modifier = (l: UnLivre) => { fermer(); setRetour(''); ouvrir({ type: 'livre', titre: 'Informations du livre', champs: CHAMPS_LIVRE, fiche: l, sansSuppression: true }); };
   return (
-    <main className="page religion page-vert page-cours page-biblio">
+    <main className="page religion page-vert page-cours page-biblio tient-r">
       {children}
-      <div className="barre-biblio">
-        <div className="filtres-biblio" role="group" aria-label="Catégories">{([['tous', 'Tous', 'Tous'], ...CATEGORIES] as const).map(([k, long, n]) => (
+      {etroit ? <div className="barre-biblio">
+        <select aria-label="Catégories" value={filtre} onChange={(e) => setFiltre(e.target.value as typeof filtre)}>{choix.map(([k, long]) => <option key={k} value={k}>{k === 'tous' ? 'Tous les livres' : long} ({nombre(k)})</option>)}</select>
+        <button type="button" className="bouton principal" aria-label="Ajouter un livre" onClick={ajouter}><Icone nom="plus" taille={24} /></button>
+      </div> : <div className="barre-biblio">
+        <div className="filtres-biblio" role="group" aria-label="Catégories">{choix.map(([k, long, n]) => (
         <button key={k} type="button" aria-pressed={filtre === k} aria-label={`${long} (${nombre(k)})`} onClick={() => setFiltre(k)}><Icone nom={ICONES[k]} taille={21} />{n} ({nombre(k)})</button>))}</div>
-        <button type="button" className="bouton principal" onClick={() => { setRetour(''); setErreur(''); setAjout(true); }}><Icone nom="plus" taille={19} />Ajouter un livre</button>
-      </div>
+        <button type="button" className="bouton principal" onClick={ajouter}><Icone nom="plus" taille={19} />Ajouter un livre</button>
+      </div>}
       {(retour || erreur) && <p role={erreur ? 'alert' : 'status'} className={erreur ? 'alerte' : 'retour-biblio'}>{erreur || retour}</p>}
-      {livres && (vus.length ? <section className="livres-biblio" aria-label="Livres">{vus.map((l) => <CarteLivre key={l.id} l={l} ouvrir={(quoi) => setBoite({ quoi, id: l.id })} />)}</section>
+      {livres && (vus.length ? etroit ? <Etagere key={filtre} l={vus} ouvrir={(quoi, id) => setBoite({ quoi, id })} /> : <section className="livres-biblio" aria-label="Livres">{vus.map((l) => <CarteLivre key={l.id} l={l} ouvrir={(quoi) => setBoite({ quoi, id: l.id })} />)}</section>
         : <Vide icone="livre">{livres.length ? 'Aucun livre dans cette catégorie.' : `Votre bibliothèque est vide. Ajoutez un livre au format PDF : il ${PROTEGEE ? 'rejoint vos autres appareils, chiffré avant de partir,' : 'reste sur cet appareil'} et se lit même hors ligne.`}</Vide>)}
-      <Horizon />
+      {!etroit && <Horizon />}
       {ajout && <AjouterLivre fermer={() => setAjout(false)} fini={(m) => { setAjout(false); setFiltre('tous'); setRetour(m); }} />}
       {boite?.quoi === 'options' && choisi && <Boite titre="Options du livre" fermer={fermer}><div className="options-biblio">
         <p className="discret">{choisi.champs.titre}</p>
@@ -54,6 +59,12 @@ export function MaBibliotheque({ children }: { children: ReactNode }) {
 
 const adresse = (l: UnLivre) => `#/religion/bibliotheque/${l.id}`;
 
+/** Sur téléphone : les livres qui tiennent à l'écran, et des flèches pour les autres. */
+function Etagere({ l, ouvrir }: { l: UnLivre[]; ouvrir: (quoi: 'details' | 'options', id: string) => void }) {
+  const { liste, vues, commande } = useFeuillets<HTMLDivElement>(l.length, 'Livres précédents', 'Livres suivants');
+  return <section className="liste-r" aria-label="Livres"><div ref={liste} className="livres-biblio">{vues(l).map((x) => <CarteLivre key={x.id} l={x} ouvrir={(quoi) => ouvrir(quoi, x.id)} />)}</div>{commande}</section>;
+}
+
 function CarteLivre({ l, ouvrir }: { l: UnLivre; ouvrir: (quoi: 'details' | 'options') => void }) {
   const { champs: c, lecture } = l, apercu = useApercu(l.id), part = lecture && pourcentage(lecture.page, c.pages), titre = `livre-${l.id}`;
   return (
@@ -72,7 +83,7 @@ function CarteLivre({ l, ouvrir }: { l: UnLivre; ouvrir: (quoi: 'details' | 'opt
         {apercu === null && <p role="alert" className="alerte">Le PDF de ce livre manque ou ne peut pas être lu sur cet appareil. Ajoutez de nouveau le même fichier : vos informations et votre page seront retrouvées.</p>}
         <div className="actions">
           {apercu !== null && <a className="bouton principal" href={adresse(l)}><Icone nom="livre" />{lecture ? 'Reprendre la lecture' : 'Commencer la lecture'}</a>}
-          <button type="button" className="bouton" onClick={() => ouvrir('details')}><Icone nom="info" />Voir les détails</button></div>
+          <button type="button" className="bouton" aria-label="Voir les détails" onClick={() => ouvrir('details')}><Icone nom="info" /><span>Voir les détails</span></button></div>
       </div>
     </article>
   );

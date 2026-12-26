@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { commencer, photo } from './sans-compte.ts';
-import { deplier } from './navigation.ts';
+import { deplier, rubrique } from './navigation.ts';
 
 const LE = '2026-08-10T10:00:00.000Z', id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 /** Première invocation que l'ancienne rubrique Adhkar proposait. */
@@ -45,7 +45,8 @@ test('six rubriques, dons dans Finances, et rien de perdu', async ({ browser }) 
   await page.getByRole('main').getByRole('link', { name: /Dons et zakat/ }).click();
   await expect(page.getByRole('heading', { name: 'Dons et zakat', level: 1 })).toBeVisible();
   await page.goto('./#/religion/adhkar');
-  const parties = page.getByRole('group', { name: 'Parties de Religion' }).getByRole('link');
+  await page.getByRole('button', { name: 'Lecture', exact: true }).click();
+  const parties = page.getByRole('dialog').getByRole('group', { name: 'Parties de Religion' }).getByRole('link');
   await expect(parties).toHaveText(['Lecture', 'Mémorisation', 'Jeûnes', 'Mes cours', 'Révisions', 'Ma bibliothèque']);
   await expect(parties.first()).toHaveAttribute('aria-current', 'page');
 
@@ -93,20 +94,20 @@ test('six rubriques, dons dans Finances, et rien de perdu', async ({ browser }) 
   await boite.getByLabel('Question').fill('Nouvelle question');
   await boite.getByLabel('Réponse').fill('Nouvelle réponse');
   await enregistrer();
-  await page.getByRole('link', { name: 'Révisions' }).click();
+  await rubrique(page, 'Révisions');
   const cartes = page.getByRole('region', { name: 'Vos cartes' });
   await expect(cartes.getByRole('article')).toHaveCount(2);
   await photo(page, 'r3-revisions');
-  await cartes.getByRole('button', { name: 'Mon premier cours', exact: true }).click();
+  await cartes.getByRole('combobox').selectOption({ label: 'Mon premier cours' });
   await expect(cartes.getByRole('article')).toHaveCount(1);
   await expect(cartes.getByRole('article')).toContainText('Nouvelle question');
 
   // Supprimer le cours garde sa question.
-  await page.getByRole('link', { name: 'Mes cours', exact: true }).click();
+  await rubrique(page, 'Mes cours');
   await page.getByRole('region', { name: 'Mes fiches de cours' }).getByRole('button', { name: /Mon premier cours/ }).click();
   await boite.getByRole('button', { name: 'Modifier' }).click();
   await boite.getByRole('button', { name: 'Supprimer' }).click();
-  await page.getByRole('link', { name: 'Révisions' }).click();
+  await rubrique(page, 'Révisions');
   await expect(cartes.getByRole('article')).toHaveCount(2);
 
   // Aucune ancienne fiche n'a été modifiée, doublée ou retirée.
@@ -137,10 +138,12 @@ test('même vert et or partout : en-tête et onglets à la même place, dans les
     for (const partie of ['coran', 'memorisation', 'jeunes', 'cours', 'revisions', 'bibliotheque']) {
       await page.goto(`./#/religion/${partie}`);
       await page.reload();
+      // Sur téléphone, le titre remplace les onglets et ouvre leur liste.
+      if (width < 620) await page.locator('.tete-r h1 button').click();
       await expect(page.getByRole('group', { name: 'Parties de Religion' }).locator('[aria-current=page]')).toHaveAttribute('href', `#/religion/${partie}`);
       vues.push(await page.evaluate(() => {
-        const main = document.querySelector('main')!, r = main.querySelector('.parties-r')!.getBoundingClientRect(), s = getComputedStyle(main.querySelector('.parties-r a:not([aria-current])')!);
-        return { fond: getComputedStyle(main.parentElement!).backgroundImage, encre: getComputedStyle(main).color, onglet: s.backgroundColor, place: [r.left, r.top, r.width, r.height].map(Math.round), tient: document.documentElement.scrollWidth <= innerWidth };
+        const main = document.querySelector('main')!, t = main.querySelector('.tete-r h1 button')?.getBoundingClientRect(), r = main.querySelector('.parties-r')!.getBoundingClientRect(), s = getComputedStyle(main.querySelector('.parties-r a:not([aria-current])')!);
+        return { fond: getComputedStyle(main.parentElement!).backgroundImage, encre: getComputedStyle(main).color, onglet: s.backgroundColor, place: [r.left, r.top, r.width, r.height, t?.left ?? 0, t?.top ?? 0, t?.height ?? 0].map(Math.round), tient: document.documentElement.scrollWidth <= innerWidth };
       }));
     }
     expect(vues[0]).toMatchObject({ fond: expect.stringContaining('rgb(4, 37, 28)'), encre: 'rgb(255, 255, 255)', tient: true });

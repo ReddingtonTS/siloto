@@ -57,11 +57,12 @@ test('enregistrer, retrouver et retirer un jeûne, sans toucher aux anciennes no
   await expect(stats).toContainText('4 jours');
 
   // Historique : mois et années.
-  await page.getByText('Mon historique').click();
+  await page.getByRole('button', { name: 'Mon historique' }).click();
   await page.getByRole('button', { name: /^Novembre 2026, 1 jour/ }).click();
   await expect(calendrier(page).getByRole('heading')).toHaveText('Novembre 2026');
   await calendrier(page).getByRole('button', { name: 'Mois suivant' }).click();
   await expect(calendrier(page).getByRole('button', { name: 'Mois suivant' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Mon historique' }).click();
   await page.getByRole('button', { name: 'Année précédente' }).click();
   await expect(page.getByRole('button', { name: /^Juin 2025/ })).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText(/manqué|0 jour/i);

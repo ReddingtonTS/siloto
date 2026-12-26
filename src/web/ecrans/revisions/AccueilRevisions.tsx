@@ -5,12 +5,15 @@ import { plat } from '../../../partage/ouvrage.ts';
 import { pluriel } from '../../../partage/bilans.ts';
 import { RESULTATS, type ModeRevision, type Resultat } from '../../../partage/types-fiches.ts';
 import { Icone } from '../../icones.tsx';
+import { useEtroit } from '../../panneaux.tsx';
 import { PROTEGEE } from '../../mode.ts';
 import { adresseDe, ErreurOuvrage, type OuvragePret } from '../cours/ouvrages.ts';
 import { adresseHistorique, commencer, compter, enCours, heure, importerCarnet, insecable, jour, NIVEAUX, nomDeSession, nomOrigine, NOMS_RESULTATS, reponsesDe, useRevisions, type Revisions } from './donnees.ts';
 
 export function AccueilRevisions() {
-  const r = useRevisions();
+  const r = useRevisions(), etroit = useEtroit();
+  // Sur téléphone, une ligne suffit : la place va aux cartes.
+  if (r.ouvrage === null && etroit) return <section className="carte avis-r" aria-label="Réviser mes cours"><a className="fiche" href="#/religion/cours"><span className="tuile"><Icone nom="etude" /></span><span><strong>Réviser mes cours</strong><span className="discret">Ajoutez d'abord votre livre</span></span><Icone nom="apres" /></a></section>;
   if (r.ouvrage === null) return <section className="section" aria-label="Réviser mes cours"><div className="carte"><h2>Réviser mes cours</h2><p>Les questions viennent uniquement de votre livre de cours. Ajoutez-le d'abord dans Mes cours{PROTEGEE ? '.' : ' : il reste sur cet appareil.'}</p><div><a className="bouton principal" href="#/religion/cours"><Icone nom="etude" taille={18} />Ouvrir Mes cours</a></div></div></section>;
   if (r.altere) return <section className="section" aria-label="Réviser mes cours"><div className="carte"><h2>Réviser mes cours</h2><p className="alerte">Votre livre de cours est à importer de nouveau dans Mes cours. Votre historique de révision est conservé.</p></div></section>;
   if (!r.pret || !r.ouvrage) return <p role="status" className="discret">Préparation des questions…</p>;

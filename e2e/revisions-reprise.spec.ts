@@ -132,6 +132,8 @@ test('rien ne reste sous la barre du bas, quel que soit le téléphone', async (
   // Place entre le dernier élément visible et ce qui est posé au bas de l'écran, une fois la page déroulée jusqu'au bout.
   const reste = () => page.evaluate(() => {
     scrollTo(0, document.documentElement.scrollHeight);
+    // Sur téléphone, un bloc plus haut que l'écran défile dans son cadre : lui aussi est déroulé jusqu'au bout.
+    for (const e of document.querySelectorAll('.defile-p *')) e.scrollTop = e.scrollHeight;
     const main = document.querySelector('main')!, barre = [...document.querySelectorAll('nav.barre, .seance-revision > nav')].find((n) => getComputedStyle(n).display !== 'none');
     const bas = Math.max(...[...main.querySelectorAll('*')].filter((e) => !e.closest('nav') && !e.children.length && e.getClientRects().length).map((e) => e.getBoundingClientRect().bottom));
     return { place: Math.round((barre ? barre.getBoundingClientRect().top : innerHeight) - bas), large: document.documentElement.scrollWidth <= innerWidth };
@@ -143,7 +145,11 @@ test('rien ne reste sous la barre du bas, quel que soit le téléphone', async (
       await page.goto(`./#/${adresse}`);
       await page.reload();
       await expect(page.locator('main .carte').first()).toBeVisible();
-      if (adresse === 'religion/revisions') for (const d of await page.locator('.page-revisions details').all()) await d.evaluate((e) => { (e as HTMLDetailsElement).open = true; });
+      if (adresse === 'religion/revisions') {
+        // Les parties repliées n'arrivent qu'avec les questions du livre.
+        await expect(page.locator('.legende-revision')).toBeVisible();
+        for (const d of await page.locator('.page-revisions details').all()) await d.evaluate((e) => { (e as HTMLDetailsElement).open = true; });
+      }
       const r = await reste();
       expect(r.large, `${nom}, ${adresse}`).toBe(true);
       expect(r.place, `${nom}, ${adresse}`).toBeGreaterThanOrEqual(12);

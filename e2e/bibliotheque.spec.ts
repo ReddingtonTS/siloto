@@ -2,18 +2,18 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { ajouterLivre, CCITT, etagere, imprimer, JPEG2000, sha } from './bibliotheque-inventee.ts';
 import { commencer, ouvrir } from './sans-compte.ts';
-import { deplier } from './navigation.ts';
+import { deplier, feuilleter, rubrique } from './navigation.ts';
 
 const LIVRE = { Titre: 'Livre inventé', Auteur: 'Auteur inventé' };
 
 test('ma bibliothèque : import, refus, catégories, lecteur, reprise, corbeille et hors ligne', async ({ browser }) => {
   const { contexte, page, problemes } = await commencer(browser);
   const texte = await imprimer(browser, true), images = await imprimer(browser, false);
-  const boite = page.getByRole('dialog'), livre = (nom: string) => page.getByRole('article', { name: nom }), filtre = (n: string) => page.getByRole('group', { name: 'Catégories' }).getByRole('button', { name: n });
+  const boite = page.getByRole('dialog'), livre = (nom: string) => page.getByRole('article', { name: nom }), categories = page.getByLabel('Catégories'), filtre = (n: string) => categories.selectOption(n);
 
   // Depuis Religion, au même niveau que les autres rubriques, et nulle part ailleurs.
   await page.goto('./#/religion/coran');
-  await page.getByRole('group', { name: 'Parties de Religion' }).getByRole('link', { name: 'Ma bibliothèque' }).click();
+  await rubrique(page, 'Ma bibliothèque');
   await expect(page.getByRole('heading', { name: 'Ma bibliothèque', level: 1 })).toBeVisible();
   await expect(page.getByText('Votre bibliothèque est vide.')).toBeVisible();
   await expect(page.locator('nav.volet a[href*="bibliotheque"], nav.barre a[href*="bibliotheque"]')).toHaveCount(0);
@@ -44,12 +44,13 @@ test('ma bibliothèque : import, refus, catégories, lecteur, reprise, corbeille
   await boite.getByRole('button', { name: 'Fermer' }).click();
 
   // Catégories et nombres, zéro compris.
-  await expect(page.getByRole('group', { name: 'Catégories' }).getByRole('button')).toHaveText(['Tous (2)', 'Hadith (0)', 'Sîra (1)', 'Prophètes (1)', 'Autres (0)']);
-  await filtre('Sîra').click();
+  await expect(categories.locator('option')).toHaveText(['Tous les livres (2)', 'Hadith (0)', 'Sîra (1)', 'Histoires des prophètes (1)', 'Autres ouvrages (0)']);
+  await filtre('sira');
   await expect(page.getByRole('article')).toHaveCount(1);
-  await filtre('Hadith').click();
+  await filtre('hadith');
   await expect(page.getByText('Aucun livre dans cette catégorie.')).toBeVisible();
-  await filtre('Tous').click();
+  await filtre('tous');
+  await feuilleter(page, livre('Livre inventé'));
   await expect(livre('Livre inventé')).toContainText('PDF – 5 pages');
   await expect(livre('Livre inventé')).toContainText("Aucune page consultée pour l'instant.");
   await expect(livre('Livre inventé').getByRole('img')).toBeVisible();
@@ -65,6 +66,7 @@ test('ma bibliothèque : import, refus, catégories, lecteur, reprise, corbeille
   await expect(boite).toBeHidden();
 
   // L'original, à l'octet près.
+  await feuilleter(page, livre('Livre inventé'));
   await livre('Livre inventé').getByRole('button', { name: /Options/ }).click();
   const remis = page.waitForEvent('download');
   await boite.getByRole('button', { name: "Télécharger le PDF d'origine" }).click();
@@ -119,6 +121,7 @@ test('ma bibliothèque : import, refus, catégories, lecteur, reprise, corbeille
   p2.on('pageerror', (e) => problemes.push(e.message));
   await p2.goto('./#/religion/bibliotheque');
   const carte = p2.getByRole('article', { name: 'Livre inventé' });
+  await feuilleter(p2, carte);
   await expect(carte).toContainText('Page 3 sur 5');
   await expect(carte).toContainText('60 %');
   await carte.getByRole('link', { name: 'Reprendre la lecture' }).click();
@@ -129,7 +132,7 @@ test('ma bibliothèque : import, refus, catégories, lecteur, reprise, corbeille
 
   // Livre d'images : il se lit, et l'absence de recherche est dite.
   await p2.goto('./#/religion/bibliotheque');
-  await p2.getByRole('article', { name: 'Livre numérisé' }).getByRole('link', { name: 'Commencer la lecture' }).click();
+  await (await feuilleter(p2, p2.getByRole('article', { name: 'Livre numérisé' }))).getByRole('link', { name: 'Commencer la lecture' }).click();
   await p2.getByRole('button', { name: 'Rechercher' }).click();
   await expect(p2.getByRole('dialog')).toContainText("La recherche de mots n'y est donc pas possible.");
   await p2.getByRole('dialog').getByRole('button', { name: 'Fermer' }).click();
@@ -137,13 +140,14 @@ test('ma bibliothèque : import, refus, catégories, lecteur, reprise, corbeille
   await contexte.setOffline(false);
 
   // Retirer demande une confirmation, puis passe par la corbeille. Restaurer rend le livre, son PDF et sa page.
-  await carte.getByRole('button', { name: /Options/ }).click();
+  await (await feuilleter(p2, carte)).getByRole('button', { name: /Options/ }).click();
   await p2.getByRole('button', { name: 'Retirer de ma bibliothèque' }).click();
   await p2.getByRole('button', { name: 'Retirer le livre' }).click();
   await expect(carte).toHaveCount(0);
   await p2.getByRole('button', { name: 'Annuler' }).click();
+  await feuilleter(p2, carte);
   await expect(carte).toContainText('Page 3 sur 5');
-  await carte.getByRole('button', { name: /Options/ }).click();
+  await (await feuilleter(p2, carte)).getByRole('button', { name: /Options/ }).click();
   await p2.getByRole('button', { name: 'Retirer de ma bibliothèque' }).click();
   await p2.getByRole('button', { name: 'Retirer le livre' }).click();
   await expect(carte).toHaveCount(0);
@@ -169,7 +173,7 @@ test('ma bibliothèque : pages numérisées en télécopie et en JPEG 2000', asy
   await page.goto('./#/religion/bibliotheque');
   for (const [nom, b64] of [['Télécopie', CCITT], ['JPEG 2000', JPEG2000]] as const) {
     await ajouterLivre(page, { name: 'x.pdf', buffer: Buffer.from(b64, 'base64') }, { Titre: nom, Auteur: 'Essai' }, 'Hadith');
-    await page.getByRole('article', { name: nom }).getByRole('link', { name: 'Commencer la lecture' }).click();
+    await (await feuilleter(page, page.getByRole('article', { name: nom }))).getByRole('link', { name: 'Commencer la lecture' }).click();
     // Noir dans le rectangle, blanc en dessous : l'image est vraiment décodée.
     await expect.poll(() => page.locator('[data-page="1"] canvas').evaluate((c: HTMLCanvasElement) => [0.3, 0.8].map((y) => c.getContext('2d')!.getImageData(c.width / 2, c.height * y, 1, 1).data[0]! > 128))).toEqual([false, true]);
     await page.getByRole('link', { name: 'Retour à Ma bibliothèque' }).click();
@@ -235,33 +239,39 @@ test('ma bibliothèque : la barre du bas ne cache rien, du petit téléphone à 
   await ajouterLivre(page, { name: 'a.pdf', buffer: await imprimer(browser, true) }, { Titre: 'Livre inventé au titre assez long', Auteur: 'Auteur inventé' }, 'Histoires des prophètes');
   await ajouterLivre(page, { name: 'b.pdf', buffer: await imprimer(browser, false) }, { Titre: 'Deuxième', Auteur: 'Auteur' }, 'Hadith');
   for (const nom of ['Livre inventé au titre assez long', 'Deuxième']) {
-    await page.getByRole('article', { name: nom }).getByRole('link', { name: 'Commencer la lecture' }).click();
+    await (await feuilleter(page, page.getByRole('article', { name: nom }))).getByRole('link', { name: 'Commencer la lecture' }).click();
     await page.getByRole('button', { name: 'Page suivante' }).click();
     await page.getByRole('link', { name: 'Retour à Ma bibliothèque' }).click();
   }
-  await expect(page.getByText(/^Dernière lecture le/)).toHaveCount(2);
   for (const [nom, width, height, marge] of [['petit', 320, 568, 0], ['compact', 360, 640, 0], ['avec bouton', 375, 667, 0], ['courant', 390, 844, 34], ['grand', 430, 932, 34], ['petit couché', 568, 320, 0], ['compact couché', 667, 375, 0], ['courant couché', 844, 390, 21], ['grand couché', 932, 430, 21], ['tablette', 820, 1180, 20], ['tablette couchée', 1024, 768, 20], ['grande tablette', 1180, 820, 20], ['ordinateur', 1440, 900, 0]] as const) {
     await page.setViewportSize({ width, height });
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: marge } });
     await page.goto('./#/religion/bibliotheque');
     await page.reload();
-    await expect(page.getByRole('article').getByRole('img')).toHaveCount(2);
-    const r = await page.evaluate(() => {
-      const barre = [...document.querySelectorAll('nav.barre')].find((n) => getComputedStyle(n).display !== 'none'), limite = barre ? barre.getBoundingClientRect().top : innerHeight, tete = document.querySelector('.tete')?.getBoundingClientRect().bottom ?? 0;
-      scrollTo(0, document.documentElement.scrollHeight);
-      const cartes = [...document.querySelectorAll('.livre-biblio')], place = limite - Math.max(...cartes.map((c) => c.getBoundingClientRect().bottom)), decor = limite - document.querySelector('.horizon-biblio')!.getBoundingClientRect().bottom;
-      // Chaque élément des cartes peut venir entièrement entre l'en-tête et la barre, et y reçoit le toucher.
-      const caches = cartes.flatMap((c) => [...c.querySelectorAll<HTMLElement>('h2, .infos-biblio p, .ligne-biblio, .suivi-biblio > .discret, .actions > *, .suite-biblio')]).filter((e) => {
-        e.scrollIntoView({ block: 'end' });
-        const b = e.getBoundingClientRect(), dessus = document.elementFromPoint(b.left + b.width / 2, b.bottom - 3);
-        return b.bottom > limite - (barre ? 8 : -1) || b.top < tete || !(e === dessus || e.contains(dessus) || dessus?.contains(e));
-      }).map((e) => e.textContent);
-      return { place, decor, caches, large: document.documentElement.scrollWidth <= innerWidth };
-    });
-    if (process.env.MESURE) { console.log(nom, JSON.stringify(r)); continue; }
-    expect(r, nom).toMatchObject({ caches: [], large: true });
-    expect(r.place, nom).toBeGreaterThanOrEqual(16);
-    expect(Math.round(r.decor), nom).toBeGreaterThanOrEqual(width < 1100 ? 8 : 0);
+    // Sur téléphone, les livres se feuillettent, sans le décor du bas : chaque page est contrôlée.
+    const etroit = width < 620, suivants = page.getByRole('button', { name: 'Livres suivants' });
+    if (!etroit) await expect(page.getByRole('article').getByRole('img')).toHaveCount(2);
+    for (let vus = 0; vus < 2;) {
+      await expect(page.getByRole('article').getByRole('img').first()).toBeVisible();
+      vus += await page.getByRole('article').count();
+      const r = await page.evaluate(() => {
+        const barre = [...document.querySelectorAll('nav.barre')].find((n) => getComputedStyle(n).display !== 'none'), limite = barre ? barre.getBoundingClientRect().top : innerHeight, tete = document.querySelector('.tete')?.getBoundingClientRect().bottom ?? 0;
+        scrollTo(0, document.documentElement.scrollHeight);
+        const cartes = [...document.querySelectorAll('.livre-biblio')].filter((c) => c.checkVisibility()), place = limite - Math.max(...cartes.map((c) => c.getBoundingClientRect().bottom)), decor = limite - (document.querySelector('.horizon-biblio')?.getBoundingClientRect().bottom ?? 0);
+        // Chaque élément des cartes peut venir entièrement entre l'en-tête et la barre, et y reçoit le toucher.
+        const caches = cartes.flatMap((c) => [...c.querySelectorAll<HTMLElement>('h2, .infos-biblio p, .ligne-biblio, .suivi-biblio > .discret, .actions > *, .suite-biblio')]).filter((e) => {
+          e.scrollIntoView({ block: 'end' });
+          const b = e.getBoundingClientRect(), dessus = document.elementFromPoint(b.left + b.width / 2, b.bottom - 3);
+          return b.bottom > limite - (barre ? 8 : -1) || b.top < tete || !(e === dessus || e.contains(dessus) || dessus?.contains(e));
+        }).map((e) => e.textContent);
+        return { place, decor, caches, large: document.documentElement.scrollWidth <= innerWidth };
+      });
+      if (process.env.MESURE) { console.log(nom, JSON.stringify(r)); break; }
+      expect(r, nom).toMatchObject({ caches: [], large: true });
+      expect(r.place, nom).toBeGreaterThanOrEqual(16);
+      expect(Math.round(r.decor), nom).toBeGreaterThanOrEqual(width < 1100 ? 8 : 0);
+      if (vus < 2) await suivants.click();
+    }
   }
   expect(problemes).toEqual([]);
   await contexte.close();

@@ -26,23 +26,29 @@ function Defile({ page, children }: { page: string; children: ReactNode }) {
   const cadre = useRef<HTMLDivElement>(null), [place, setPlace] = useState({ ici: 0, total: 0 });
   useLayoutEffect(() => {
     const c = cadre.current!, debut = (l: HTMLElement[], i: number) => l[i]!.offsetLeft - l[0]!.offsetLeft;
+    const voulu = regardes.get(page) ?? 0;
+    let touche = false, connus = -1;
     const suivre = () => {
-      const l = panneauxDe(c), ici = l.length > 1 ? Math.min(l.length - 1, Math.round(c.scrollLeft / debut(l, 1))) : 0;
+      const l = panneauxDe(c);
+      // Des panneaux arrivés après coup (un livre qui se lit) décaleraient ce que l'on voit : tant que personne n'a rien fait glisser, on reste où l'on voulait arriver.
+      if (!touche && l.length !== connus && l.length > 1) c.scrollLeft = debut(l, Math.min(voulu, l.length - 1));
+      connus = l.length;
+      const ici = l.length > 1 ? Math.min(l.length - 1, Math.round(c.scrollLeft / debut(l, 1))) : 0;
       setPlace((p) => (p.ici === ici && p.total === l.length ? p : { ici, total: l.length }));
-      regardes.set(page, ici);
+      if (touche) regardes.set(page, ici);
       // Un panneau trop long défile chez lui. Un fondu signale qu'il en reste dessous.
       for (const p of l) p.toggleAttribute('data-suite', p.scrollHeight - p.clientHeight - p.scrollTop > 6);
     };
-    const l = panneauxDe(c), i = Math.min(regardes.get(page) ?? 0, l.length - 1);
-    if (i > 0) c.scrollLeft = debut(l, i);
     suivre();
     const tailles = new ResizeObserver(suivre), contenu = new MutationObserver(suivre);
     tailles.observe(c); contenu.observe(c, { childList: true, subtree: true });
     // En capture : le défilement d'un panneau ne remonte pas.
     // Au clavier, l'aimantation ramènerait au bloc précédent : celui qui reçoit le focus vient à l'écran.
-    const viser = (e: FocusEvent) => { const l = panneauxDe(c), i = l.findIndex((p) => p.contains(e.target as Node)); if (i >= 0 && l.length > 1 && i !== Math.round(c.scrollLeft / debut(l, 1))) c.scrollLeft = debut(l, i); };
+    const gestes = ['pointerdown', 'touchstart', 'wheel'] as const, agir = () => { touche = true; };
+    for (const g of gestes) c.addEventListener(g, agir, { passive: true });
+    const viser = (e: FocusEvent) => { agir(); const l = panneauxDe(c), i = l.findIndex((p) => p.contains(e.target as Node)); if (i >= 0 && l.length > 1 && i !== Math.round(c.scrollLeft / debut(l, 1))) c.scrollLeft = debut(l, i); };
     c.addEventListener('focusin', viser); c.addEventListener('scroll', suivre, true); c.addEventListener('toggle', suivre, true);
-    return () => { tailles.disconnect(); contenu.disconnect(); c.removeEventListener('focusin', viser); c.removeEventListener('scroll', suivre, true); c.removeEventListener('toggle', suivre, true); };
+    return () => { tailles.disconnect(); contenu.disconnect(); for (const g of gestes) c.removeEventListener(g, agir); c.removeEventListener('focusin', viser); c.removeEventListener('scroll', suivre, true); c.removeEventListener('toggle', suivre, true); };
   }, [page]);
   return <><div ref={cadre} className="defile-p">{children}</div><Place {...place} /></>;
 }

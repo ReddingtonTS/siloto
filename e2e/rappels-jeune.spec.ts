@@ -141,15 +141,16 @@ test('rappels ponctuels : plusieurs dates, une heure chacune, modification et su
   await expect(page.getByRole('main')).not.toContainText(/manqué|raté|oublié/i);
   for (const [nom, width, height] of [['telephone', 390, 844], ['tablette', 1280, 800], ['ordinateur', 1536, 864], ['petit', 360, 740]] as const) {
     await page.setViewportSize({ width, height });
-    if (width < 760) await page.locator('summary', { hasText: 'Rappels de jeûne' }).click();
+    if (width < 760) await page.getByRole('button', { name: /^Rappels de jeûne/ }).click();
     await dates.getByRole('button', { name: 'Programmer un rappel' }).click();
-    await boite.getByRole('button', { name: 'Mois suivant' }).click();
-    for (const j of [5, 6, 8]) await boite.getByRole('button', { name: new RegExp(`\\s${j} (janvier|février)`) }).click();
+    await boite.last().getByRole('button', { name: 'Mois suivant' }).click();
+    for (const j of [5, 6, 8]) await boite.last().getByRole('button', { name: new RegExp(`\\s${j} (janvier|février)`) }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('dialog')].every((d) => d.scrollWidth <= d.clientWidth)), nom).toBe(true);
     await photo(page, `j8-${nom}`);
-    await boite.getByRole('button', { name: 'Fermer' }).click();
+    await boite.last().getByRole('button', { name: 'Fermer' }).click();
     await dates.scrollIntoViewIfNeeded();
     await photo(page, `j9-${nom}`);
+    if (width < 760) await boite.getByRole('button', { name: 'Fermer' }).click();
   }
   expect(problemes).toEqual([]);
   await contexte.close();

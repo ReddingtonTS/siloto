@@ -9,6 +9,7 @@ import { Annulable, Boite, useMaintenant, visibles } from '../../composants.tsx'
 import { changer, useFiches } from '../../etat.ts';
 import { jourLong } from '../../formulaire.tsx';
 import { Icone } from '../../icones.tsx';
+import { useEtroit } from '../../panneaux.tsx';
 import { autorisation, notifier, usePonctuels, useReglageJeune, type Autorisation } from '../../rappels-jeune.tsx';
 import { remettre } from '../../sans-compte/sauvegarde.ts';
 
@@ -32,7 +33,9 @@ const surLargeur = (f: () => void) => (deuxColonnes.addEventListener('change', f
 
 /** Panneau toujours ouvert dans la colonne latérale, repliable sur téléphone. */
 function Panneau({ nom, icone, note, children }: { nom: string; icone: 'cloche' | 'historique'; note?: string | undefined; children: ReactNode }) {
-  const large = useSyncExternalStore(surLargeur, () => deuxColonnes.matches);
+  const large = useSyncExternalStore(surLargeur, () => deuxColonnes.matches), etroit = useEtroit();
+  // Sur téléphone, la fenêtre porte déjà le titre.
+  if (etroit) return <section className="section panneau-jeunes" aria-label={nom}>{children}</section>;
   const titre = <h2><Icone nom={icone} taille={28} />{nom}</h2>;
   return large
     ? <section className="carte panneau-jeunes" aria-label={nom}>{titre}{children}</section>
@@ -44,7 +47,7 @@ export function Jeunes() {
   const fiches = visibles<Jeune>(useFiches('jeune')).map((f) => f.champs), genres = new Map(fiches.map((f) => [f.jour, f.genre])), mois = parMois(fiches);
   const [vu, setVu] = useState(ceMois), [choisi, setChoisi] = useState(aujourdhui), [saisie, setSaisie] = useState(false);
   const [fait, setFait] = useState<{ cle: number; texte: string; annuler: () => void }>();
-  const calendrier = useRef<HTMLElement>(null);
+  const calendrier = useRef<HTMLElement>(null), etroit = useEtroit(), [volet, setVolet] = useState<'rappels' | 'historique' | null>(null), reglage = useReglageJeune(), ponctuels = aVenir(usePonctuels() ?? [], aujourdhui).length;
   const annoncer: Annoncer = (texte, annuler) => setFait({ cle: Date.now(), texte, annuler });
   const enregistrer = async (jour: string) => {
     await noter(jour);
@@ -56,15 +59,26 @@ export function Jeunes() {
   const debut = lundi(`${vu}-01`), cases = Array.from({ length: decaler(debut, 35).startsWith(vu) ? 42 : 35 }, (_, i) => decaler(debut, i));
   const visible = choisi.startsWith(vu), genre = genres.get(choisi), ancien = genre && ANCIENS[genre], n = mois.get(vu), anciens = cases.some((j) => j.startsWith(vu) && ANCIENS[genres.get(j) ?? 'volontaire']);
   const duMois = mois.get(ceMois), total = totalAnnee(mois, cetteAnnee);
+  const rappels = <Rappels maintenant={maintenant} genres={genres} enregistrer={enregistrer} annoncer={annoncer} />;
+  const historique = <Historique mois={mois} annee={cetteAnnee} ouvrir={(m) => { setVu(m); setVolet(null); if (!etroit) calendrier.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }} />;
+  const message = fait && <Annulable key={fait.cle} texte={fait.texte} annuler={fait.annuler} fin={() => setFait(undefined)} />;
+  const prevus = ponctuels > 0 || (!reglage?.pause && RAPPELS.some((r) => reglage?.[r.cle]));
 
   return (
     <>
       <div className="corps-jeunes">
         <div className="colonne-jeunes">
-          <dl className="stats-jeunes">
+          {etroit ? <div className="haut-jeunes">
+            <dl className="carte stats-jeunes">
+              <div><dt>ce mois-ci</dt><dd>{duMois ? jours(duMois) : 'Rien de noté'}</dd></div>
+              <div><dt>en {cetteAnnee}</dt><dd>{total ? jours(total) : 'Rien de noté'}</dd></div>
+            </dl>
+            <button type="button" className="carte" aria-label={`Rappels de jeûne${prevus ? ', actifs' : ''}`} onClick={() => setVolet('rappels')}><Icone nom="cloche" taille={20} />Rappels{prevus && <i />}</button>
+            <button type="button" className="carte" aria-label="Mon historique" onClick={() => setVolet('historique')}><Icone nom="historique" taille={20} />Historique</button>
+          </div> : <dl className="stats-jeunes">
             <div className="carte"><span className="medaillon"><Icone nom="salat" taille={34} /></span><div><dt>Jeûnes volontaires</dt><dd className={duMois ? 'chiffre' : 'rien'}>{duMois ? jours(duMois) : 'Rien de noté'}</dd><dd>Ce mois-ci</dd></div></div>
             <div className="carte"><span className="medaillon"><Icone nom="barres" taille={30} /></span><div><dt>Total annuel</dt><dd className={total ? 'chiffre' : 'rien'}>{total ? jours(total) : 'Rien de noté'}</dd><dd>En {cetteAnnee}</dd></div></div>
-          </dl>
+          </dl>}
           <section className="carte calendrier-jeunes" aria-label="Calendrier des jeûnes" ref={calendrier}>
             <div className="mois-jeunes">
               <button type="button" className="rond" aria-label="Mois précédent" onClick={() => setVu(decalerMois(vu, -1))}><Icone nom="avant" /></button>
@@ -81,20 +95,18 @@ export function Jeunes() {
             <p className="legende-jeunes"><span><i className="jeune" />Jeûne volontaire{n ? ` (${n})` : ''}</span><span><i />Aucun jeûne enregistré</span>{anciens && <span><i className="ancien" />Ancienne note</span>}</p>
             {visible && (
               <div className="jour-jeune" role="status">
-                <p><strong>{majuscule(dateDe(choisi).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}</strong><span>{genre === 'volontaire' ? 'Jeûne volontaire enregistré' : ancien ? `« ${ancien} », ancienne note conservée pour le futur espace Ramadan` : 'Aucun jeûne enregistré'}</span><small>{dateHegirienne(choisi)}, date calculée</small></p>
+                <p><strong>{majuscule(dateDe(choisi).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }))}</strong><span>{genre === 'volontaire' ? 'Jeûne volontaire enregistré' : ancien ? `« ${ancien} », ancienne note conservée pour le futur espace Ramadan` : 'Aucun jeûne enregistré'}</span>{!etroit && <small>{dateHegirienne(choisi)}, date calculée</small>}</p>
                 {genre === 'volontaire' && <button type="button" className="petit" onClick={() => enlever(choisi)}>Retirer</button>}
               </div>
             )}
             <button type="button" className="enregistrer-jeune" onClick={() => setSaisie(true)}><Icone nom="ajout" taille={26} />Enregistrer un jeûne</button>
           </section>
         </div>
-        <div className="colonne-jeunes">
-          <Rappels maintenant={maintenant} genres={genres} enregistrer={enregistrer} annoncer={annoncer} />
-          <Historique mois={mois} annee={cetteAnnee} ouvrir={(m) => { setVu(m); calendrier.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }} />
-        </div>
+        {!etroit && <div className="colonne-jeunes">{rappels}{historique}</div>}
       </div>
       {saisie && <Saisie depart={visible && !genre ? choisi : aujourdhui} aujourdhui={aujourdhui} genres={genres} valider={enregistrer} fermer={() => setSaisie(false)} />}
-      {fait && <Annulable key={fait.cle} texte={fait.texte} annuler={fait.annuler} fin={() => setFait(undefined)} />}
+      {volet && <Boite titre={volet === 'rappels' ? 'Rappels de jeûne' : 'Mon historique'} fermer={() => setVolet(null)}>{volet === 'rappels' ? rappels : historique}{message}</Boite>}
+      {!volet && message}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /**
  * Va à un écran, et attend qu'il ait remplacé le précédent. Sans cette attente, l'essai suivant pouvait toucher
@@ -40,4 +40,21 @@ export async function deplier(page: Page, nom: string) {
   const pli = page.getByRole('group', { name: nom, exact: true });
   await pli.waitFor();
   if (!(await pli.evaluate((x: HTMLDetailsElement) => x.open))) await pli.locator('summary').first().click();
+}
+
+/** Change de rubrique dans Religion : par les onglets, ou sur téléphone par le titre de la page, qui ouvre leur liste. */
+export async function rubrique(page: Page, nom: string) {
+  const parties = page.getByRole('group', { name: 'Parties de Religion' }), titre = page.locator('.tete-r h1 button');
+  await parties.or(titre).first().waitFor();
+  if (await titre.isVisible()) await titre.click();
+  await parties.getByRole('link', { name: nom, exact: true }).click();
+}
+
+/** Sur téléphone, une liste montre ce qui tient à l'écran : tourne ses pages jusqu'à ce que l'élément y soit. */
+export async function feuilleter(page: Page, element: Locator, quoi = 'Livres') {
+  const suivants = page.getByRole('button', { name: `${quoi} suivants` }), precedents = page.getByRole('button', { name: `${quoi} précédents` });
+  await element.or(suivants).first().waitFor();
+  while (!(await element.count()) && await precedents.isEnabled()) await precedents.click();
+  while (!(await element.count()) && await suivants.isEnabled()) await suivants.click();
+  return element;
 }

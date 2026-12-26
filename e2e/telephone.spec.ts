@@ -54,7 +54,7 @@ test('sur téléphone, le haut des pages laisse vite la place au contenu', async
   const { contexte, page, problemes } = await commencer(browser, 400, 793);
   await expect(page.getByRole('main')).toBeVisible();
   // Ce que l'on vient lire commence dans les deux premiers cinquièmes de l'écran.
-  for (const [adresse, contenu, limite] of [['finances', '.budgets-mois', 360], ['religion', '.entete + *', 310], ['sport', '.cartes-s', 240], ['famille', '.panneau', 160]] as const) {
+  for (const [adresse, contenu, limite] of [['finances', '.budgets-mois', 360], ['religion', '.entete + *', 160], ['sport', '.cartes-s', 240], ['famille', '.panneau', 160]] as const) {
     await page.goto(`./#/${adresse}`);
     expect((await page.locator(contenu).first().boundingBox())!.y, adresse).toBeLessThan(limite);
   }
@@ -65,6 +65,8 @@ test('sur téléphone, le haut des pages laisse vite la place au contenu', async
   ] as const) for (const width of [320, 400]) {
     await page.setViewportSize({ width, height: 793 });
     await page.goto(`./#/${adresse}`);
+    // Dans Religion, le titre ouvre la liste des rubriques.
+    if (adresse === 'religion' && !(await page.getByRole('dialog').count())) await page.getByRole('button', { name: 'Lecture', exact: true }).click();
     for (const name of noms) {
       const c = page.getByRole('main').getByRole(role, { name, exact: true }).first();
       await expect(c).toBeVisible();

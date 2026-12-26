@@ -9,12 +9,22 @@ const FENETRES: [string, string, string | RegExp, string | RegExp][] = [
 ];
 async function ouvrirFenetre(page: Page, adresse: string, bouton: string | RegExp) {
   await page.goto(`./#/${adresse}`);
-  // Sur téléphone, les rappels de jeûne sont repliés.
-  const pli = page.locator('.panneau-jeunes summary').first();
-  if (bouton === 'Programmer un rappel' && await pli.isVisible()) await pli.click();
+  // Sur téléphone, les rappels de jeûne ont leur fenêtre.
+  const rappels = page.locator('.haut-jeunes').getByRole('button', { name: /^Rappels de jeûne/ });
+  await page.locator('.stats-jeunes').or(page.locator('main:not(.page-jeunes)')).first().waitFor();
+  if (bouton === 'Programmer un rappel' && await rappels.isVisible()) await rappels.click();
   await page.getByRole('main').getByRole('button', { name: bouton, exact: true }).first().click();
 }
-const boite = (page: Page) => page.getByRole('dialog');
+// La dernière ouverte : sur téléphone, celle d'un rappel vient par-dessus celle des rappels de jeûne.
+const boite = (page: Page) => page.getByRole('dialog').last();
+
+async function toutFermer(page: Page) {
+  const ouvertes = page.getByRole('dialog');
+  for (let n = await ouvertes.count(); n > 0; n--) {
+    await boite(page).getByRole('button', { name: 'Fermer' }).click();
+    await expect(ouvertes).toHaveCount(n - 1);
+  }
+}
 
 /** Le titre, « Fermer » et la commande principale se touchent du début à la fin, et aucun champ ne finit derrière. */
 async function verifier(page: Page, quoi: string, commande: string | RegExp) {
@@ -39,8 +49,7 @@ for (const [nom, width, height] of [['telephone-etroit', 320, 640], ['telephone'
       await ouvrirFenetre(page, adresse, bouton);
       await verifier(page, `${quoi} ${nom}`, commande);
       await photo(page, `fenetre-${quoi}-${nom}`);
-      await boite(page).getByRole('button', { name: 'Fermer' }).click();
-      await expect(boite(page)).toHaveCount(0);
+      await toutFermer(page);
     }
     expect(problemes).toEqual([]);
     await contexte.close();
@@ -60,7 +69,7 @@ test('le clavier du téléphone : la fenêtre se range au-dessus, le champ et le
     expect(await boite(page).evaluate((d) => d.getBoundingClientRect().bottom <= innerHeight - 320 + 1), quoi).toBe(true);
     if (await champ.count()) expect(await champ.evaluate((e) => { const r = e.getBoundingClientRect(), d = e.closest('dialog')!; return e !== document.activeElement || (r.bottom <= innerHeight - 320 && r.top >= d.getBoundingClientRect().top); }), `${quoi}, champ`).toBe(true);
     await verifier(page, `${quoi} avec clavier`, commande);
-    await boite(page).getByRole('button', { name: 'Fermer' }).click();
+    await toutFermer(page);
   }
   expect(problemes).toEqual([]);
   await contexte.close();

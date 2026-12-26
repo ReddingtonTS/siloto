@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { aller } from './navigation.ts';
+import { aller, rubrique } from './navigation.ts';
 import { commencer, photo } from './sans-compte.ts';
 
 const enregistrer = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Enregistrer', exact: true }).click();
@@ -104,7 +104,7 @@ test('famille, projets, calendrier et recherche', async ({ browser }) => {
 
 test('religion, poids et bilans', async ({ browser }) => {
   const { page, problemes, contexte } = await commencer(browser);
-  const partie = (nom: string) => page.getByRole('group', { name: 'Parties de Religion' }).getByRole('link', { name: nom }).click();
+  const partie = (nom: string) => rubrique(page, nom);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await contexte.setOffline(true);
@@ -114,7 +114,9 @@ test('religion, poids et bilans', async ({ browser }) => {
     await expect(region(page, 'Où vous en êtes')).toContainText('Lire le Coran');
     await photo(page, 'b8-coran');
     await partie('Mémorisation');
+    await page.getByRole('button', { name: 'Options', exact: true }).click();
     await page.getByLabel('Rechercher une sourate').fill('fatiha');
+    await page.getByRole('button', { name: /^Voir / }).click();
     await page.getByRole('link', { name: '1. Al Fâtiha, non commencée' }).click();
     await expect(page.getByRole('alert')).toContainText("dès que vous aurez du réseau");
     await page.getByRole('button', { name: 'Options de la sourate' }).click();

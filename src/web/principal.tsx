@@ -26,6 +26,7 @@ import './style/planning.css';
 import './style/famille.css';
 import './style/projets.css';
 import './style/bilans.css';
+import './style/religion-telephone.css';
 
 /** Une mise à jour recharge la page, mais jamais pendant une saisie. */
 const recharger = () => {

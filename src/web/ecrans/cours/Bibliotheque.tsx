@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { pluriel } from '../../../partage/bilans.ts';
 import { seanceA } from '../../../partage/ouvrage.ts';
 import { Icone } from '../../icones.tsx';
+import { useEtroit } from '../../panneaux.tsx';
 import { empreinte, ErreurCopie, remettre } from '../../sans-compte/sauvegarde.ts';
 import type { OuvrageLocal } from '../../base-locale.ts';
 import { Explorer } from './Explorer.tsx';
@@ -12,13 +13,13 @@ import { adresseVue, useHauteur, useVue } from './vues.ts';
 import { PROTEGEE } from '../../mode.ts';
 
 export function Bibliotheque() {
-  const cles = useCles();
+  const cles = useCles(), etroit = useEtroit();
   if (!cles) return null;
   return cles.length ? <>{cles.map((c) => <Livre key={c} cle={c} />)}</> : (
     <section className="section" aria-label="Livre de cours"><div className="carte ajout-livre">
       <span className="couverture-livre" aria-hidden="true"><Icone nom="dome" taille={40} /></span>
       <div><h2>Ajouter votre livre de cours</h2>
-        <p>Choisissez le PDF d'origine de vos cours de sciences islamiques, en 29 séances et 80 pages. Siloto vérifie qu'il est identique à l'original, puis prépare son sommaire, ses thèmes et sa recherche.</p>
+        <p>{etroit ? "Le PDF d'origine de vos cours, en 29 séances et 80 pages. Siloto le vérifie, puis prépare son sommaire et sa recherche." : "Choisissez le PDF d'origine de vos cours de sciences islamiques, en 29 séances et 80 pages. Siloto vérifie qu'il est identique à l'original, puis prépare son sommaire, ses thèmes et sa recherche."}</p>
         <Importer />
         <p className="discret">{PROTEGEE ? 'Le livre rejoint vos autres appareils, chiffré avant de partir.' : "Le livre reste sur cet appareil et n'est envoyé nulle part."} Il fait partie de vos copies de sauvegarde.</p></div>
     </div></section>
@@ -68,7 +69,7 @@ function AjouterInventaire({ ouvrage, illisible }: { ouvrage: OuvragePret; illis
 }
 
 function Livre({ cle }: { cle: string }) {
-  const { ouvrage, altere } = useOuvrage(cle), reprise = useReprise(cle), [erreur, setErreur] = useState('');
+  const etroit = useEtroit(), { ouvrage, altere } = useOuvrage(cle), reprise = useReprise(cle), [erreur, setErreur] = useState('');
   const inv = useInventaire(ouvrage), q = useQuestions(ouvrage), ouverte = useVue(), vue = ouverte?.cle === cle ? ouverte.vue : null;
   useHauteur(inv && reprise !== undefined && vue ? adresseVue(cle, vue) : null);
   if (altere) return <section className="section" aria-label="Livre de cours"><div className="carte"><h2>Livre à importer de nouveau</h2><p role="alert" className="alerte">Le livre gardé sur cet appareil ne peut plus être lu ou n'est plus identique à l'original. Vos autres données ne sont pas touchées.</p><Importer /></div></section>;
@@ -76,27 +77,33 @@ function Livre({ cle }: { cle: string }) {
   const { index } = ouvrage, ici = reprise && seanceA(index, reprise), dates = index.seances.flatMap((s) => s.date ?? []);
   // Une vue ouverte occupe tout l'écran : la couverture attend à « Mes cours ».
   if (inv && vue) return <section className="section" aria-label="Livre de cours"><p className="fil-livre retour-livre"><a href="#/religion/cours"><Icone nom="avant" taille={18} />{ouvrage.titre}</a></p><div className="carte"><Parcours index={index} cle={cle} inv={inv} vue={vue} questions={q?.questions} /></div></section>;
+  const couverture = (
+    <div className="carte livre">
+      <span className="couverture-livre" aria-hidden="true"><Icone nom="dome" taille={44} /></span>
+      <div><h2>{ouvrage.titre}</h2>
+        <p>{pluriel(index.seances.length, 'séance', 'séances')}, {index.formats.length} pages{dates.length > 1 ? `, du ${dates[0]} au ${dates.at(-1)}` : ''}</p>
+        <p className="integrite-livre"><Icone nom="valide" taille={18} />Identique à l'original</p>
+        {reprise && <p className="discret">Dernière lecture : page {reprise.page}{ici ? `, séance ${ici.n}` : ''}</p>}
+        <div className="actions">
+          <a className="bouton principal" href={`#/religion/cours/${cle}`}><Icone nom="livre" taille={19} />{reprise ? 'Reprendre la lecture' : 'Commencer la lecture'}</a>
+          <button type="button" className="bouton" onClick={() => { setErreur(''); telecharger(ouvrage).catch((e: unknown) => setErreur(e instanceof ErreurCopie ? e.message : "Le livre n'a pas pu être remis.")); }}><Icone nom="telecharger" taille={19} />PDF d'origine</button>
+        </div>
+        {erreur && <p role="alert" className="alerte">{erreur}</p>}</div>
+    </div>
+  );
+  const fiabilite = (
+    <details className="carte fiabilite-livre"><summary>Fiabilité du sommaire et des thèmes</summary>
+      <p>Le PDF n'est jamais modifié et fait foi. Le sommaire, les définitions et les thèmes en sont tirés automatiquement : chacun mène à sa page, pour vérifier.</p>
+      <ul>{index.signalements.map((s) => <li key={s}>{s}</li>)}</ul>
+      <p className="discret">Empreinte SHA-256 : <code>{ouvrage.empreinte}</code></p>
+      {inv && <><p>L'inventaire (édition {inv.source.edition}) range ce que dit le livre. Entre guillemets : le texte exact. Au-dessus : une description écrite pour s'y retrouver, qui n'est pas une citation.</p><AjouterInventaire ouvrage={ouvrage} illisible={false} /></>}</details>
+  );
   return (
-    <section className="section" aria-label="Livre de cours">
-      <div className="carte livre">
-        <span className="couverture-livre" aria-hidden="true"><Icone nom="dome" taille={44} /></span>
-        <div><h2>{ouvrage.titre}</h2>
-          <p>{pluriel(index.seances.length, 'séance', 'séances')}, {index.formats.length} pages{dates.length > 1 ? `, du ${dates[0]} au ${dates.at(-1)}` : ''}</p>
-          <p className="integrite-livre"><Icone nom="valide" taille={18} />Identique à l'original</p>
-          {reprise && <p className="discret">Dernière lecture : page {reprise.page}{ici ? `, séance ${ici.n}` : ''}</p>}
-          <div className="actions">
-            <a className="bouton principal" href={`#/religion/cours/${cle}`}><Icone nom="livre" taille={19} />{reprise ? 'Reprendre la lecture' : 'Commencer la lecture'}</a>
-            <button type="button" className="bouton" onClick={() => { setErreur(''); telecharger(ouvrage).catch((e: unknown) => setErreur(e instanceof ErreurCopie ? e.message : "Le livre n'a pas pu être remis.")); }}><Icone nom="telecharger" taille={19} />PDF d'origine</button>
-          </div>
-          {erreur && <p role="alert" className="alerte">{erreur}</p>}</div>
-      </div>
+    <section className="section contenu-livre" aria-label="Livre de cours">
+      {etroit ? <div className="groupe-p">{couverture}{fiabilite}</div> : couverture}
       <div className="carte">{inv ? <Parcours index={index} cle={cle} inv={inv} vue={{ o: 'themes' }} questions={q?.questions} /> : <Explorer index={index} cle={cle} />}</div>
       {!inv && <AjouterInventaire ouvrage={ouvrage} illisible={!!ouvrage.inventaire} />}
-      <details className="carte fiabilite-livre"><summary>Fiabilité du sommaire et des thèmes</summary>
-        <p>Le PDF n'est jamais modifié et fait foi. Le sommaire, les définitions et les thèmes en sont tirés automatiquement : chacun mène à sa page, pour vérifier.</p>
-        <ul>{index.signalements.map((s) => <li key={s}>{s}</li>)}</ul>
-        <p className="discret">Empreinte SHA-256 : <code>{ouvrage.empreinte}</code></p>
-        {inv && <><p>L'inventaire (édition {inv.source.edition}) range ce que dit le livre. Entre guillemets : le texte exact. Au-dessus : une description écrite pour s'y retrouver, qui n'est pas une citation.</p><AjouterInventaire ouvrage={ouvrage} illisible={false} /></>}</details>
+      {!etroit && fiabilite}
     </section>
   );
 }

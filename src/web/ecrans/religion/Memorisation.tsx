@@ -6,8 +6,10 @@ import type { ReglageMemo, Sourate, VersetMemo } from '../../../partage/types-fi
 import { Boite, ErreurSaisie, useEnvoi, visibles } from '../../composants.tsx';
 import { saisir, useFiches } from '../../etat.ts';
 import { jourLong } from '../../formulaire.tsx';
+import { useFeuillets } from '../../feuillets.tsx';
 import { Icone, type NomIcone } from '../../icones.tsx';
 import { sourateOuverte } from '../../modules.ts';
+import { useEtroit } from '../../panneaux.tsx';
 import { Ecoincon } from './DecorMemo.tsx';
 
 // Chargé à part : le lecteur, le texte et leurs empreintes n'alourdissent pas l'ouverture de Siloto.
@@ -42,7 +44,7 @@ const VUE: { filtre: Filtre; ordre: Ordre; toutes: Affichage; reviser: Affichage
 interface Ligne { p: Progression; part: number | null; /** À réviser, ou sue sans révision depuis trente jours. */ due: boolean }
 
 function Suivi({ l, notes, reglage, versLaRevision }: { l: Progression[]; notes: Sourate[]; reglage: ReglageMemo | undefined; versLaRevision: boolean }) {
-  const [vue, setVue] = useState(() => (versLaRevision ? { ...VUE, filtre: 'aReviser' as Filtre } : VUE)), [cherche, setCherche] = useState(''), [ajout, setAjout] = useState(false), section = useRef<HTMLElement>(null);
+  const [vue, setVue] = useState(() => (versLaRevision ? { ...VUE, filtre: 'aReviser' as Filtre } : VUE)), [cherche, setCherche] = useState(''), [ajout, setAjout] = useState(false), [reglages, setReglages] = useState(false), etroit = useEtroit(), section = useRef<HTMLElement>(null);
   const regler = (c: Partial<typeof VUE>) => { Object.assign(VUE, vue, c); setVue({ ...VUE }); };
   useEffect(() => { if (versLaRevision) section.current?.scrollIntoView({ block: 'start' }); }, [versLaRevision]);
   const jour = jourDe(new Date()), revoir = aReviser(l, jour), dues = new Set(revoir.map((p) => p.numero)), parNumero = new Map(notes.map((x) => [x.numero, x]));
@@ -59,18 +61,25 @@ function Suivi({ l, notes, reglage, versLaRevision }: { l: Progression[]; notes:
   const sues = combien('memorisee'), part = Math.round((100 * sues) / 114), maitrises = versetsMaitrises(l), derniere = reglage?.sourate;
   const titre = filtre ? `${FILTRES.find(([k]) => k === filtre)![1]}` : 'Toutes les sourates';
   const revue = (p: Progression) => void saisir('sourate', idSourate(p.numero), 'modifier', { numero: p.numero, revueLe: jour, ...(p.parVerset ? {} : { etat: 'memorisee' }) });
+  const vide = cherche.trim() ? 'Aucune sourate ne correspond à cette recherche.' : filtre === 'aReviser' ? "Rien à réviser aujourd'hui." : 'Aucune sourate ici.', cle = [filtre, ordre, affichage, cherche.trim()].join('|');
+  const options = () => setReglages(true);
+  const legende = <div className="plaque-memo legende-memo"><strong>Légende :</strong>{([['memorisee', 'Mémorisée (100 %)'], ['enCours', 'En cours (1 à 99 %)'], ['aRevoir', 'À réviser (à renforcer)'], ['aucune', 'Non commencée']] as const).map(([k, nom]) => <span key={k} className={k}><i><Icone nom={ICONE_ETAT[k]} taille={18} /></i>{nom}</span>)}
+    {lignes.some((x) => x.due && x.p.etat === 'memorisee') && <p>Le point doré signale une sourate mémorisée sans révision notée depuis 30 jours : elle compte aussi dans « À réviser ».</p>}</div>;
+  const reprise = derniere && <a className="reprise-memo" href={`#/religion/memorisation/${derniere}`}><Icone nom="casque" taille={22} />
+          <span><strong>Reprendre {sourate(derniere).nom}</strong><small>{!reglage.de || !reglage.a ? 'Dernière sourate ouverte' : reglage.de === reglage.a ? `Verset ${reglage.de}` : `Versets ${reglage.de} à ${reglage.a}`}</small></span><Icone nom="apres" taille={18} /></a>;
   return (
     <div className="suivi-memo">
+      {etroit ? reprise : <>
       <Ecoincon />
       <div className="tete-memo"><Icone nom="livre" taille={52} /><div><h2>Ma mémorisation</h2><p>Suivi de mes 114 sourates et de ma progression globale.</p></div>
-        {derniere && <a className="reprise-memo" href={`#/religion/memorisation/${derniere}`}><Icone nom="casque" taille={22} />
-          <span><strong>Reprendre {sourate(derniere).nom}</strong><small>{!reglage.de || !reglage.a ? 'Dernière sourate ouverte' : reglage.de === reglage.a ? `Verset ${reglage.de}` : `Versets ${reglage.de} à ${reglage.a}`}</small></span><Icone nom="apres" taille={18} /></a>}
+        {reprise}
       </div>
+      </>}
 
       <section className="plaque-memo bilan-memo" aria-label="Vue d'ensemble">
         <div className="global-memo">
           <div className="anneau-memo" aria-hidden="true"><svg viewBox="0 0 120 120"><defs><linearGradient id="am" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#6fe36c" /><stop offset="1" stopColor="#ffd25e" /></linearGradient></defs><circle cx="60" cy="60" r="51" />{sues > 0 && <circle className="part-am" cx="60" cy="60" r="51" pathLength={100} strokeDasharray={`${(100 * sues) / 114} 100`} />}</svg><strong>{part} %</strong></div>
-          <div><h3>Progression globale</h3><p><strong>{sues}</strong> / 114 sourates mémorisées</p>
+          <div><h3>Progression globale</h3><p><strong>{sues}</strong> / 114 sourates<span className="long-memo"> mémorisées</span></p>
             <div className="jauge-memo" role="progressbar" aria-label="Sourates mémorisées" aria-valuemin={0} aria-valuemax={114} aria-valuenow={sues}><i style={{ width: `${(100 * sues) / 114}%` }} /></div>
             <p>{n(maitrises, 'verset')} maîtrisé{maitrises > 1 ? 's' : ''}</p></div>
         </div>
@@ -78,6 +87,7 @@ function Suivi({ l, notes, reglage, versLaRevision }: { l: Progression[]; notes:
           <button type="button" key={k} className={k} aria-pressed={filtre === k} onClick={() => { regler({ filtre: filtre === k ? '' : k }); setCherche(''); }}><i><Icone nom={icone} taille={28} /></i><span>{nom} <strong>{combien(k)}</strong></span></button>))}</div>
       </section>
 
+      {etroit ? <Feuilles key={cle} cle={cle} titre={titre} lignes={montrees} grille={affichage === 'grille'} vide={vide} revue={revue} options={options} regle={filtre === 'aucune' || ordre !== 'coran' || !!cherche.trim()} /> : <>
       <div className="plaque-memo outils-memo">
         <label className="menu-memo"><Icone nom="filtre" taille={18} /><select aria-label="Afficher" value={filtre} onChange={(e) => regler({ filtre: e.target.value as Filtre })}>{[['', 'Toutes'] as const, ...FILTRES].map(([k, nom]) => <option key={k} value={k}>{nom} ({combien(k)})</option>)}</select></label>
         <div className="puces-memo" role="group" aria-label="Filtrer">{FILTRES.map(([k, nom, icone]) => <button type="button" key={k} className={k} aria-pressed={filtre === k} onClick={() => regler({ filtre: filtre === k ? '' : k })}><i><Icone nom={icone} taille={14} /></i>{nom}</button>)}</div>
@@ -89,15 +99,42 @@ function Suivi({ l, notes, reglage, versLaRevision }: { l: Progression[]; notes:
         <div className="tete-sourates"><h3><Icone nom="parchemin" taille={24} /><span aria-live="polite">{titre} ({montrees.length})</span></h3>
           <input type="search" aria-label="Rechercher une sourate" placeholder="Nom ou numéro" value={cherche} onChange={(e) => setCherche(e.target.value)} />
           {combien('aucune') > 0 && <button type="button" className="bouton principal" aria-label="Ajouter une sourate" onClick={() => setAjout(true)}><Icone nom="plus" taille={19} /><span>Ajouter<span> une sourate</span></span></button>}</div>
-        {!montrees.length && <p className="rien-memo">{cherche.trim() ? 'Aucune sourate ne correspond à cette recherche.' : filtre === 'aReviser' ? "Rien à réviser aujourd'hui." : 'Aucune sourate ici.'}</p>}
+        {!montrees.length && <p className="rien-memo">{vide}</p>}
         {affichage === 'grille' ? <ul className="grille-memo">{montrees.map((x) => <li key={x.p.numero}><Case {...x} /></li>)}</ul>
           : <ul className="liste-memo">{montrees.map((x) => <li key={x.p.numero}><Rangee {...x} revue={revue} /></li>)}</ul>}
       </section>
 
-      <div className="plaque-memo legende-memo"><strong>Légende :</strong>{([['memorisee', 'Mémorisée (100 %)'], ['enCours', 'En cours (1 à 99 %)'], ['aRevoir', 'À réviser (à renforcer)'], ['aucune', 'Non commencée']] as const).map(([k, nom]) => <span key={k} className={k}><i><Icone nom={ICONE_ETAT[k]} taille={18} /></i>{nom}</span>)}
-        {lignes.some((x) => x.due && x.p.etat === 'memorisee') && <p>Le point doré signale une sourate mémorisée sans révision notée depuis 30 jours : elle compte aussi dans « À réviser ».</p>}</div>
+      {legende}
+      </>}
+      {reglages && <Boite titre="Options" fermer={() => setReglages(false)}><form className="options-memo" onSubmit={(e) => { e.preventDefault(); setReglages(false); }}>
+        <label>Rechercher une sourate<input type="search" placeholder="Nom ou numéro" value={cherche} onChange={(e) => setCherche(e.target.value)} /></label>
+        <div className="deux">
+          <label>Afficher<select value={filtre} onChange={(e) => regler({ filtre: e.target.value as Filtre })}>{[['', 'Toutes'] as const, ...FILTRES].map(([k, nom]) => <option key={k} value={k}>{nom} ({combien(k)})</option>)}</select></label>
+          <label>Ordre<select value={ordre} onChange={(e) => regler({ ordre: e.target.value as Ordre })}>{ORDRES.map(([k, nom]) => <option key={k} value={k}>{nom}</option>)}</select></label>
+        </div>
+        <div className="choix" role="group" aria-label="Présentation">{([['grille', 'En grille'], ['liste', 'En liste']] as const).map(([k, nom]) => <button type="button" key={k} aria-pressed={affichage === k} onClick={() => regler(filtre === 'aReviser' ? { reviser: k } : { toutes: k })}>{nom}</button>)}</div>
+        {combien('aucune') > 0 && <button type="button" className="bouton" onClick={() => { setReglages(false); setAjout(true); }}><Icone nom="plus" taille={19} />Ajouter une sourate</button>}
+        {legende}
+        <div className="actions"><button type="submit" className="bouton principal">{montrees.length ? `Voir ${n(montrees.length, 'sourate')}` : 'Aucune sourate trouvée'}</button></div>
+      </form></Boite>}
       {ajout && <Ajouter libres={lignes.filter((x) => !x.p.etat).map((x) => x.p.numero)} fermer={() => setAjout(false)} />}
     </div>
+  );
+}
+
+/** Le feuillet regardé, retrouvé au retour d'une sourate tant que rien d'autre n'est demandé. */
+const FEUILLET = { cle: '', pile: [0] };
+
+/** Sur téléphone : les sourates qui tiennent à l'écran, et des flèches pour les autres. */
+function Feuilles({ cle, titre, lignes, grille, vide, revue, options, regle }: { cle: string; titre: string; lignes: Ligne[]; grille: boolean; vide: string; revue: (p: Progression) => void; options: () => void; /** Une recherche, un tri ou un filtre que les compteurs ne montrent pas. */ regle: boolean }) {
+  if (FEUILLET.cle !== cle) Object.assign(FEUILLET, { cle, pile: [0] });
+  const { liste, vues, commande } = useFeuillets(lignes.length, 'Sourates précédentes', 'Sourates suivantes', FEUILLET);
+  return (
+    <section className="plaque-memo sourates-memo" aria-label={titre}>
+      {!lignes.length && <p className="rien-memo">{vide}</p>}
+      <ul ref={liste} className={grille ? 'grille-memo' : 'liste-memo'}>{vues(lignes).map((x) => <li key={x.p.numero}>{grille ? <Case {...x} /> : <Rangee {...x} revue={revue} />}</li>)}</ul>
+      <div className="pied-memo">{commande}<button type="button" className="ouvrir-memo" aria-haspopup="dialog" onClick={options}><Icone nom="filtre" taille={18} />Options{regle && <i />}</button></div>
+    </section>
   );
 }
 

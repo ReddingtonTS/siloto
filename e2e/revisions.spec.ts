@@ -14,7 +14,7 @@ test('révisions : carnet contrôlé, session, correction, résultat, reprise, h
 
   // Sans livre, aucune question n'est proposée.
   await page.goto('./#/religion/revisions');
-  await expect(page.getByRole('link', { name: 'Ouvrir Mes cours' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Réviser mes cours' }).getByRole('link')).toHaveAttribute('href', '#/religion/cours');
   await expect(page.getByRole('region', { name: 'Réviser mes cours' }).getByRole('button')).toHaveCount(0);
 
   // Avec le livre seul : ses définitions, mot pour mot.

@@ -7,9 +7,11 @@ const LOT = 40;
 /**
  * Une liste qui tient dans la hauteur que lui laisse la page : seuls les éléments entiers se voient, les autres sont à un appui.
  * La feuille de style borne la liste (`.liste-t`) ; le nombre d'éléments par feuillet vient de leur hauteur réelle.
+ * `memoire` garde le feuillet regardé quand on quitte la page puis y revient.
  */
-export function useFeuillets(total: number, avant: string, apres: string) {
-  const liste = useRef<HTMLUListElement>(null), barre = useRef<HTMLDivElement>(null), [pile, setPile] = useState([0]), [n, setN] = useState(LOT);
+export function useFeuillets<E extends HTMLElement = HTMLUListElement>(total: number, avant: string, apres: string, memoire?: { pile: number[] }) {
+  const liste = useRef<E>(null), barre = useRef<HTMLDivElement>(null), [pile, ecrire] = useState(memoire?.pile ?? [0]), [n, setN] = useState(LOT);
+  const setPile = (p: number[]) => { if (memoire) memoire.pile = p; ecrire(p); };
   // Après une suppression, le feuillet regardé peut ne plus exister.
   const utiles = pile.filter((d) => d === 0 || d < total), debut = utiles.at(-1)!;
   const mesurer = () => {
@@ -31,8 +33,11 @@ export function useFeuillets(total: number, avant: string, apres: string) {
   useEffect(() => {
     const o = new ResizeObserver(() => derniere.current()), page = liste.current?.closest('main');
     if (page) for (const e of [page, ...page.querySelectorAll('.corps-t, .corps-t > *')]) o.observe(e);
+    // Une couverture ou un message arrivé après coup change la hauteur d'un élément. La mesure ne touche que des styles : elle ne se relance pas elle-même.
+    const contenu = new MutationObserver(() => derniere.current());
+    if (liste.current) contenu.observe(liste.current, { childList: true, subtree: true });
     void document.fonts.ready.then(() => derniere.current());
-    return () => o.disconnect();
+    return () => { o.disconnect(); contenu.disconnect(); };
   }, []);
   const fin = Math.min(total, debut + n);
   return {
