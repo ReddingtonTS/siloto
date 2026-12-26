@@ -186,8 +186,11 @@ test('religion, poids et bilans', async ({ browser }) => {
       await enregistrer(page);
     }
     await expect(region(page, 'Mon poids')).toContainText('70,1 kg');
+    // Un téléphone montre les pesées qui entrent ; une tablette droite montre les trois.
+    await page.setViewportSize({ width: 820, height: 1180 });
     await expect(page.getByRole('list', { name: 'Poids notés' }).getByRole('listitem')).toHaveCount(3);
     await photo(page, 'b14-poids');
+    await page.setViewportSize({ width: 390, height: 844 });
     await aller(page, 'Bilans');
     await expect(region(page, 'Sport et poids')).toContainText('70,1 kg');
     await page.getByRole('button', { name: 'Année' }).click();

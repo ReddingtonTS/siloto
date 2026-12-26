@@ -46,6 +46,8 @@ test('suivi du poids dans Sport : historique, graphique, et rien de perdu', asyn
     for (const t of [/sommeil/i, /taille/i, /récupération/i]) await expect(page.getByRole('main').getByText(t)).toHaveCount(0);
   });
 
+  // L'historique montre les pesées qui entrent à l'écran : une tablette droite les montre toutes les quatre.
+  await page.setViewportSize({ width: 820, height: 1180 });
   await test.step('ajouter, corriger, retirer puis rétablir', async () => {
     await page.getByRole('button', { name: 'Ajouter une pesée' }).click();
     await boite.getByLabel('Poids en kg').fill('0');
@@ -85,6 +87,7 @@ test('suivi du poids dans Sport : historique, graphique, et rien de perdu', asyn
     await photo(page, 'p1-sport');
   });
 
+  await page.setViewportSize({ width: 390, height: 844 });
   await test.step("l'espace Corps a quitté les menus", async () => {
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });

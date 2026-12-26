@@ -8,6 +8,7 @@ import { style, Vide } from '../../decor.tsx';
 import { changer, saisir } from '../../etat.ts';
 import { jourLong } from '../../formulaire.tsx';
 import { Courbe } from '../../graphiques.tsx';
+import { useFeuillets } from '../../feuillets.tsx';
 import { Icone } from '../../icones.tsx';
 import { enSaisie, kilos, pointsPoids, type Donnees, type Ouvrir, type useEffacer } from './commun.tsx';
 
@@ -27,29 +28,29 @@ export function CartePoids({ d, ouvrir }: { d: Donnees; ouvrir: Ouvrir }) {
   );
 }
 
-export function EvolutionPoids({ mesures, pret, titre = 'Évolution du poids', detail = false }: { mesures: F<Mesure>[]; pret: boolean; titre?: string; detail?: boolean }) {
+export function EvolutionPoids({ mesures, pret, titre = 'Évolution du poids', detail = false, ajuste = false }: { ajuste?: boolean; mesures: F<Mesure>[]; pret: boolean; titre?: string; detail?: boolean }) {
   return (
     <section className="panneau" aria-label={titre}>
       <div className="titre-s"><Icone nom="poids" taille={26} /><h2>{titre}</h2>{detail && <a className="lien-suite" href="#/sport/poids">Voir le détail<Icone nom="apres" taille={18} /></a>}</div>
       {pret && !mesures.length && <Vide>Aucun poids noté pour le moment.</Vide>}
       {mesures.length === 1 && <><p className="valeur-s">{kilos(mesures[0]!.champs.poidsG!)}</p><p className="discret">Le graphique apparaîtra à partir de deux pesées.</p></>}
-      {mesures.length > 1 && <Courbe titre="Évolution" dire={kilos} points={pointsPoids(mesures)} />}
+      {mesures.length > 1 && <Courbe titre="Évolution" dire={kilos} points={pointsPoids(mesures)} ajuste={ajuste} />}
     </section>
   );
 }
 
 export function PagePoids({ d, ouvrir }: { d: Donnees; ouvrir: Ouvrir }) {
-  const [combien, setCombien] = useState(12), l = [...d.mesures].reverse();
+  // Tout tient à l'écran : l'historique montre les pesées qui entrent, les autres sont à un appui.
+  const l = [...d.mesures].reverse(), f = useFeuillets(l.length, 'Pesées plus récentes', 'Pesées plus anciennes');
   return (
     <>
       <div className="tete-page-s"><CartePoids d={d} ouvrir={ouvrir} /><button type="button" className="bouton principal" onClick={() => ouvrir({ quoi: 'pesee' })}><Icone nom="plus" />Ajouter une pesée</button></div>
-      <div className="colonnes moities">
-        <EvolutionPoids mesures={d.mesures} pret={d.pret} />
-        <section className="panneau" aria-label="Historique des pesées">
-          <div className="titre-s"><Icone nom="historique" taille={24} /><h2>Historique des pesées</h2></div>
+      <div className="corps-t">
+        <EvolutionPoids mesures={d.mesures} pret={d.pret} ajuste />
+        <section className="panneau liste-t" aria-label="Historique des pesées">
+          <div className="titre-s"><Icone nom="historique" taille={24} /><h2>Historique<span className="possessif-s"> des pesées</span></h2>{f.commande}</div>
           {d.pret && !l.length && <Vide>Vos pesées apparaîtront ici.</Vide>}
-          <ul aria-label="Poids notés">{l.slice(0, combien).map((m) => <li key={m.id}><button type="button" className="ligne-s" onClick={() => ouvrir({ quoi: 'pesee', fiche: m })}><span className="corps-s"><strong>{kilos(m.champs.poidsG!)}</strong><small>{jourLong(m.champs.jour)}{m.champs.notePoids ? `, ${m.champs.notePoids}` : ''}</small></span><Icone nom="modifier" taille={18} /></button></li>)}</ul>
-          {l.length > combien && <button type="button" className="bouton" onClick={() => setCombien(combien + 40)}>Voir plus</button>}
+          <ul ref={f.liste} aria-label="Poids notés">{f.vues(l).map((m) => <li key={m.id}><button type="button" className="ligne-s" onClick={() => ouvrir({ quoi: 'pesee', fiche: m })}><span className="corps-s"><strong>{kilos(m.champs.poidsG!)}</strong><small>{jourLong(m.champs.jour)}{m.champs.notePoids ? `, ${m.champs.notePoids}` : ''}</small></span><Icone nom="modifier" taille={18} /></button></li>)}</ul>
         </section>
       </div>
     </>

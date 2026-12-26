@@ -97,3 +97,41 @@
   .onglets-s { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.24fr); } .onglets-s a { font-size: clamp(12.5px, 3.4vw, 14.5px); letter-spacing: 0; } .onglets-s a > span { text-transform: capitalize; } .possessif-s { display: none; }
 }
 @media (max-width: 379px) { .groupe-p .carte-s { padding: 12px 10px; } .groupe-p .cartes-s > a > span > span { font-size: 14px; } .groupe-p .cartes-s .valeur-s { font-size: 17.5px; } .groupe-p .poids-s { column-gap: 10px; } }
+
+/* Poids et Statistiques : toute la page tient entre l'en-tête et la barre du bas. Les listes montrent ce qui entre (feuillets.tsx), les graphiques prennent la place qui reste. Sur un écran très court, la page défile un peu plutôt que d'écraser les blocs. */
+.tient-s { --pris: calc(51px + env(safe-area-inset-top) + var(--barre-s, 112px) + 16px); display: flex; flex-direction: column; height: max(100dvh - var(--pris), 560px); padding-bottom: 0; } .tient-s > * { flex: none; } .cadre:has(> .tient-s) { padding-bottom: calc(var(--barre-s, 112px) + 16px); }
+.tient-s > .corps-t { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.tient-s .panneau { display: flex; flex-direction: column; min-height: 0; } .tient-s .panneau > * { flex: none; }
+.tient-s .liste-t { flex: 0 1 auto; } .tient-s .liste-t > ul { flex: 0 1 auto; min-height: 52px; overflow: clip; }
+.tient-s { --g: clamp(128px, 100dvh - 650px, 210px); } /* Un graphique ne cède pas sa place et prend ce qui reste : la mesure des listes ne dépend pas de lui. */
+.tient-s .panneau:has(.graphique) { flex: 1 0 var(--g); max-height: 420px; } .tient-s .panneau > .graphique { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; } .tient-s .graphique > div { flex: 1 1 0; min-height: 0; overflow: hidden; }
+.tient-s figcaption:has(.petit) { flex-wrap: nowrap; } .tient-s figcaption .petit { min-height: 44px; margin-block: -8px; padding: 0 2px; color: var(--or); }
+.graphiques-t { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; } .graphiques-t > .filtres { flex: none; display: grid; grid-template-columns: 1fr 1fr; }
+.feuillets { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--sauge); white-space: nowrap; } .feuillets .rond { color: var(--or); } .titre-s .feuillets { flex: none; margin-block: -4px; } .titre-s:has(.feuillets) { flex-wrap: nowrap; }
+@media (max-width: 380px) { .titre-s .feuillets { gap: 3px; font-size: 13.5px; } .titre-s:has(.feuillets) > svg { display: none; } }
+.entier-s { white-space: nowrap; }
+.dates-s { max-width: 520px; gap: 10px; } .dates-s label { grid-template-columns: auto minmax(0, 1fr); align-items: center; } .dates-s input { min-height: 46px; padding: 6px 10px; }
+@media (max-width: 619px) { .dates-s input { padding: 6px 8px; font-size: 15px; } }
+@media (min-width: 760px) {
+  .tient-s > .corps-t { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; } .corps-t > * { max-height: 100%; } .corps-t > .panneau:has(.graphique), .corps-t > .graphiques-t { height: 100%; }
+}
+@media (min-width: 760px) and (min-height: 950px) {
+  .tient-s > .corps-t.stats-t { display: flex; align-items: stretch; gap: 18px; } .stats-t > .graphiques-t { flex: 1 0 300px; max-height: 420px; height: auto; display: grid; grid-template: minmax(0, 1fr) / repeat(auto-fit, minmax(300px, 1fr)); align-items: start; gap: 18px; } .stats-t > .graphiques-t > .panneau:has(.graphique) { height: 100%; }
+}
+@media (min-width: 1100px) { .cadre:has(> .tient-s) { padding-bottom: 0; } .tient-s { --pris: 0px; padding-bottom: 28px; } }
+@media (max-width: 619px) {
+  .tient-s { gap: 10px; } .tient-s > .corps-t { gap: 10px; } .tient-s .tete-page-s { gap: 10px; } .tient-s .panneau { padding: 10px 14px; gap: 6px; } .tient-s .titre-s { min-height: 32px; } .tient-s .titre-s h2 { font-size: 17px; } .tient-s .titre-s > svg { width: 22px; }
+  .tient-s .poids-s { padding: 12px 14px; } .tient-s .poids-s > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; } .tient-s .poids-s h2 { flex: 1 1 100%; }
+  .tient-s .ligne-s { min-height: 48px; padding: 4px 0; } .tient-s .ligne-s .corps-s { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+  .periodes-s { display: grid; grid-template-columns: 1fr 1.04fr .9fr 1.16fr .9fr; gap: 5px; } .periodes-s .bouton { min-height: 50px; padding: 0 1px; border-radius: 14px; font-size: clamp(11.5px, 3.15vw, 13px); line-height: 1.2; letter-spacing: -.01em; }
+}
+@media (max-width: 619px) and (max-height: 779px) { .tient-s > .entete-s { min-height: 50px; } .tient-s > .entete-s .rond-s { width: 44px; height: 44px; } .tient-s, .tient-s > .corps-t, .tient-s .tete-page-s { gap: 8px; } .tient-s .onglets-s a { min-height: 54px; padding-block: 5px; } .tient-s .panneau { padding-block: 7px; } .periodes-s .bouton { min-height: 44px; } }
+@media (min-width: 760px) and (max-width: 1099px) { .tient-s .liste-t:has(.feuillets) .possessif-s { display: none; } }
+/* Trois cases ou plus se couchent, pour en montrer davantage. */
+.tient-s .cases-s { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.tient-s .cases-s:has(> :nth-child(3)) > li { grid-template-columns: auto minmax(0, 1fr); justify-items: start; column-gap: 9px; row-gap: 0; padding: 8px 10px; text-align: left; border-radius: 14px; } .tient-s .cases-s:has(> :nth-child(3)) svg { grid-row: 1 / span 2; width: 24px; height: 24px; margin: 6px 0 0; } .tient-s .cases-s:has(> :nth-child(3)) :is(strong, span, small) { grid-column: 2; } .tient-s .cases-s:has(> :nth-child(3)) strong { font-size: 17px; } .tient-s .cases-s:has(> :nth-child(3)) span { font-size: 13.5px; line-height: 1.3; } .tient-s .cases-s:has(> :nth-child(3)) small { font-size: 12.5px; line-height: 1.3; }
+@media (min-width: 760px) and (min-height: 950px) { .tient-s .cases-s { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; } }
+@media (max-width: 619px), (max-height: 949px) {
+  /* La courbe dit déjà son nom et sa dernière valeur ; les dates choisies se lisent dans leurs champs. */
+  .tient-s .panneau:has(.graphique) > .titre-s, .tient-s:has(.dates-s) .stats-t > .liste-t > .titre-s { display: none; }
+}

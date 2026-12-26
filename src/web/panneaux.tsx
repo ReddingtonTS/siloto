@@ -1,8 +1,11 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
-const ETROIT = matchMedia('(max-width: 619px)');
+const ETROIT = matchMedia('(max-width: 619px)'), HAUT = matchMedia('(min-width: 760px) and (min-height: 950px)');
+const useEcran = (m: MediaQueryList) => useSyncExternalStore((f) => { m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, () => m.matches);
 /** Un téléphone tenu droit : la même limite que dans les feuilles de style. */
-export const useEtroit = () => useSyncExternalStore((f) => { ETROIT.addEventListener('change', f); return () => ETROIT.removeEventListener('change', f); }, () => ETROIT.matches);
+export const useEtroit = () => useEcran(ETROIT);
+/** Une tablette droite ou un grand écran : deux graphiques tiennent sous le reste. */
+export const useHaut = () => useEcran(HAUT);
 
 /** Où l'on en est, sous ce que l'on fait glisser. */
 export const Place = ({ ici, total }: { ici: number; total: number }) => (total < 2 ? null : <p className="place-p">{total <= 12 && <span aria-hidden="true">{Array.from({ length: total }, (_, i) => <i key={i} data-ici={i === ici || undefined} />)}</span>}{ici + 1} sur {total}</p>);

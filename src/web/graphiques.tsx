@@ -1,14 +1,15 @@
 import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { Boite } from './composants.tsx';
 
 function useLargeur() {
   const cadre = useRef<HTMLDivElement>(null);
-  const [l, setL] = useState(0);
+  const [{ l, h }, setTaille] = useState({ l: 0, h: 0 });
   useEffect(() => {
-    const o = new ResizeObserver(([e]) => setL(Math.floor(e!.contentRect.width)));
+    const o = new ResizeObserver(([e]) => setTaille({ l: Math.floor(e!.contentRect.width), h: Math.floor(e!.contentRect.height) }));
     o.observe(cadre.current!);
     return () => o.disconnect();
   }, []);
-  return [cadre, l] as const;
+  return [cadre, l, h] as const;
 }
 
 /** Deux ou trois repères ronds qui encadrent les valeurs. */
@@ -17,7 +18,7 @@ function reperes(min: number, max: number): number[] {
   const r = [];
   for (let v = Math.floor(min / pas) * pas; ; v += pas) { r.push(v); if (v >= max) return r; }
 }
-const HAUT = 178, BAS = 26, GAUCHE = 54;
+const HAUTEUR = 178, BAS = 26, GAUCHE = 54;
 export interface Point { nom: string; valeur: number | null }
 
 function Axe({ marques, y, l, dire }: { marques: number[]; y: (v: number) => number; l: number; dire: (v: number) => string }) {
@@ -25,8 +26,9 @@ function Axe({ marques, y, l, dire }: { marques: number[]; y: (v: number) => num
 }
 
 /** Une mesure dans le temps. `points` est daté et trié ; `x` va de 0 à 1. */
-export function Courbe({ titre, points, dire, zero = false }: { titre: string; points: { nom: string; valeur: number; x: number }[]; dire: (v: number) => string; zero?: boolean }) {
-  const [cadre, l] = useLargeur(), id = useId();
+/** `ajuste` : le dessin prend la hauteur que la feuille de style laisse à son cadre. */
+export function Courbe({ titre, points, dire, zero = false, ajuste = false }: { ajuste?: boolean; titre: string; points: { nom: string; valeur: number; x: number }[]; dire: (v: number) => string; zero?: boolean }) {
+  const [cadre, l, h] = useLargeur(), id = useId(), HAUT = ajuste ? Math.max(40, h - BAS) : HAUTEUR;
   const [vise, setVise] = useState<number | null>(null);
   const marques = reperes(zero ? 0 : Math.min(...points.map((p) => p.valeur)), Math.max(...points.map((p) => p.valeur)));
   const y = (v: number) => HAUT - ((v - marques[0]!) / (marques.at(-1)! - marques[0]!)) * (HAUT - 14), x = (p: { x: number }) => GAUCHE + 8 + p.x * (l - GAUCHE - 18);
@@ -52,24 +54,26 @@ export function Courbe({ titre, points, dire, zero = false }: { titre: string; p
 }
 
 /** Une quantité par période. Une période sans donnée n'a pas de barre : elle n'est pas présentée comme un zéro. */
-export function Barres({ titre, points, dire, court }: { titre: string; points: Point[]; dire: (v: number) => string; court?: ((nom: string) => string) | undefined }) {
-  const [cadre, l] = useLargeur();
+export function Barres({ titre, points, dire, court, ajuste = false }: { ajuste?: boolean; titre: string; points: Point[]; dire: (v: number) => string; court?: ((nom: string) => string) | undefined }) {
+  const [cadre, l, h] = useLargeur(), HAUT = ajuste ? Math.max(40, h - BAS) : HAUTEUR, [chiffres, setChiffres] = useState(false);
   const [vise, setVise] = useState<number | null>(null);
   const marques = reperes(0, Math.max(...points.map((p) => p.valeur ?? 0)));
   const y = (v: number) => HAUT - (v / marques.at(-1)!) * (HAUT - 14), pas = (l - GAUCHE) / points.length, large = Math.min(24, Math.max(3, pas - 2)), saut = Math.ceil(30 / pas);
   const viser = (e: PointerEvent<SVGSVGElement>) => { const i = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left - GAUCHE) / pas); setVise(points[i] ? i : null); };
   const p = vise === null ? null : points[vise];
+  const liste = <ul>{points.filter((q) => q.valeur !== null).map((q) => <li className="ligne" key={q.nom}><span>{q.nom}</span><span className="montant">{dire(q.valeur!)}</span></li>)}</ul>;
   return (
-    <figure className="graphique"><figcaption>{titre}<span className="discret">{p ? <>{p.nom} : <strong>{p.valeur === null ? 'rien de noté' : dire(p.valeur)}</strong></> : 'Touchez une barre pour le détail'}</span></figcaption>
+    <figure className="graphique"><figcaption>{titre}{ajuste && !p ? <button type="button" className="petit" onClick={() => setChiffres(true)}>Voir les chiffres</button> : <span className="discret">{p ? <>{p.nom} : <strong>{p.valeur === null ? 'rien de noté' : dire(p.valeur)}</strong></> : 'Touchez une barre pour le détail'}</span>}</figcaption>
       <div ref={cadre}>{l > 0 && <svg width={l} height={HAUT + BAS} role="img" aria-label={titre} onPointerMove={viser} onPointerDown={viser} onPointerLeave={() => setVise(null)}>
         <Axe marques={marques} y={y} l={l} dire={dire} />
         {points.map((q, i) => {
-          const g = GAUCHE + i * pas + (pas - large) / 2, h = HAUT - y(q.valeur ?? 0), r = Math.min(4, h, large / 2);
-          return <g key={i}>{q.valeur !== null && h > 0 && <path className="barre-g" opacity={vise === null || vise === i ? 1 : 0.4} d={`M${g} ${HAUT}V${HAUT - h + r}q0 ${-r} ${r} ${-r}h${large - 2 * r}q${r} 0 ${r} ${r}V${HAUT}z`} />}
+          const g = GAUCHE + i * pas + (pas - large) / 2, t = HAUT - y(q.valeur ?? 0), r = Math.min(4, t, large / 2);
+          return <g key={i}>{q.valeur !== null && t > 0 && <path className="barre-g" opacity={vise === null || vise === i ? 1 : 0.4} d={`M${g} ${HAUT}V${HAUT - t + r}q0 ${-r} ${r} ${-r}h${large - 2 * r}q${r} 0 ${r} ${r}V${HAUT}z`} />}
             {i % saut === 0 && <text x={g + large / 2} y={HAUT + 20} textAnchor="middle">{court ? court(q.nom) : q.nom.split(' ')[0]!.slice(0, 4)}</text>}</g>;
         })}
       </svg>}</div>
-      <details><summary>Voir les chiffres</summary><ul>{points.filter((q) => q.valeur !== null).map((q) => <li className="ligne" key={q.nom}><span>{q.nom}</span><span className="montant">{dire(q.valeur!)}</span></li>)}</ul></details>
+      {!ajuste && <details><summary>Voir les chiffres</summary>{liste}</details>}
+      {chiffres && <Boite titre={titre} fermer={() => setChiffres(false)}>{liste}</Boite>}
     </figure>
   );
 }

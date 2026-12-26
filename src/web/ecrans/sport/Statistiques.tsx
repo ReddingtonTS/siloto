@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useState, type ReactElement } from 'react';
 import { joursEntre } from '../../../partage/agenda.ts';
 import { decalerMois } from '../../../partage/finances.ts';
 import { dateDe, decaler, jourDe, lundi } from '../../../partage/salat.ts';
 import { periode, statistiques, total, type NomPeriode, type Total } from '../../../partage/sport.ts';
 import { Vide } from '../../decor.tsx';
+import { useFeuillets } from '../../feuillets.tsx';
 import { Barres } from '../../graphiques.tsx';
 import { Icone, type NomIcone } from '../../icones.tsx';
+import { useHaut } from '../../panneaux.tsx';
 import { duree, km, pluriel, type Donnees } from './commun.tsx';
 import { EvolutionPoids } from './Poids.tsx';
 
@@ -37,11 +39,20 @@ export function MoisSport({ d }: { d: Donnees }) {
   );
 }
 
+/** Les cases qui entrent dans la place disponible ; les suivantes sont à un appui. */
+function Cases({ l }: { l: ReactElement[] }) {
+  const f = useFeuillets(l.length, 'Chiffres précédents', 'Chiffres suivants');
+  return <><ul ref={f.liste} className="cases-s larges">{f.vues(l)}</ul>{f.commande}</>;
+}
+
 export function PageStatistiques({ d }: { d: Donnees }) {
-  const aujourdhui = jourDe(new Date()), [quoi, setQuoi] = useState<NomPeriode | 'libre'>('mois'), [debutL, setDebutL] = useState(decalerMois(aujourdhui, -3)), [finL, setFinL] = useState(aujourdhui);
+  const aujourdhui = jourDe(new Date()), [quoi, setQuoi] = useState<NomPeriode | 'libre'>('mois'), [debutL, setDebutL] = useState(`${decalerMois(aujourdhui, -3)}-01`), [finL, setFinL] = useState(aujourdhui);
   const p = quoi === 'libre' ? { debut: debutL, fin: finL } : periode(quoi, aujourdhui), valable = !!p.debut && !!p.fin && p.debut <= p.fin;
   const s = statistiques(d.activites, p.debut, p.fin), poids = d.mesures.filter((m) => m.champs.jour >= p.debut && m.champs.jour <= p.fin);
-  const jour = (j: string) => dateDe(j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/^1 /, '1er ');
+  const haut = useHaut(), [graphique, setGraphique] = useState<'distance' | 'poids'>('distance');
+  const jour = (j: string, court = 0) => dateDe(j).toLocaleDateString('fr-FR', { day: 'numeric', ...(court < 2 ? { month: 'long' } : {}), ...(court < 1 ? { year: 'numeric' } : {}) }).replace(/^1(?= |$)/, '1er');
+  // « Du 1er au 31 décembre 2026 » : le mois et l'année ne se répètent pas.
+  const memes = p.debut.slice(0, 7) === p.fin.slice(0, 7) ? 2 : p.debut.slice(0, 4) === p.fin.slice(0, 4) ? 1 : 0;
 
   // Par semaine sur une courte période, par mois au-delà. Une période sans distance connue n'a pas de barre.
   const barres = () => {
@@ -54,29 +65,33 @@ export function PageStatistiques({ d }: { d: Donnees }) {
   };
   const b = valable && s.tout.distanceM !== null ? barres() : null;
   const veloSeul = (t: Total) => [t.distanceM !== null && pluriel(t.nombre, 'sortie'), t.distanceM !== null && manque(t.sansDistance, 'distance'), ...notesTemps(t)];
+  const cases = [
+    s.tout.distanceM !== null && <Case key="distance" icone="lieu" nom="Distance totale" valeur={km(s.tout.distanceM)} notes={[]} />,
+    s.tout.dureeS !== null && <Case key="duree" icone="minuteur" nom="Durée totale" valeur={duree(s.tout.dureeS)} notes={[manque(s.tout.sansDuree, 'durée')]} />,
+    s.velo.nombre > 0 && <Case key="velo" icone="sport" nom="Sorties à vélo" valeur={pluriel(s.velo.nombre, 'sortie')} notes={notesTemps(s.velo)} />,
+    s.vtt.nombre > 0 && <Case key="vtt" icone="vtt" nom="VTT" valeur={s.vtt.distanceM !== null ? km(s.vtt.distanceM) : pluriel(s.vtt.nombre, 'sortie')} notes={veloSeul(s.vtt)} />,
+    s.veloRoute.nombre > 0 && <Case key="route" icone="veloRoute" nom="Vélo de route" valeur={s.veloRoute.distanceM !== null ? km(s.veloRoute.distanceM) : pluriel(s.veloRoute.nombre, 'sortie')} notes={veloSeul(s.veloRoute)} />,
+    s.renforcement.nombre > 0 && <Case key="renforcement" icone="renforcement" nom="Renforcement" valeur={seances(s.renforcement.nombre)} notes={notesTemps(s.renforcement)} />,
+    s.football.nombre > 0 && <Case key="football" icone="football" nom="Football" valeur={seances(s.football.nombre)} notes={notesTemps(s.football)} />,
+    ...s.autres.map((a) => <Case key={`autre-${a.nom}`} icone="course" nom={a.nom} valeur={seances(a.nombre)} notes={[a.distanceM !== null && km(a.distanceM), ...notesTemps(a)]} />),
+  ].filter((c) => c !== false);
+  // Deux graphiques ne tiennent ensemble que sur un écran haut. Ailleurs, on passe de l'un à l'autre d'un appui.
+  const choix = !!b && poids.length > 0 && !haut, vu = (g: 'distance' | 'poids') => !choix || graphique === g;
   return (
     <>
-      <div className="filtres" role="group" aria-label="Période">{PERIODES.map(([k, n]) => <button key={k} type="button" className="bouton" aria-pressed={quoi === k} onClick={() => setQuoi(k)}>{n}</button>)}</div>
-      {quoi === 'libre' && <div className="deux panneau"><label>Du<input type="date" value={debutL} onChange={(e) => setDebutL(e.target.value)} /></label><label>Au<input type="date" value={finL} onChange={(e) => setFinL(e.target.value)} /></label></div>}
-      {!valable ? <p className="alerte" role="alert">La fin de la période doit venir après son début.</p> : <>
-        <section className="panneau" aria-label="Activités de la période">
-          <div className="titre-s"><Icone nom="barres" taille={26} /><h2>Du {jour(p.debut)} au {jour(p.fin)}</h2></div>
-          {!s.tout.nombre ? <Vide>Aucune activité notée sur cette période.</Vide> : <ul className="cases-s larges">
-            {s.tout.distanceM !== null && <Case icone="lieu" nom="Distance totale" valeur={km(s.tout.distanceM)} notes={[]} />}
-            {s.tout.dureeS !== null && <Case icone="minuteur" nom="Durée totale" valeur={duree(s.tout.dureeS)} notes={[manque(s.tout.sansDuree, 'durée') && `${manque(s.tout.sansDuree, 'durée')} renseignée`]} />}
-            {s.velo.nombre > 0 && <Case icone="sport" nom="Sorties à vélo" valeur={pluriel(s.velo.nombre, 'sortie')} notes={notesTemps(s.velo)} />}
-            {s.vtt.nombre > 0 && <Case icone="vtt" nom="VTT" valeur={s.vtt.distanceM !== null ? km(s.vtt.distanceM) : pluriel(s.vtt.nombre, 'sortie')} notes={veloSeul(s.vtt)} />}
-            {s.veloRoute.nombre > 0 && <Case icone="veloRoute" nom="Vélo de route" valeur={s.veloRoute.distanceM !== null ? km(s.veloRoute.distanceM) : pluriel(s.veloRoute.nombre, 'sortie')} notes={veloSeul(s.veloRoute)} />}
-            {s.renforcement.nombre > 0 && <Case icone="renforcement" nom="Renforcement" valeur={seances(s.renforcement.nombre)} notes={notesTemps(s.renforcement)} />}
-            {s.football.nombre > 0 && <Case icone="football" nom="Football" valeur={seances(s.football.nombre)} notes={notesTemps(s.football)} />}
-            {s.autres.map((a) => <Case key={a.nom} icone="course" nom={a.nom} valeur={seances(a.nombre)} notes={[a.distanceM !== null && km(a.distanceM), ...notesTemps(a)]} />)}
-          </ul>}
+      <div className="filtres periodes-s" role="group" aria-label="Période">{PERIODES.map(([k, n]) => <button key={k} type="button" className="bouton" aria-pressed={quoi === k} onClick={() => setQuoi(k)}>{k === 'mois' ? <span>Ce <span className="entier-s">mois-ci</span></span> : n}</button>)}</div>
+      {quoi === 'libre' && <div className="deux dates-s"><label>Du<input type="date" value={debutL} onChange={(e) => setDebutL(e.target.value)} /></label><label>Au<input type="date" value={finL} onChange={(e) => setFinL(e.target.value)} /></label></div>}
+      {!valable ? <p className="alerte" role="alert">La fin de la période doit venir après son début.</p> : <div className="corps-t stats-t">
+        <section className="panneau liste-t" aria-label="Activités de la période">
+          <div className="titre-s"><Icone nom="barres" taille={26} /><h2>Du {jour(p.debut, memes)} au {jour(p.fin)}</h2></div>
+          {!s.tout.nombre ? <Vide>Aucune activité notée sur cette période.</Vide> : <Cases key={`${p.debut} ${p.fin}`} l={cases} />}
         </section>
-        <div className="colonnes moities">
-          {b && <section className="panneau"><Barres titre={b.titre} points={b.l} dire={km} court={(n) => n.replace(/\s\d+$/, '')} /></section>}
-          {poids.length > 0 && <EvolutionPoids mesures={poids} pret titre="Poids sur la période" />}
-        </div>
-      </>}
+        {(b || poids.length > 0) && <div className="graphiques-t">
+          {choix && <div className="filtres" role="group" aria-label="Graphique">{([['distance', 'Distance'], ['poids', 'Poids']] as const).map(([k, n]) => <button key={k} type="button" className="bouton" aria-pressed={graphique === k} onClick={() => setGraphique(k)}>{n}</button>)}</div>}
+          {b && vu('distance') && <section className="panneau"><Barres titre={b.titre} points={b.l} dire={km} court={(n) => n.replace(/\s\d+$/, '')} ajuste /></section>}
+          {poids.length > 0 && vu('poids') && <EvolutionPoids mesures={poids} pret titre="Poids sur la période" ajuste />}
+        </div>}
+      </div>}
     </>
   );
 }

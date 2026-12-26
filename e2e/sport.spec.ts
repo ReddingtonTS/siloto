@@ -120,6 +120,8 @@ test('vélos, sorties, import, entretiens, sauvegarde et hors ligne', async ({ b
   });
 
   await test.step('essai 9 : les statistiques suivent les vraies dates', async () => {
+    // Une tablette droite montre toutes les cases ; un téléphone en montre une partie (sport-tient.spec.ts).
+    await page.setViewportSize({ width: 820, height: 1180 });
     await rubrique(page, 'Mes statistiques');
     const p = region(page, 'Activités de la période'), cas = (n: string) => p.getByRole('listitem', { name: n, exact: true });
     await expect(cas('Distance totale')).toContainText('60,5 km');
@@ -135,6 +137,7 @@ test('vélos, sorties, import, entretiens, sauvegarde et hors ligne', async ({ b
     await page.getByLabel('Au', { exact: true }).fill('2025-06-30');
     await expect(cas('Distance totale')).toContainText('10 km');
     await expect(cas('Vélo de route')).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
   });
 
   await test.step('essais 10 et 11 : corriger ou supprimer une ancienne sortie recalcule tout', async () => {
@@ -256,7 +259,7 @@ test('vélos, sorties, import, entretiens, sauvegarde et hors ligne', async ({ b
 });
 
 test('poids : chaque pesée compte, aucune n’est additionnée', async ({ browser }) => {
-  const { page, problemes } = await commencer(browser);
+  const { page, problemes } = await commencer(browser, 820, 1180);
   await page.clock.setFixedTime(MAINTENANT);
   await aller(page, 'Sport');
   await rubrique(page, 'Mon poids');
